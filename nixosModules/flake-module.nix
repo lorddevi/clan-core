@@ -18,6 +18,10 @@
         { pkgs, lib, ... }:
         {
           clan.core.clanPkgs = lib.mkDefault self.packages.${pkgs.hostPlatform.system};
+          clan.core.machine = {
+            id = "bad660856cd348539f74bc7881f4a482";
+            diskId = "c4c47b";
+          };
         }
       )
     ];
