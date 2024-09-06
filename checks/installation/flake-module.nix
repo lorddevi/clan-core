@@ -3,10 +3,6 @@
 {
   clan.machines.test-install-machine = {
     clan.core.networking.targetHost = "test-install-machine";
-    clan.core.machine = {
-      id = "a73f5245cdba4576ab6cfef3145ac9ec";
-      diskId = "c4c47b";
-    };
     fileSystems."/".device = lib.mkDefault "/dev/vdb";
     boot.loader.grub.device = lib.mkDefault "/dev/vdb";
 
