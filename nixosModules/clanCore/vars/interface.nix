@@ -106,6 +106,17 @@ in
                       default = throw "Cannot access value of secret file";
                       defaultText = "Throws error because the value of a secret file is not accessible";
                     };
+                    importFact = {
+                      description = ''
+                        The fact to import the value from.
+
+                        Use this to migrate legacy facts to the new vars system.
+
+                        format: "<service-name>/<fact-name>"
+                      '';
+                      type = str;
+                      example = "my_service/my_fact";
+                    };
                   };
                 })
               );
