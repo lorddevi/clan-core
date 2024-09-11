@@ -9,6 +9,7 @@
     ./schemas/flake-module.nix
     ./webview-ui/flake-module.nix
     ./distro-packages/flake-module.nix
+    ./classgen/flake-module.nix
   ];
 
   flake.packages.x86_64-linux =
@@ -22,6 +23,7 @@
   perSystem =
     { config, pkgs, ... }:
     {
+
       packages =
         {
           tea-create-pr = pkgs.callPackage ./tea-create-pr { formatter = config.treefmt.build.wrapper; };

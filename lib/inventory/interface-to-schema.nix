@@ -57,7 +57,7 @@ let
 
             config = {
               title = "${moduleName}-config";
-              default = { };
+              # default = { };
             } // moduleSchema;
             roles = {
               type = "object";
@@ -72,7 +72,7 @@ let
                       {
                         properties.config = {
                           title = "${moduleName}-config";
-                          default = { };
+                          # default = { };
                         } // moduleSchema;
                       };
                 }) (rolesOf moduleName)
@@ -84,7 +84,7 @@ let
                 {
                   additionalProperties.properties.config = {
                     title = "${moduleName}-config";
-                    default = { };
+                    # default = { };
                   } // moduleSchema;
                 };
           };

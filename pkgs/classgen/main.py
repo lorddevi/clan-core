@@ -44,7 +44,7 @@ def map_json_type(
 
 
 known_classes = set()
-root_class = "Inventory"
+root_class = "Root"
 
 
 def field_def_from_default_type(
@@ -69,41 +69,6 @@ def field_def_from_default_type(
             field_types=field_types,
             default="None",
         )
-
-    if class_name.endswith("Config"):
-        # SingleDiskConfig
-        # PackagesConfig
-        # ...
-        # Config classes MUST always be optional
-        msg = f"""
-            #################################################
-            Clan module '{class_name}' specifies a top-level option '{field_name}' without a default value.
-
-            To fix this:
-            - Add a default value to the option
-
-            lib.mkOption {{
-                type = lib.types.nullOr lib.types.str;
-                default = null; # <- Add a default value here
-            }};
-
-            # Other options
-
-            - make the field nullable
-
-            lib.mkOption {{
-                #      ╔══════════════╗ <- Nullable type
-                type = lib.types.nullOr lib.types.str;
-            }};
-
-            - Use lib.types.attrsOf if suitable
-            - Use lib.types.listOf if suitable
-
-
-            Or report this problem to the clan team. So the class generator can be improved.
-            #################################################
-            """
-        raise Error(msg)
 
     return None
 
@@ -210,7 +175,8 @@ def generate_dataclass(schema: dict[str, Any], class_name: str = root_class) -> 
         field_types = set()
 
         title = prop_info.get("title", prop.removesuffix("s"))
-        title_sanitized = "".join([p.capitalize() for p in title.split("-")])
+        title_sanitized = "".join([p for p in title.split("-")])
+        title_sanitized = title_sanitized[0].capitalize() + title_sanitized[1:]
         nested_class_name = f"""{class_name if class_name != root_class and not prop_info.get("title") else ""}{title_sanitized}"""
 
         if not prop_type and not union_variants and not enum_variants:
