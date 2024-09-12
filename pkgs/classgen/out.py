@@ -9,10 +9,5 @@ from typing import Any, Literal
 
 
 @dataclass
-class Parent:
-    child: str
-
-
-@dataclass
-class Inventory:
-    parent: Parent
+class Root:
+    pass

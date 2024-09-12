@@ -1,8 +1,10 @@
 # ruff: noqa: RUF001
 import argparse
+import dataclasses
 import json
 import sys
 from collections.abc import Callable
+from dataclasses import MISSING, fields, is_dataclass, make_dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -73,6 +75,12 @@ def field_def_from_default_type(
     return None
 
 
+def serialize_default_value(
+    default_value: Any,
+) -> str:
+    pass
+
+
 def field_def_from_default_value(
     default_value: Any,
     field_name: str,
@@ -129,9 +137,15 @@ def field_def_from_default_value(
     raise Error(msg)
 
 
-def get_field_def(
+def serialize_type(field_types: set[str]) -> str:
+    sorted_field_types = sorted(field_types)
+    serialised_types = " | ".join(sorted_field_types)
+    return serialised_types
+
+
+def serialize_field(
     field_name: str,
-    field_meta: str | None,
+    field_meta: str | None | Any,
     field_types: set[str],
     default: str | None = None,
     default_factory: str | None = None,
@@ -144,9 +158,9 @@ def get_field_def(
     field_init = "field("
 
     init_args = []
-    if default:
+    if default and default is not MISSING:
         init_args.append(f"default = {default}")
-    if default_factory:
+    if default_factory and default_factory is not MISSING:
         init_args.append(f"default_factory = {default_factory}")
     if field_meta:
         init_args.append(f"metadata = {field_meta}")
@@ -237,7 +251,7 @@ def generate_dataclass(schema: dict[str, Any], class_name: str = root_class) -> 
         if field_name != prop:
             field_meta = f"""{{"alias": "{prop}"}}"""
 
-        finalize_field = partial(get_field_def, field_name, field_meta)
+        finalize_field = partial(serialize_field, field_name, field_meta)
         # if class_name == "DyndnsConfig":
         # if class_name == "ServiceDyndnMachine":
         #     breakpoint()
@@ -295,6 +309,25 @@ def generate_dataclass(schema: dict[str, Any], class_name: str = root_class) -> 
     else:
         class_def += f"    {fields_str}\n"
 
+    # ("active", str, dataclasses.field(default_factory="foo", metadata={"alias": "active"})),
+    # breakpoint()
+    dynamic_class = make_dataclass(
+        class_name,
+        [
+            (
+                "foo",
+                field_types,
+            ),
+            (
+                "foo_default",
+                field_types,
+                dataclasses.field(default="foo", metadata={"alias": "active_1"}),
+            ),
+        ],
+    )
+    serialize_dataclass_code(dynamic_class)
+    # breakpoint()
+
     return f"{nested_classes_str}\n\n{class_def}" if nested_classes_str else class_def
 
 
@@ -318,6 +351,34 @@ from typing import Any, Literal\n\n
 """
         )
         f.write(dataclass_code)
+
+
+def serialize_dataclass_code(dynamic_class: Any) -> str:
+    if not is_dataclass(dynamic_class):
+        msg = f"{dynamic_class} is not a dataclass. Touch tracking is only supported for dataclasses decorated with @dataclass."
+        raise TypeError(msg)
+
+    lines = []
+    # Start class definition
+    lines.append(f"@dataclass\nclass {dynamic_class.__class__.__name__}:\n")
+
+    # Add fields to the class
+    for field in fields(dynamic_class):
+        # breakpoint()
+        lines.append(
+            serialize_field(
+                field_name=field.name,
+                default=field.default,
+                default_factory=field.default_factory,
+                field_meta=field.metadata,
+                # Usually field.type is a type, but we save a set of str, which is also fine.
+                field_types=field.type,  # type: ignore
+                type_apendix="",
+            )
+        )
+
+    # Join lines to form the complete class definition
+    return "".join(lines)
 
 
 def main() -> None:

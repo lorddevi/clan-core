@@ -18,6 +18,7 @@ def track_touches(cls: T) -> T:
         if key in self.__dataclass_fields__:
             # Update the metadata to indicate that the field has been touched
             current_field_meta = self.__dataclass_fields__[key].metadata or {}
+            print(f"Touched: {key} of {self.__class__.__name__}")
             current_field_meta["isTouched"] = True
             self.__dataclass_fields__[key].metadata = current_field_meta
 
@@ -30,10 +31,13 @@ def track_touches(cls: T) -> T:
         # Marks all fields as not touched initially
         original_init(self, *args, **kwargs)
         for f in fields(self):
-
+            print("Reset " + f.name)
+            # breakpoint()
             if f.metadata.get("isTouched") is not None:
                 # If the field is in kwargs or args, mark as touched
-                if f.name in kwargs or f.default is MISSING:
+                if f.name in kwargs or (
+                    f.default is MISSING and f.default_factory is MISSING
+                ):
                     f.metadata["isTouched"] = True
                 else:
                     f.metadata["isTouched"] = False

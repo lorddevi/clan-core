@@ -1,1 +1,22 @@
-{"$schema":"http://json-schema.org/draft-07/schema#","additionalProperties":false,"properties":{"attrsofSubmoduleOption":{"additionalProperties":{"additionalProperties":false,"properties":{"child":{"type":"string"}},"required":["child"],"type":"object"},"type":"object"},"config":{"additionalProperties":false,"properties":{"child":{"type":"string"}},"required":["child"],"type":"object"}},"type":"object"}
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "attrsofSubmoduleOption": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": { "child": { "type": "string" } },
+        "required": ["child"],
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "config": {
+      "additionalProperties": false,
+      "properties": { "child": { "type": "string" } },
+      "required": ["child"],
+      "type": "object"
+    }
+  },
+  "type": "object"
+}
