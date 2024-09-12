@@ -5,6 +5,8 @@
     borgbackup = ./borgbackup;
     borgbackup-static = ./borgbackup-static;
     deltachat = ./deltachat;
+    machine-id = ./machine-id;
+    disk-id = ./disk-id;
     dyndns = ./dyndns;
     ergochat = ./ergochat;
     garage = ./garage;
@@ -21,6 +23,7 @@
     postgresql = ./postgresql;
     root-password = ./root-password;
     single-disk = ./single-disk;
+    state-version = ./state-version;
     sshd = ./sshd;
     static-hosts = ./static-hosts;
     sunshine = ./sunshine;

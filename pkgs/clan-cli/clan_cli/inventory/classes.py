@@ -118,6 +118,39 @@ class ServiceBorgbackup:
 
 
 @dataclass
+class DiskIdConfig:
+    diskId: None | str = field(default = None)
+    generateDiskId: bool = field(default = True)
+
+
+@dataclass
+class ServiceDiskIdMachine:
+    config: DiskIdConfig = field(default_factory = DiskIdConfig)
+    imports: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceDiskIdRoleDefault:
+    config: DiskIdConfig = field(default_factory = DiskIdConfig)
+    imports: list[str] = field(default_factory = list)
+    machines: list[str] = field(default_factory = list)
+    tags: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceDiskIdRole:
+    default: ServiceDiskIdRoleDefault
+
+
+@dataclass
+class ServiceDiskId:
+    meta: ServiceMeta
+    roles: ServiceDiskIdRole
+    config: DiskIdConfig = field(default_factory = DiskIdConfig)
+    machines: dict[str, ServiceDiskIdMachine] = field(default_factory = dict)
+
+
+@dataclass
 class IwdConfigNetwork:
     ssid: str
 
@@ -152,6 +185,39 @@ class ServiceIwd:
     roles: ServiceIwdRole
     config: IwdConfig = field(default_factory = IwdConfig)
     machines: dict[str, ServiceIwdMachine] = field(default_factory = dict)
+
+
+@dataclass
+class MachineIdConfig:
+    generateMachineId: bool = field(default = True)
+    machineId: None | str = field(default = None)
+
+
+@dataclass
+class ServiceMachineIdMachine:
+    config: MachineIdConfig = field(default_factory = MachineIdConfig)
+    imports: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceMachineIdRoleDefault:
+    config: MachineIdConfig = field(default_factory = MachineIdConfig)
+    imports: list[str] = field(default_factory = list)
+    machines: list[str] = field(default_factory = list)
+    tags: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceMachineIdRole:
+    default: ServiceMachineIdRoleDefault
+
+
+@dataclass
+class ServiceMachineId:
+    meta: ServiceMeta
+    roles: ServiceMachineIdRole
+    config: MachineIdConfig = field(default_factory = MachineIdConfig)
+    machines: dict[str, ServiceMachineIdMachine] = field(default_factory = dict)
 
 
 @dataclass
@@ -219,12 +285,46 @@ class ServiceSingleDisk:
 
 
 @dataclass
+class StateVersionConfig:
+    pass
+
+@dataclass
+class ServiceStateVersionMachine:
+    config: StateVersionConfig = field(default_factory = StateVersionConfig)
+    imports: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceStateVersionRoleDefault:
+    config: StateVersionConfig = field(default_factory = StateVersionConfig)
+    imports: list[str] = field(default_factory = list)
+    machines: list[str] = field(default_factory = list)
+    tags: list[str] = field(default_factory = list)
+
+
+@dataclass
+class ServiceStateVersionRole:
+    default: ServiceStateVersionRoleDefault
+
+
+@dataclass
+class ServiceStateVersion:
+    meta: ServiceMeta
+    roles: ServiceStateVersionRole
+    config: StateVersionConfig = field(default_factory = StateVersionConfig)
+    machines: dict[str, ServiceStateVersionMachine] = field(default_factory = dict)
+
+
+@dataclass
 class Service:
     admin: dict[str, ServiceAdmin] = field(default_factory = dict)
     borgbackup: dict[str, ServiceBorgbackup] = field(default_factory = dict)
+    disk_id: dict[str, ServiceDiskId] = field(default_factory = dict, metadata = {"alias": "disk-id"})
     iwd: dict[str, ServiceIwd] = field(default_factory = dict)
+    machine_id: dict[str, ServiceMachineId] = field(default_factory = dict, metadata = {"alias": "machine-id"})
     packages: dict[str, ServicePackage] = field(default_factory = dict)
     single_disk: dict[str, ServiceSingleDisk] = field(default_factory = dict, metadata = {"alias": "single-disk"})
+    state_version: dict[str, ServiceStateVersion] = field(default_factory = dict, metadata = {"alias": "state-version"})
 
 
 @dataclass

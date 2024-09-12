@@ -1,10 +1,19 @@
-{ lib, ... }:
+{ lib, clan-core, ... }:
+
+let
+  suffix = config.clan.disk-id.diskId;
+in
 {
+  imports = [
+    clan-core.clanModules.disk-id
+  ];
+
   boot.loader.grub.efiSupport = lib.mkDefault true;
   boot.loader.grub.efiInstallAsRemovable = lib.mkDefault true;
   disko.devices = {
     disk = {
-      main = {
+      "main" = {
+        name = "main-" + suffix;
         type = "disk";
         # Set the following in flake.nix for each maschine:
         # device = <uuid>;
