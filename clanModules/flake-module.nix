@@ -22,7 +22,7 @@
     nginx = ./nginx;
     postgresql = ./postgresql;
     root-password = ./root-password;
-    single-disk = ./single-disk;
+    single-disk = ./single-disk-old;
     state-version = ./state-version;
     sshd = ./sshd;
     static-hosts = ./static-hosts;

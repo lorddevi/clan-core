@@ -1,9 +1,12 @@
 { inputs, self, ... }:
 {
   flake.nixosModules = {
+
     hidden-ssh-announce.imports = [ ./hidden-ssh-announce.nix ];
+    single-disk.imports = [ ./single-disk-old ];
     bcachefs.imports = [ ./bcachefs.nix ];
     zfs.imports = [ ./zfs.nix ];
+
     installer.imports = [
       ./installer
       self.nixosModules.hidden-ssh-announce
