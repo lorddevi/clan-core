@@ -1,4 +1,4 @@
-# How to add machines
+# Include Machines
 
 Clan has two general methods of adding machines
 
