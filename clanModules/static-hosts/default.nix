@@ -12,15 +12,13 @@ in
       description = "Hosts that should be excluded";
     };
     topLevelDomain = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = config.networking.domain;
+      type = lib.types.str;
+      default = if cfg.topLevelDomain == null then "" else config.networking.domain;
       description = "Top level domain to reach hosts";
     };
   };
 
   config = {
-    cfg.topLevelDomain = if cfg.topLevelDomain == null then "" else cfg.topLevelDomain;
-
     networking.hosts =
       let
         clanDir = config.clan.core.clanDir;
