@@ -5,7 +5,7 @@
 
   services.maddy =
     let
-      domain = "${config.clan.core.machineName}.local";
+      domain = config.networking.fqdnOrHostName;
     in
     {
       enable = true;

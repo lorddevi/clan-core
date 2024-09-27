@@ -1,20 +1,12 @@
 { lib, config, ... }:
 
-let
-  cfg = config.clan.static-hosts;
-in
 {
   options.clan.static-hosts = {
     excludeHosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default =
-        if config.clan.static-hosts.topLevelDomain != "" then [ ] else [ config.clan.core.machineName ];
+        if config.clan.static-hosts.topLevelDomain != null then [ ] else [ config.clan.core.machineName ];
       description = "Hosts that should be excluded";
-    };
-    topLevelDomain = lib.mkOption {
-      type = lib.types.str;
-      default = if cfg.topLevelDomain == null then "" else config.networking.domain;
-      description = "Top level domain to reach hosts";
     };
   };
 
@@ -47,10 +39,10 @@ in
           in
           if builtins.pathExists path then
             lib.nameValuePair (builtins.readFile path) (
-              if (config.clan.static-hosts.topLevelDomain == "") then
+              if (config.networking.domain == null) then
                 [ machine ]
               else
-                [ "${machine}.${config.clan.static-hosts.topLevelDomain}" ]
+                [ "${machine}.${config.networking.domain}" ]
             )
           else
             { }
