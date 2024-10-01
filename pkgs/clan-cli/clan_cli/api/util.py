@@ -2,6 +2,7 @@ import copy
 import dataclasses
 import pathlib
 from dataclasses import MISSING
+from enum import Enum
 from types import NoneType, UnionType
 from typing import (
     Annotated,
@@ -74,6 +75,8 @@ def type_to_dict(
         type_map = {}
     if t is None:
         return {"type": "null"}
+    if isinstance(t, str):
+        t = type(t)
 
     if dataclasses.is_dataclass(t):
         fields = dataclasses.fields(t)
@@ -143,6 +146,12 @@ def type_to_dict(
                 "enum": list(args),  # assumes all args are strings
             }
 
+        if origin is Enum:
+            return {
+                "type": "string",
+                "enum": list(origin.__class__.__members__),
+            }
+
         if origin is Annotated:
             base_type, *metadata = get_args(t)
             schema = type_to_dict(base_type, scope)  # Generate schema for the base type
@@ -208,7 +217,8 @@ def type_to_dict(
         if t is NoneType:
             return {"type": "null"}
 
-        msg = f"{scope} - Error primitive type not supported {t!s}"
+        msg = f"{scope} - Primitive type '{t!s}' is not supported"
         raise JSchemaTypeError(msg)
-    msg = f"{scope} - Error type not supported {t!s}"
+        return {"type": "string"}
+    msg = f"{scope} - Type '{t!s}' is not supported"
     raise JSchemaTypeError(msg)
