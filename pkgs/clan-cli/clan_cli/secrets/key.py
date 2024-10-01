@@ -5,8 +5,8 @@ from pathlib import Path
 from clan_cli.errors import ClanError
 from clan_cli.git import commit_files
 
-from .secrets import update_secrets
 from . import sops
+from .secrets import update_secrets
 from .sops import default_sops_key_path, generate_private_key
 
 log = logging.getLogger(__name__)
@@ -54,8 +54,8 @@ def generate_command(args: argparse.Namespace) -> None:
 
 
 def show_command(args: argparse.Namespace) -> None:
-    key, type = sops.maybe_get_public_key()
-    type_or_null = f'"{type.name.lower()}"' if type else "null"
+    key, key_type = sops.maybe_get_public_key()
+    type_or_null = f'"{key_type.name.lower()}"' if key_type else "null"
     print(f'{{"key": "{key}", "type": {type_or_null}}}')
 
 
