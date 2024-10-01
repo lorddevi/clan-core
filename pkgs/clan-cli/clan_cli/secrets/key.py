@@ -1,5 +1,7 @@
 import argparse
+import json
 import logging
+import sys
 from pathlib import Path
 
 from clan_cli.errors import ClanError
@@ -55,8 +57,8 @@ def generate_command(args: argparse.Namespace) -> None:
 
 def show_command(args: argparse.Namespace) -> None:
     key, key_type = sops.maybe_get_public_key()
-    type_or_null = f'"{key_type.name.lower()}"' if key_type else "null"
-    print(f'{{"key": "{key}", "type": {type_or_null}}}')
+    type_or_null = key_type.name.lower() if key_type else None
+    json.dump({"key": key, "type": type_or_null}, sys.stdout, indent=2, sort_keys=True)
 
 
 def update_command(args: argparse.Namespace) -> None:
