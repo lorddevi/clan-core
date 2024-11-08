@@ -5,6 +5,8 @@ from pathlib import Path
 
 from clan_cli import create_parser
 
+hidden_sucommands = ["machine"]
+
 
 @dataclass
 class Option:
@@ -258,6 +260,11 @@ def collect_commands() -> list[Category]:
             for name, subparser in subparsers.items():
                 if str(subparser.description).startswith("WIP"):
                     print(f"Excluded {name} from documentation as it is marked as WIP")
+                    continue
+                if str(name) in hidden_sucommands:
+                    print(
+                        f"Excluded {name} from documentation as it is a hidden subcommand."
+                    )
                     continue
                 (_options, _positionals, _subcommands) = get_subcommands(
                     subparser, to=result, level=2, prefix=[name]

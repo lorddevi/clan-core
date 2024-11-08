@@ -86,7 +86,8 @@ def register_common_flags(parser: argparse.ArgumentParser) -> None:
         if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
             for _choice, child_parser in action.choices.items():
                 has_subparsers = True
-                register_common_flags(child_parser)
+                with contextlib.suppress(argparse.ArgumentError):
+                    register_common_flags(child_parser)
     if not has_subparsers:
         add_common_flags(parser)
 
@@ -314,6 +315,7 @@ For more detailed information, visit: {help_hyperlink("secrets", "https://docs.c
 
     parser_machine = subparsers.add_parser(
         "machines",
+        aliases=["machine"],
         help="Manage machines and their configuration",
         description="Manage machines and their configuration",
         epilog=(
@@ -383,7 +385,7 @@ For more detailed information, visit: {help_hyperlink("getting-started", "https:
     state.register_parser(parser_state)
 
     if argcomplete:
-        argcomplete.autocomplete(parser)
+        argcomplete.autocomplete(parser, exclude=["machine"])
 
     register_common_flags(parser)
 
