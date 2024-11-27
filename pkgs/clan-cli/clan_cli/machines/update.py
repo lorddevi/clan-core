@@ -125,6 +125,7 @@ def deploy_machine(machines: MachineGroup) -> None:
         )
 
         nix_options = [
+            "-L",
             "--show-trace",
             "--fast",
             "--option",
