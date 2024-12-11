@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,8 @@ from clan_cli.errors import ClanError
 from clan_cli.nix import nix_shell
 
 from .folders import sops_machines_folder, sops_users_folder
+
+AGE_PUBLIC_KEY = re.compile(r"^.*(age1.*?)(\s|$)")
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +59,7 @@ class KeyType(enum.Enum):
                 # reads identities line by line. See age/keysource.go in
                 # Sops, and age/parse.go in Age.
                 for private_key in keys.strip().splitlines():
-                    public_key = get_public_age_key(private_key)
+                    public_key = get_public_age_key_from_private_key(private_key)
                     log.info(
                         f"Found age public key from a private key "
                         f"in the environment (SOPS_AGE_KEY): {public_key}"
@@ -65,17 +68,16 @@ class KeyType(enum.Enum):
 
             def maybe_read_from_path(key_path: Path) -> None:
                 try:
-                    # as in parse.go in age:
-                    lines = Path(key_path).read_text().strip().splitlines()
-                    for private_key in filter(lambda ln: not ln.startswith("#"), lines):
-                        public_key = get_public_age_key(private_key)
-                        log.info(
-                            f"Found age public key from a private key "
-                            f"in {key_path}: {public_key}"
-                        )
-                        keyring.append(public_key)
-                except FileNotFoundError:
-                    return
+                    if not key_path.exists():
+                        return
+                    public_key = get_public_age_key_from_file(
+                        key_path.read_text().strip()
+                    )
+                    log.info(
+                        f"Found age public key from a private key "
+                        f"in {key_path}: {public_key}"
+                    )
+                    keyring.append(public_key)
                 except Exception as ex:
                     log.warning(f"Could not read age keys from {key_path}", exc_info=ex)
 
@@ -244,7 +246,22 @@ def sops_run(
         return p.returncode, p.stdout
 
 
-def get_public_age_key(privkey: str) -> str:
+def get_public_age_key_from_file(contents: str) -> str:
+    try:
+        for line in contents.splitlines():
+            match = AGE_PUBLIC_KEY.match(line)
+            if match:
+                return match[1]
+            if line.startswith("#"):
+                continue
+            if line.startswith("AGE-SECRET-KEY-"):
+                return get_public_age_key_from_private_key(line)
+    except Exception as e:
+        msg = "Failed to get public key for age private key. Is the key malformed?"
+        raise ClanError(msg) from e
+
+
+def get_public_age_key_from_private_key(privkey: str) -> str:
     cmd = nix_shell(["nixpkgs#age"], ["age-keygen", "-y"])
 
     error_msg = "Failed to get public key for age private key. Is the key malformed?"
