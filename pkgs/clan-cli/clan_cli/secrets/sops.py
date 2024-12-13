@@ -236,7 +236,7 @@ def sops_run(
                 raise ClanError(msg)
         sops_cmd.append(str(secret_path))
 
-        cmd = nix_shell(["nixpkgs#sops"], sops_cmd)
+        cmd = nix_shell(["github:Enzime/nixpkgs/age-sops#age-sops.sops"], sops_cmd)
         opts = (
             dataclasses.replace(run_opts, env=environ)
             if run_opts
