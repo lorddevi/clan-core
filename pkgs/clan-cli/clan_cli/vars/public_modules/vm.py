@@ -48,6 +48,6 @@ class FactStore(StoreBase):
         msg = f"Fact {name} for service {generator.name} not found"
         raise ClanError(msg)
 
-    def populate_dir(self, output_dir: Path) -> None:
+    def populate_dir(self, output_dir: Path, pre_activation: bool = False) -> None:
         msg = "populate_dir is not implemented for public vars stores"
         raise NotImplementedError(msg)

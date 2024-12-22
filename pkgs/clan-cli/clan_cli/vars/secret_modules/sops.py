@@ -163,20 +163,24 @@ class SecretStore(StoreBase):
             self.machine.flake_dir, self.secret_path(generator, name)
         ).encode("utf-8")
 
-    def populate_dir(self, output_dir: Path) -> None:
-        key_name = f"{self.machine.name}-age.key"
-        if not has_secret(sops_secrets_folder(self.machine.flake_dir) / key_name):
-            # skip uploading the secret, not managed by us
-            return
-        key = decrypt_secret(
-            self.machine.flake_dir,
-            sops_secrets_folder(self.machine.flake_dir) / key_name,
-        )
-        (output_dir / "key.txt").touch(mode=0o600)
-        (output_dir / "key.txt").write_text(key)
+    def populate_dir(self, output_dir: Path, pre_activation: bool = False) -> None:
+        if not pre_activation:
+            key_name = f"{self.machine.name}-age.key"
+            if not has_secret(sops_secrets_folder(self.machine.flake_dir) / key_name):
+                # skip uploading the secret, not managed by us
+                return
+            key = decrypt_secret(
+                self.machine.flake_dir,
+                sops_secrets_folder(self.machine.flake_dir) / key_name,
+            )
+            (output_dir / "key.txt").touch(mode=0o600)
+            (output_dir / "key.txt").write_text(key)
+        needed_for = "partitioning" if pre_activation else "activation"
+        if pre_activation:
+            output_dir /= "tmp"
         for generator in self.machine.vars_generators:
             for file in generator.files:
-                if file.needed_for == "activation":
+                if file.needed_for == needed_for:
                     target_path = output_dir / generator.name / file.name
                     target_path.parent.mkdir(
                         parents=True,

@@ -152,7 +152,7 @@ class SecretStore(StoreBase):
 
         return local_hash.decode() != remote_hash
 
-    def populate_dir(self, output_dir: Path) -> None:
+    def populate_dir(self, output_dir: Path, pre_activation: bool = False) -> None:
         with (
             tarfile.open(output_dir / "secrets.tar.gz", "w:gz") as tar,
             tarfile.open(output_dir / "secrets_for_users.tar.gz", "w:gz") as user_tar,

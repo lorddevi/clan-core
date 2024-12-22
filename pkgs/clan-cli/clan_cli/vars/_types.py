@@ -155,5 +155,5 @@ class StoreBase(ABC):
         return stored_hash == target_hash
 
     @abstractmethod
-    def populate_dir(self, output_dir: Path) -> None:
+    def populate_dir(self, output_dir: Path, pre_activation: bool = False) -> None:
         pass
