@@ -177,7 +177,7 @@ class SecretStore(StoreBase):
             (output_dir / "key.txt").write_text(key)
         needed_for = "partitioning" if pre_activation else "activation"
         if pre_activation:
-            output_dir /= "tmp"
+            output_dir /= "run/secrets"
         for generator in self.machine.vars_generators:
             for file in generator.files:
                 if file.needed_for == needed_for:

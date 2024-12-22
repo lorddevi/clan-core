@@ -76,7 +76,7 @@ def install_machine(opts: InstallOptions) -> None:
             str(activation_secrets),
         ]
 
-        for path in partitioning_secrets.rglob('*'):
+        for path in partitioning_secrets.rglob("*"):
             if path.is_file():
                 cmd.extend(
                     [

@@ -28,7 +28,7 @@ in
     fileModule = file: {
       path = lib.mkIf file.config.secret (
         if file.config.neededFor == "partitioning" then
-          "/tmp/${file.config.generatorName}/${file.config.name}"
+          "/run/secrets/${file.config.generatorName}/${file.config.name}"
         else if file.config.neededFor == "activation" then
           "/var/lib/sops-nix/${file.config.generatorName}/${file.config.name}"
         else
