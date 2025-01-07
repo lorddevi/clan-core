@@ -128,7 +128,9 @@ def is_union_type(type_hint: type | UnionType) -> bool:
     )
 
 
-def is_type_in_union(union_type: type | UnionType, target_type: type) -> bool:
+def is_type_in_union(
+    union_type: type[Any] | str | UnionType, target_type: type
+) -> bool:
     if get_origin(union_type) is UnionType:
         return any(issubclass(arg, target_type) for arg in get_args(union_type))
     return union_type == target_type

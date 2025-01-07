@@ -118,10 +118,13 @@ def type_to_dict(
             assert not isinstance(
                 f.type, str
             ), f"Expected field type to be a type, got {f.type}, Have you imported `from __future__ import annotations`?"
+
+            assert hasattr(
+                t, "__name__"
+            ), f"Expected dataclass to have a __name__ attribute, got {t}"
+            name = t.__name__
             properties[f.metadata.get("alias", f.name)] = type_to_dict(
-                f.type,
-                f"{scope} {t.__name__}.{f.name}",  # type: ignore
-                type_map,  # type: ignore
+                f.type, f"{scope} {name}.{f.name}", type_map
             )
 
         required = set()
