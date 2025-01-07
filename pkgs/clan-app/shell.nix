@@ -5,7 +5,7 @@
   ruff,
   gtk4,
   webview-lib,
-  python3Full,
+  python3,
   self',
 }:
 
@@ -14,7 +14,7 @@ mkShell {
   inputsFrom = [ self'.devShells.default ];
 
   buildInputs = [
-    (python3Full.withPackages (
+    (python3.withPackages (
       ps:
       with ps;
       [
