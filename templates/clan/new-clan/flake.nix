@@ -25,6 +25,16 @@
           #  imports = [ ./some-machine/configuration.nix ];
           # }
         };
+
+        inventory = {
+          zerotier.vpn1 = {
+            roles.controller.machines = [ "eve" ];
+            roles.peer.machines = [
+              "jon"
+              "sara"
+            ];
+          };
+        };
       };
     in
     {
