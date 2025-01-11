@@ -21,8 +21,6 @@ documentation](https://nix.dev/manual/nix/2.25/command-ref/new-cli/nix3-flake.ht
 The snippet below shows a common Nix flake. For this example we will assume you
 have have two hosts: **berlin** and **cologne**.
 
-<!--TODO link to flake docs-->
-
 ```nix
 {
   description = "My NixOS systems";
