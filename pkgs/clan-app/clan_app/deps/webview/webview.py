@@ -6,7 +6,13 @@ from collections.abc import Callable
 from enum import IntEnum
 from typing import Any
 
-from clan_cli.api import MethodRegistry, dataclass_to_dict, from_dict
+from clan_cli.api import (
+    ApiError,
+    ErrorDataClass,
+    MethodRegistry,
+    dataclass_to_dict,
+    from_dict,
+)
 
 from ._webview_ffi import _encode_c_string, _webview_lib
 
@@ -18,6 +24,11 @@ class SizeHint(IntEnum):
     MIN = 1
     MAX = 2
     FIXED = 3
+
+
+class FuncStatus(IntEnum):
+    SUCCESS = 0
+    FAILURE = 1
 
 
 class Size:
@@ -82,9 +93,9 @@ class Webview:
                 method_name: str = name,
             ) -> None:
                 def thread_task() -> None:
-                    args = json.loads(req.decode())
-
                     try:
+                        args = json.loads(req.decode())
+
                         log.debug(f"Calling {method_name}({args[0]})")
                         # Initialize dataclasses from the payload
                         reconciled_arguments = {}
@@ -103,22 +114,30 @@ class Webview:
                         # TODO: We could remove the wrapper in the MethodRegistry
                         # and just call the method directly
                         result = wrap_method(**reconciled_arguments)
-                        success = True
-                    except Exception as e:
-                        log.exception(f"Error calling {method_name}")
-                        result = str(e)
-                        success = False
 
-                    try:
                         serialized = json.dumps(
                             dataclass_to_dict(result), indent=4, ensure_ascii=False
                         )
-                    except TypeError:
-                        log.exception(f"Error serializing result for {method_name}")
-                        raise
 
-                    log.debug(f"Result for {method_name}: {serialized}")
-                    self.return_(seq.decode(), 0 if success else 1, serialized)
+                        log.debug(f"Result for {method_name}: {serialized}")
+                        self.return_(seq.decode(), FuncStatus.SUCCESS, serialized)
+                    except Exception as e:
+                        log.exception(f"Error while handling result of {method_name}")
+                        result = ErrorDataClass(
+                            op_key=seq.decode(),
+                            status="error",
+                            errors=[
+                                ApiError(
+                                    message="An internal error occured",
+                                    description=str(e),
+                                    location=["bind_jsonschema_api", method_name],
+                                )
+                            ],
+                        )
+                        serialized = json.dumps(
+                            dataclass_to_dict(result), indent=4, ensure_ascii=False
+                        )
+                        self.return_(seq.decode(), FuncStatus.FAILURE, serialized)
 
                 thread = threading.Thread(target=thread_task)
                 thread.start()

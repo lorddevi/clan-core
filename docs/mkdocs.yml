@@ -50,6 +50,7 @@ nav:
       - Deploy Machine: getting-started/deploy.md
   - Guides:
       - Overview: manual/index.md
+      - Manage passwords using vars: manual/manage-root-password-via-vars.md
       - Disk Encryption: getting-started/disk-encryption.md
       - Mesh VPN: getting-started/mesh-vpn.md
       - Backup & Restore: getting-started/backups.md
@@ -62,6 +63,9 @@ nav:
           - Modules: clanmodules/index.md
           - Disk Templates: manual/disk-templates.md
       - Contribute: manual/contribute.md
+      - Debugging: manual/debugging.md
+      - Repo Layout: manual/repo-layout.md
+      - Migrate existing Flakes: manual/migration-guide.md
   # - Concepts:
   #     - Overview: concepts/index.md
   - Reference:
