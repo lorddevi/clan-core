@@ -39,6 +39,7 @@ in
             # Deltachat is currently marked as broken
             # deltachat = import ./deltachat nixosTestArgs;
             borgbackup = import ./borgbackup nixosTestArgs;
+            restic = import ./restic nixosTestArgs;
             matrix-synapse = import ./matrix-synapse nixosTestArgs;
             mumble = import ./mumble nixosTestArgs;
             dummy-inventory-test = import ./dummy-inventory-test nixosTestArgs;
