@@ -100,7 +100,7 @@ in
           # Value
           {
             serviceConfig.LoadCredential = "restic-${name}-pass:${
-              config.clan.core.vars.services.restic.files."restic-${name}-pass".path
+              config.clan.core.vars.generators."restic-${name}".files."restic-${name}-pass".path
             }";
             environment = {
               RESTIC_REST_USERNAME = dest.name;
