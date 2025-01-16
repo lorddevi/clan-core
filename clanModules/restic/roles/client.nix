@@ -83,7 +83,7 @@ in
     '';
   };
 
-  config = lib.mapAttrs (
+  config = (lib.mapAttrs (
     name: dest: {
 
       # Load credentials for each job
@@ -144,7 +144,7 @@ in
       };
 
     }
-  );
+  ));
 
   # config = {
   #
