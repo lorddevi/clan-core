@@ -2,16 +2,13 @@
 let
   # dir = config.clan.core.settings.directory;
   # machineDir = dir + "/machines/";
-
-  dir = config.clan.core.settings.directory;
-  machineDir = dir + "/vars/per-machine/";
   machineName = config.clan.core.settings.machine.name;
 
   # Instances might be empty, if the module is not used via the inventory
   #
   # Type: { ${instanceName} :: { roles :: Roles } }
   #   Roles :: { ${role_name} :: { machines :: [string] } }
-  instances = config.clan.inventory.services.borgbackup or { };
+  instances = config.clan.inventory.services.restic or { };
 
   allClients = lib.foldlAttrs (
     acc: _instanceName: instanceConfig:
@@ -52,10 +49,13 @@ let
 
   # if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
 
+  cfg = config.clan.restic.server;
+
 in
 {
   options = {
-    clan.restic.directory = lib.mkOption {
+
+    cfg.directory = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/restic";
       description = ''
@@ -63,7 +63,13 @@ in
       '';
     };
 
-    clan.restic.server.listenAddr = lib.mkOption {
+    cfg.listenAddr = lib.mkOption {
+      type = lib.types.str;
+      example = "0.0.0.0:7000";
+      description = "Address to listen on";
+    };
+
+    cfg.enable = lib.mkOption {
       type = lib.types.str;
       example = "0.0.0.0:7000";
       description = "Address to listen on";
@@ -73,9 +79,10 @@ in
 
   config.services.restic.server =
     let
+      # TODO
       htpasswd-file = allClients;
     in
-    {
+    lib.mkIf cfg.enable {
 
       enable = true;
 

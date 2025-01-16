@@ -4,16 +4,16 @@
     name = "restic";
 
     nodes.machine =
-      { self, pkgs, ... }:
+      { self, ... }:
       {
         imports = [
           self.clanModules.restic
           self.nixosModules.clanCore
-          {
-            services.borgbackup.repos.testrepo = {
-              authorizedKeys = [ (builtins.readFile ../lib/ssh/pubkey) ];
-            };
-          }
+          # {
+          #   services.borgbackup.repos.testrepo = {
+          #     authorizedKeys = [ (builtins.readFile ../lib/ssh/pubkey) ];
+          #   };
+          # }
           {
             clan.core.settings.machine.name = "machine";
             clan.core.settings.directory = ./.;
@@ -37,14 +37,15 @@
             };
             clan.core.facts.secretStore = "vm";
 
+            # Client
             clan.restic.destinations.test.repo = "rest://localhost:7000/test";
           }
         ];
       };
     testScript = ''
       start_all()
-      machine.systemctl("start --wait restic-backup-test.service")
+      machine.systemctl("start --wait restic-backups-test.service")
     '';
-      # assert "machine-test" in machine.succeed("BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK=yes /run/current-system/sw/bin/borg-job-test list")
+    # assert "machine-test" in machine.succeed("BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK=yes /run/current-system/sw/bin/borg-job-test list")
   }
 )

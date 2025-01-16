@@ -4,48 +4,6 @@
   pkgs,
   ...
 }:
-let
-  # Instances might be empty, if the module is not used via the inventory
-  instances = config.clan.inventory.services.restic or { };
-
-  # roles = { ${role_name} :: { machines :: [string] } }
-  allServers = lib.foldlAttrs (
-    acc: _instanceName: instanceConfig:
-    acc
-    ++ (
-      if builtins.elem machineName instanceConfig.roles.client.machines then
-        instanceConfig.roles.server.machines
-      else
-        [ ]
-    )
-  ) [ ] instances;
-
-  machineName = config.clan.core.settings.machine.name;
-
-  cfg = config.clan.restic;
-
-  preBackupScript = ''
-    declare -A preCommandErrors
-
-    ${lib.concatMapStringsSep "\n" (
-      state:
-      lib.optionalString (state.preBackupCommand != null) ''
-        echo "Running pre-backup command for ${state.name}"
-        if ! /run/current-system/sw/bin/${state.preBackupCommand}; then
-          preCommandErrors["${state.name}"]=1
-        fi
-      ''
-    ) (lib.attrValues config.clan.core.state)}
-
-    if [[ ''${#preCommandErrors[@]} -gt 0 ]]; then
-      echo "pre-backup commands failed for the following services:"
-      for state in "''${!preCommandErrors[@]}"; do
-        echo "  $state"
-      done
-      exit 1
-    fi
-  '';
-in
 {
   options.clan.restic.destinations = lib.mkOption {
     type = lib.types.attrsOf (
@@ -112,7 +70,7 @@ in
 
     clan.core.vars.generators = (
       lib.mapAttrs' (
-        name: dest:
+        name: _dest:
         lib.nameValuePair
           # Name
           "restic-${name}"
