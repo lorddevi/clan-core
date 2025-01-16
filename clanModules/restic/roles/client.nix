@@ -64,15 +64,15 @@ in
               example = "rest:https://host:8000/my_backup_repo";
             };
 
-            # exclude = lib.mkOption {
-            #   type = lib.types.listOf lib.types.str;
-            #   example = [ "*.pyc" ];
-            #   default = [ ];
-            #   description = ''
-            #     Directories/Files to exclude from the backup.
-            #     Use * as a wildcard.
-            #   '';
-            # };
+            exclude = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              example = [ "*.pyc" ];
+              default = [ ];
+              description = ''
+                Directories/Files to exclude from the backup.
+                Use * as a wildcard.
+              '';
+            };
           };
         }
       )
@@ -99,12 +99,12 @@ in
 
           # Value
           {
-            serviceConfig.LoadCredential = "restic-${name}-pass:${
-              config.clan.core.vars.generators."restic-${name}".files."restic-${name}-pass".path
+            serviceConfig.LoadCredential = "restic-rest-pass:${
+              config.clan.core.vars.generators."restic-${name}".files."restic-rest-pass".path
             }";
             environment = {
               RESTIC_REST_USERNAME = dest.name;
-              RESTIC_REST_PASSWORD = "%d/restic-${name}-pass";
+              RESTIC_REST_PASSWORD = "%d/restic-rest-pass";
             };
           }
       ) config.clan.restic.destinations
@@ -119,7 +119,9 @@ in
 
           # Value
           {
-            files."restic-${name}-pass" = { };
+            files."restic-rest-pass" = { };
+            files."restic-repokey" = { };
+
             share = true;
             # files."restic-repokey" = { };
 
@@ -129,8 +131,9 @@ in
             ];
 
             script = ''
-              xkcdpass -n 4 -d - > "$out/restic-${name}-pass"
-              cat "$out/restic-${name}-pass" | htpasswd -B -c -i "$out/htpasswd" ${name}
+              xkcdpass -n 4 -d - > "$out/restic-rest-pass"
+              xkcdpass -n 4 -d - > "$out/restic-repokey"
+              cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${name}
             '';
           }
       ) config.clan.restic.destinations
@@ -147,6 +150,8 @@ in
           };
 
           repository = dest.repo;
+
+          passwordFile = config.clan.core.vars.generators."restic-${name}".files."restic-repokey".path;
 
           pruneOpts = [
             "--keep-daily 7"
