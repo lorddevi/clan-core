@@ -83,69 +83,93 @@ in
     '';
   };
 
-  # config = (lib.mapAttrs (
-  #   name: dest: {
-      #
-      #
-      # # Load credentials for each job
-      # systemd.services."restic-job-${name}" = {
-      #   serviceConfig.LoadCredential = "restic-${name}-pass:${
-      #     config.clan.core.vars.services.restic.files."restic-${name}-pass".path
-      #   }";
-      #   environment = {
-      #     RESTIC_REST_USERNAME = dest.name;
-      #     RESTIC_REST_PASSWORD = "%d/restic-${name}-pass";
-      #   };
-      # };
-      #
-      # clan.core.vars.generators."restic" = {
-      #   files."restic-${name}-pass" = { };
-      #   files."restic-${name}-htpasswd".shared = true;
-      #   # files."restic-repokey" = { };
-      # };
-      #
-      # runtimeInputs = [
-      #   pkgs.xkcdpass
-      #   pkgs.apacheHttpd
-      # ];
-      #
-      # script = ''
-      #   xkcdpass -n 4 -d - > "$out/restic-${name}-pass"
-      #   cat "$out/restic-${name}-pass" | htpasswd -B -c -i "$out/htpasswd" ${name}
-      # '';
-      #
-      # services.restic.backups."${name}" = {
-      #
-      #   timerConfig = {
-      #     OnCalendar = "01:05";
-      #     Persistent = true;
-      #     RandomizedDelaySec = "1h";
-      #   };
-      #
-      #   repository = dest.repo;
-      #
-      #   pruneOpts = [
-      #     "--keep-daily 7"
-      #     "--keep-weekly 4"
-      #     "--keep-monthly 12"
-      #     "--keep-yearly 75"
-      #   ];
-      #
-      #   paths = lib.unique (
-      #     lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
-      #   );
-      #
-      #   exclude = dest.exclude;
-      #   initialize = true;
-      #
-      #   # extraBackupArgs = [
-      #   # "--exclude-file=/etc/nixos/restic-ignore"
-      #   # "--cacert TODO"
-      #   # ];
-      # };
-      #
-  #   }
-  # ));
+  config = {
+
+    # mapAttrs' (name: value: nameValuePair ("foo_" + name) ("bar-" + value))
+    #    { x = "a"; y = "b"; }
+    # => { foo_x = "bar-a"; foo_y = "bar-b"; }
+
+    # Load credentials for each job
+    systemd.services = (
+      lib.mapAttrs' (
+        name: dest:
+        lib.nameValuePair
+          # Name
+          "restic-job-${name}"
+
+          # Value
+          {
+            serviceConfig.LoadCredential = "restic-${name}-pass:${
+              config.clan.core.vars.services.restic.files."restic-${name}-pass".path
+            }";
+            environment = {
+              RESTIC_REST_USERNAME = dest.name;
+              RESTIC_REST_PASSWORD = "%d/restic-${name}-pass";
+            };
+          }
+      ) config.clan.restic.destinations
+    );
+
+    clan.core.vars.generators = (
+      lib.mapAttrs' (
+        name: dest:
+        lib.nameValuePair
+          # Name
+          "restic-${name}"
+
+          # Value
+          {
+            files."restic-${name}-pass" = { };
+            share = true;
+            # files."restic-repokey" = { };
+
+            runtimeInputs = [
+              pkgs.xkcdpass
+              pkgs.apacheHttpd
+            ];
+
+            script = ''
+              xkcdpass -n 4 -d - > "$out/restic-${name}-pass"
+              cat "$out/restic-${name}-pass" | htpasswd -B -c -i "$out/htpasswd" ${name}
+            '';
+          }
+      ) config.clan.restic.destinations
+    );
+
+    services.restic.backups = (
+      lib.mapAttrs' (
+        name: dest:
+        lib.nameValuePair name {
+          timerConfig = {
+            OnCalendar = "01:05";
+            Persistent = true;
+            RandomizedDelaySec = "1h";
+          };
+
+          repository = dest.repo;
+
+          pruneOpts = [
+            "--keep-daily 7"
+            "--keep-weekly 4"
+            "--keep-monthly 12"
+            "--keep-yearly 75"
+          ];
+
+          paths = lib.unique (
+            lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
+          );
+
+          exclude = dest.exclude;
+          initialize = true;
+
+          # extraBackupArgs = [
+          # "--exclude-file=/etc/nixos/restic-ignore"
+          # "--cacert TODO"
+          # ];
+        }
+      ) config.clan.restic.destinations
+    );
+  };
 
   # config = {
   #
