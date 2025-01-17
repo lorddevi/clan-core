@@ -54,17 +54,31 @@ in
 
       # Find all machines that have restic destinations defined
       restic-clients = lib.filterAttrs (
-        _: machine-config: machine-config.clan.restic.destinations != { }
+        _: machine-config: machine-config.config.clan.restic.destinations != { }
       ) self.nixosConfigurations;
 
       # create:
       # {
-      #  host1 = [ dest1 dest2 dest3]; };
-      #  host2 = [ dest4 dest5]; };
+      #   ahorn = [
+      #     {
+      #       exclude = [ ];
+      #       name = "testfooahorn";
+      #       repo = "rest://localhost:7000/test";
+      #       user = "testfooahorn";
+      #     }
+      #   ];
+      #   birne = [
+      #     {
+      #       exclude = [ ];
+      #       name = "testbarbirne";
+      #       repo = "rest://localhost:7000/test";
+      #       user = "testfooahorn";
+      #     }
+      #   ];
       # }
 
-      hostDestinations = lib.mapAttrs' (
-        machine-name: machine-config: (lib.attrNames machine-config.clan.restic.destinations)
+      hostDestinations = lib.mapAttrs (
+        n: v: (lib.mapAttrsToList (i: j: j // { user = i; }) v.config.clan.restic.destinations)
       ) restic-clients;
 
     in
@@ -81,17 +95,17 @@ in
           ''
             touch $out/htpasswd
           ''
-          + lib.mapAttrsToList (
-            machine-name: destinations: [
-              lib.concatMapStringsSep
-              "\n"
-              (d: ''
+          + (lib.mapAttrsToList
+
+            (
+              machine-name: destinations:
+              (lib.concatMapStringsSep "\n" (d: ''
                 cat ${
                   config.clan.core.vars.generators."restic-${machine-name}".files."restic-rest-pass".path
                 } | htpasswd -B -i -n ${d.name} >> $out/htpasswd
-              '')
-              hostDestinations
-            ]
+              ''))
+            )
+            hostDestinations
           );
       };
 
