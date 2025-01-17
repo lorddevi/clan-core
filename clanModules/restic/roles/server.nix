@@ -45,7 +45,7 @@ in
       description = "Address to listen on";
     };
 
-    clanap.restic.server.enable = lib.mkEnableOption "restic-rest server";
+    clan.restic.server.enable = lib.mkEnableOption "restic-rest server";
 
   };
 
