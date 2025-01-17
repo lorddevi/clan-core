@@ -16,10 +16,11 @@
               default = name;
               description = "the name of the backup job";
             };
-            repo = lib.mkOption {
+
+            host = lib.mkOption {
               type = lib.types.str;
-              description = "the restic server/repository to backup to";
-              example = "rest:https://host:8000/my_backup_repo";
+              description = "the restic server to backup to";
+              example = "rest:https://host:8000";
             };
 
             exclude = lib.mkOption {
@@ -43,22 +44,18 @@
 
   config = {
 
-    # mapAttrs' (name: value: nameValuePair ("foo_" + name) ("bar-" + value))
-    #    { x = "a"; y = "b"; }
-    # => { foo_x = "bar-a"; foo_y = "bar-b"; }
-
     # Load credentials for each job
     systemd.services = (
       lib.mapAttrs' (
-        name: dest:
+        _: dest:
         lib.nameValuePair
           # Name
-          "restic-job-${name}"
+          "restic-job-${dest.name}"
 
           # Value
           {
             serviceConfig.LoadCredential = "restic-rest-pass:${
-              config.clan.core.vars.generators."restic-${name}".files."restic-rest-pass".path
+              config.clan.core.vars.generators."restic-${dest.name}".files."restic-rest-pass".path
             }";
             environment = {
               RESTIC_REST_USERNAME = dest.name;
@@ -70,10 +67,10 @@
 
     clan.core.vars.generators = (
       lib.mapAttrs' (
-        name: _dest:
+        _: dest:
         lib.nameValuePair
           # Name
-          "restic-${name}"
+          "restic-${config.clan.core.settings.machine.name}-${dest.name}"
 
           # Value
           {
@@ -91,7 +88,7 @@
             script = ''
               xkcdpass -n 4 -d - > "$out/restic-rest-pass"
               xkcdpass -n 4 -d - > "$out/restic-repokey"
-              cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${name}
+              cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${dest.name}
             '';
           }
       ) config.clan.restic.destinations
@@ -99,17 +96,18 @@
 
     services.restic.backups = (
       lib.mapAttrs' (
-        name: dest:
-        lib.nameValuePair name {
+        _: dest:
+        lib.nameValuePair dest.name {
           timerConfig = {
             OnCalendar = "01:05";
             Persistent = true;
             RandomizedDelaySec = "1h";
           };
 
-          repository = dest.repo;
+          # rest:https://host:8000/ahorn/local-nas
+          repository = "${dest.host}/${config.clan.core.settings.machine.name}/${dest.name}";
 
-          passwordFile = config.clan.core.vars.generators."restic-${name}".files."restic-repokey".path;
+          passwordFile = config.clan.core.vars.generators."restic-${dest.name}".files."restic-repokey".path;
 
           pruneOpts = [
             "--keep-daily 7"
