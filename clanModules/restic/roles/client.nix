@@ -17,6 +17,12 @@
               description = "the name of the backup job";
             };
 
+            machineName = lib.mkOption {
+              type = lib.types.str;
+              internal = true;
+              default = config.clan.core.settings.machine.name;
+            };
+
             host = lib.mkOption {
               type = lib.types.str;
               description = "the restic server to backup to";
@@ -42,7 +48,11 @@
     '';
   };
 
-  config = {
+  config =
+    let
+machinName = config.clan.core.settings.machine.name;
+    in
+    {
 
     # Load credentials for each job
     systemd.services = (
@@ -55,7 +65,7 @@
           # Value
           {
             serviceConfig.LoadCredential = "restic-rest-pass:${
-              config.clan.core.vars.generators."restic-${dest.name}".files."restic-rest-pass".path
+              config.clan.core.vars.generators."restic-${machinName}-${dest.name}".files."restic-rest-pass".path
             }";
             environment = {
               RESTIC_REST_USERNAME = dest.name;
@@ -70,7 +80,7 @@
         _: dest:
         lib.nameValuePair
           # Name
-          "restic-${config.clan.core.settings.machine.name}-${dest.name}"
+          "restic-${machinName}-${dest.name}"
 
           # Value
           {

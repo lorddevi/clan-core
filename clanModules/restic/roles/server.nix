@@ -54,40 +54,41 @@ in
     let
 
       # Find all machines that have restic destinations defined
-      restic-clients = lib.filterAttrs (
-        _: machine-config: machine-config.config.clan.restic != { }
-      ) self.nixosConfigurations;
+      # restic-clients = lib.filterAttrs (
+      #   _: machine-config: machine-config.config.clan.restic != { }
+      # ) self.nixosConfigurations;
+      #
 
-      # create:
-      # {
-      #   ahorn = [
-      #     {
-      #       exclude = [ ];
-      #       name = "testfooahorn";
-      #       repo = "rest://localhost:7000/test";
-      #       user = "testfooahorn";
-      #     }
-      #   ];
-      #   birne = [
-      #     {
-      #       exclude = [ ];
-      #       name = "testbarbirne";
-      #       repo = "rest://localhost:7000/test";
-      #       user = "testfooahorn";
-      #     }
-      #   ];
-      # }
+      # TODO filter from self.nixosConfigurations
+      restic-clients = {
+        ahorn = self.nixosConfigurations.ahorn;
+        kfbox = self.nixosConfigurations.kfbox;
+      };
+
+      # hostDestinations looks like this:
+      # [
+      #   {
+      #     exclude = [ ];
+      #     host = "rest:https://host:8000";
+      #     machineName = "ahorn";
+      #     name = "local-nas";
+      #     user = "local-nas";
+      #   }
+      #   {
+      #     exclude = [ ];
+      #     host = "rest:https://host:8000";
+      #     machineName = "kfbox";
+      #     name = "local-nas";
+      #     user = "local-nas";
+      #   }
+      # ]
 
       hostDestinations = lib.flatten (
-        lib.mapAttrsToList
-          (n: v: (lib.mapAttrsToList (i: j: (j // { user = i; })) v.config.clan.restic.destinations))
-          {
-            ahorn = self.nixosConfigurations.ahorn;
-            kfbox = self.nixosConfigurations.kfbox;
-          }
+        lib.mapAttrsToList (
+          # TODO this can be simplified (no mapping)
+          n: v: (lib.mapAttrsToList (i: j: j) v.config.clan.restic.destinations)
+        ) restic-clients
       );
-
-      # restic-clients;
 
       # list-of-clients = (lib.concatStringsSep "\n" ["a" "b"]);
 
@@ -104,16 +105,16 @@ in
             ''
             + lib.concatMapStringsSep "\n" (dest: ''
               cat ${
-                # Generator is shared, so we can use local copy
-                config.clan.core.vars.generators."restic-${dest.user}".files."restic-rest-pass".value
-              } | htpasswd -B -i -n ${dest.user} >> $out/htpasswd
+                config.clan.core.vars.generators."restic-${
+                  # Generator is shared, so we can use local copy
+                  dest.machineName
+                }-${dest.name}".files."restic-rest-pass".path
+
+              } | htpasswd -B -i -n ${dest.name} >> $out/htpasswd
             '') hostDestinations;
         };
 
-        # "restic-${config.clan.core.settings.machine.name}-${dest.name}"
-        # "restic-${config.clan.core.settings.machine.name}-restic-local-nas" = {
-
-        # TODO interpolate from client destinations
+        # TODO interpolate from clients destinations
 
         "restic-${"kfbox"}-${"local-nas"}" = {
           files."restic-rest-pass" = { };
