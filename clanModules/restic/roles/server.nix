@@ -1,4 +1,10 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  self,
+  pkgs,
+  ...
+}:
 let
   # dir = config.clan.core.settings.directory;
   # machineDir = dir + "/machines/";
@@ -49,7 +55,6 @@ let
 
   # if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
 
-
 in
 {
   options = {
@@ -68,61 +73,108 @@ in
       description = "Address to listen on";
     };
 
-    clan.restic.server.enable = lib.mkEnableOption "restic-rest server";
+    clanap.restic.server.enable = lib.mkEnableOption "restic-rest server";
 
   };
 
-  config.services.restic.server =
+  config =
     let
-      # TODO
-      htpasswd-file = allClients;
+
+      # Find all machines that have restic destinations defined
+      restic-clients = lib.filterAttrs (
+        _: machine-config: machine-config.clan.restic.destinations != { }
+      ) self.nixosConfigurations;
+
+      # create:
+      # {
+      #  host1 = [ dest1 dest2 dest3]; };
+      #  host2 = [ dest4 dest5]; };
+      # }
+
+      hostDestinations = lib.mapAttrs' (
+        machine-name: machine-config: (lib.attrNames machine-config.clan.restic.destinations)
+      ) restic-clients;
+
     in
     lib.mkIf config.clan.restic.server.enable {
 
-      enable = true;
+      clan.core.vars.generators.restic-server = {
+        files."htpasswd" = { };
 
-      # TODO: enable for metrics?
-      # prometheus = true;
-      privateRepos = true;
-      listenAddress = config.clan.restic.server.listenAddr;
-      extraFlags = [
-        "--htpasswd-file ${htpasswd-file}"
+        runtimeInputs = [
+          pkgs.apacheHttpd
+        ];
 
-        # TODO set up TLS
-        # --tls                    turn on TLS support
-        # --tls-cert string        TLS certificate path
-        # --tls-key string         TLS key path
-      ];
+        script =
+          ''
+            touch $out/htpasswd
+          ''
+          + lib.mapAttrsToList (
+            machine-name: destinations: [
+              lib.concatMapStringsSep
+              "\n"
+              (d: ''
+                cat ${
+                  config.clan.core.vars.generators."restic-${machine-name}".files."restic-rest-pass".path
+                } | htpasswd -B -i -n ${d.name} >> $out/htpasswd
+              '')
+              hostDestinations
+            ]
+          );
 
-      dataDir = config.clan.restic.server.directory;
+        #     script = ''
+        # cat ${clan.core.vars.generators."restic-${machine-name}".files."restic-rest-pass".path}
+        #       # TODO
+        #     '';
+      };
+
+      services.restic.server = {
+
+        enable = true;
+
+        # TODO: enable for metrics?
+        # prometheus = true;
+        privateRepos = true;
+        listenAddress = config.clan.restic.server.listenAddr;
+        extraFlags = [
+          "--htpasswd-file ${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+
+          # TODO set up TLS
+          # --tls                    turn on TLS support
+          # --tls-cert string        TLS certificate path
+          # --tls-key string         TLS key path
+        ];
+
+        dataDir = config.clan.restic.server.directory;
+      };
+
+      # config.services.borgbackup.repos =
+      #   let
+      #     borgbackupIpMachinePath = machines: machineDir + machines + "/facts/borgbackup.ssh.pub";
+      #     machinesMaybeKey = builtins.map (
+      #       machine:
+      #       let
+      #         fullPath = borgbackupIpMachinePath machine;
+      #       in
+      #       if builtins.pathExists fullPath then
+      #         machine
+      #       else
+      #         lib.warn ''
+      #           Machine ${machine} does not have a borgbackup key at ${fullPath},
+      #           run `clan facts generate ${machine}` to generate it.
+      #         '' null
+      #     ) allClients;
+      #
+      #     machinesWithKey = lib.filter (x: x != null) machinesMaybeKey;
+      #
+      #     hosts = builtins.map (machine: {
+      #       name = machine;
+      #       value = {
+      #         path = "${config.clan.borgbackup.directory}/${machine}";
+      #         authorizedKeys = [ (builtins.readFile (borgbackupIpMachinePath machine)) ];
+      #       };
+      #     }) machinesWithKey;
+      #   in
+      #   if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
     };
-
-  # config.services.borgbackup.repos =
-  #   let
-  #     borgbackupIpMachinePath = machines: machineDir + machines + "/facts/borgbackup.ssh.pub";
-  #     machinesMaybeKey = builtins.map (
-  #       machine:
-  #       let
-  #         fullPath = borgbackupIpMachinePath machine;
-  #       in
-  #       if builtins.pathExists fullPath then
-  #         machine
-  #       else
-  #         lib.warn ''
-  #           Machine ${machine} does not have a borgbackup key at ${fullPath},
-  #           run `clan facts generate ${machine}` to generate it.
-  #         '' null
-  #     ) allClients;
-  #
-  #     machinesWithKey = lib.filter (x: x != null) machinesMaybeKey;
-  #
-  #     hosts = builtins.map (machine: {
-  #       name = machine;
-  #       value = {
-  #         path = "${config.clan.borgbackup.directory}/${machine}";
-  #         authorizedKeys = [ (builtins.readFile (borgbackupIpMachinePath machine)) ];
-  #       };
-  #     }) machinesWithKey;
-  #   in
-  #   if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
 }
