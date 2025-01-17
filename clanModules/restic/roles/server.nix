@@ -84,7 +84,7 @@ in
       # TODO: enable for metrics?
       # prometheus = true;
       privateRepos = true;
-      listenAddress = config.clan.restic.server.listenAddress;
+      listenAddress = config.clan.restic.server.listenAddr;
       extraFlags = [
         "--htpasswd-file ${htpasswd-file}"
 
@@ -94,7 +94,7 @@ in
         # --tls-key string         TLS key path
       ];
 
-      dataDir = config.clan.restic.directory;
+      dataDir = config.clan.restic.server.directory;
     };
 
   # config.services.borgbackup.repos =
