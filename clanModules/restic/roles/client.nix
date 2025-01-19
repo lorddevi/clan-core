@@ -117,7 +117,8 @@
             # rest:https://host:8000/ahorn/local-nas
             repository = "${dest.host}/${config.clan.core.settings.machine.name}/${dest.name}";
 
-            passwordFile = config.clan.core.vars.generators."restic-${dest.name}".files."restic-repokey".path;
+            passwordFile =
+              config.clan.core.vars.generators."restic-${machinName}-${dest.name}".files."restic-repokey".path;
 
             pruneOpts = [
               "--keep-daily 7"

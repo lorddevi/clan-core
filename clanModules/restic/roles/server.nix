@@ -123,6 +123,10 @@
 
         };
 
+      systemd.services.restic-rest-server.serviceConfig.LoadCredential = [
+        "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+      ];
+
       services.restic.server = {
         enable = true;
         # TODO: enable for metrics?
@@ -130,9 +134,8 @@
         privateRepos = true;
         listenAddress = config.clan.restic.listenAddr;
         dataDir = config.clan.restic.directory;
-
         extraFlags = [
-          "--htpasswd-file ${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+          "--htpasswd-file=%d/htpasswd"
 
           # TODO set up TLS
           # --tls                    turn on TLS support
