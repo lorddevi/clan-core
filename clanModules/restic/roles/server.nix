@@ -86,46 +86,31 @@
       #   }
       # ]
 
-      hostDestinations = lib.flatten (
-        lib.mapAttrsToList (
-          # TODO can this be simplified ?
-          # TODO filter out destinations from other servers (maybe?)
-          n: v: (lib.mapAttrsToList (i: j: j) v.config.clan.restic.destinations)
-        ) restic-clients
-      );
+      client-hostnames = [
+        "kfbox"
+        "ahorn"
+      ];
 
+      # hostDestinations = lib.flatten (
+      #   lib.mapAttrsToList (
+      #     # TODO can this be simplified ?
+      #     # TODO filter out destinations from other servers (maybe?)
+      #     n: v: (lib.mapAttrsToList (i: j: j) v.config.clan.restic.destinations)
+      #   ) restic-clients
+      # );
+
+      mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
     in
     {
 
       clan.core.vars.generators =
         builtins.listToAttrs (
-          map (dest: {
-            name = "restic-${dest.machineName}";
-            value = rec {
-
-
-              files."restic-rest-pass" = { };
-              files."restic-repokey" = { };
-
-              share = true;
-              # files."restic-repokey" = { };
-
-              runtimeInputs = [
-                pkgs.xkcdpass
-                pkgs.apacheHttpd
-              ];
-
-              script = ''
-                xkcdpass -n 4 -d - > "$out/restic-rest-pass"
-                xkcdpass -n 4 -d - > "$out/restic-repokey"
-                cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${dest.name}
-              '';
-
-
-
-            };
-          }) hostDestinations
+          map (machine: {
+            name = "restic-${machine}";
+            value = (mkGen machine);
+          }) client-hostnames
         )
+
         // {
           restic-server = rec {
             files."htpasswd" = { };
@@ -133,20 +118,15 @@
             runtimeInputs = [ pkgs.apacheHttpd ];
 
             # depend on all client's generators
-            dependencies = lib.unique (map (dest: "restic-${dest.machineName}") hostDestinations);
+            dependencies = lib.unique (map (machine: "restic-${machine}") client-hostnames);
 
             # TODO remove after debug
             validation.name = script;
 
-            script =
-              ''
-                touch $out/htpasswd
-              ''
-              + lib.concatMapStringsSep "\n" (dest: ''
-                echo "# ${dest.machineName}" >> $out/htpasswd
-                cat $in/restic-${dest.machineName}/restic-rest-pass | \
-                htpasswd -B -i -n ${dest.machineName} >> $out/htpasswd
-              '') hostDestinations;
+            script = lib.concatMapStringsSep "\n" (machine: ''
+              cat $in/restic-${machine}/restic-rest-pass | \
+              htpasswd -B -i -n ${machine} >> $out/htpasswd
+            '') client-hostnames;
           };
 
         };
@@ -156,10 +136,18 @@
         8000
       ];
 
+      systemd.paths.restic-htpasswd = {
+        description = "Watch restic-rest .htpasswd for changes";
+        pathConfig = {
+          PathChanged = config.clan.core.vars.generators."restic-server".files."htpasswd".path;
+          Unit = "restic-rest-server.service";
+        };
+      };
+
       systemd.services.restic-rest-server.serviceConfig = {
 
         # TODO not sure if this is the correct fix
-        RestrictAddressFamilies = lib.mkForce "AF_INETAF_INET6";
+        RestrictAddressFamilies = lib.mkForce "AF_INET AF_INET6";
 
         LoadCredential = [
           "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"

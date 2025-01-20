@@ -43,14 +43,13 @@
       )
     );
     default = { };
-    description = ''
-      destinations where the machine should be backuped to
-    '';
+    description = "destinations where the machine should be backuped to";
   };
 
   config =
     let
-      machinName = config.clan.core.settings.machine.name;
+      machineName = config.clan.core.settings.machine.name;
+      mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
     in
     {
 
@@ -60,49 +59,28 @@
           _: dest:
           lib.nameValuePair
             # Name
-            "restic-job-${dest.name}"
+            "restic-backups-${dest.name}"
 
             # Value
             {
-              serviceConfig.LoadCredential = "restic-rest-pass:${
-                config.clan.core.vars.generators."restic-${machinName}".files."restic-rest-pass".path
-              }";
-              environment = {
-                RESTIC_REST_USERNAME = dest.name;
-                RESTIC_REST_PASSWORD = "%d/restic-rest-pass";
-              };
-            }
-        ) config.clan.restic.destinations
-      );
+              # LoadCredential=foobar:/etc/myfoobarcredential.txt
+              # Environment=FOOBARPATH=%d/foobar
 
-      clan.core.vars.generators = (
-        lib.mapAttrs' (
-          _: dest:
-          lib.nameValuePair
-            # Name
-            "restic-${machinName}"
-
-            # Value
-            {
-              files."restic-rest-pass" = { };
-              files."restic-repokey" = { };
-
-              share = true;
-              # files."restic-repokey" = { };
-
-              runtimeInputs = [
-                pkgs.xkcdpass
-                pkgs.apacheHttpd
+              serviceConfig.EnvironmentFile = [
+                config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path
               ];
-
-              script = ''
-                xkcdpass -n 4 -d - > "$out/restic-rest-pass"
-                xkcdpass -n 4 -d - > "$out/restic-repokey"
-                cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${dest.name}
-              '';
+              # serviceConfig.LoadCredential = "restic-rest-pass:${
+              #   config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-pass".path
+              # }";
+              # environment = {
+              #   RESTIC_REST_USERNAME = machineName;
+              #   RESTIC_REST_PASSWORD = "%d/restic-rest-pass";
+              # };
             }
         ) config.clan.restic.destinations
       );
+
+      clan.core.vars.generators."restic-${machineName}" = mkGen machineName;
 
       services.restic.backups = (
         lib.mapAttrs' (
@@ -114,12 +92,9 @@
               RandomizedDelaySec = "1h";
             };
 
-            # rest:https://host:8000/ahorn/local-nas
-            # repository = "${dest.host}/${config.clan.core.settings.machine.name}/${dest.name}";
             repository = "${dest.host}/${config.clan.core.settings.machine.name}";
 
-            passwordFile =
-              config.clan.core.vars.generators."restic-${machinName}".files."restic-repokey".path;
+            passwordFile = config.clan.core.vars.generators."restic-${machineName}".files."restic-repokey".path;
 
             pruneOpts = [
               "--keep-daily 7"
