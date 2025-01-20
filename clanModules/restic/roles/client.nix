@@ -65,7 +65,7 @@
             # Value
             {
               serviceConfig.LoadCredential = "restic-rest-pass:${
-                config.clan.core.vars.generators."restic-${machinName}-${dest.name}".files."restic-rest-pass".path
+                config.clan.core.vars.generators."restic-${machinName}".files."restic-rest-pass".path
               }";
               environment = {
                 RESTIC_REST_USERNAME = dest.name;
@@ -80,7 +80,7 @@
           _: dest:
           lib.nameValuePair
             # Name
-            "restic-${machinName}-${dest.name}"
+            "restic-${machinName}"
 
             # Value
             {
@@ -115,10 +115,11 @@
             };
 
             # rest:https://host:8000/ahorn/local-nas
-            repository = "${dest.host}/${config.clan.core.settings.machine.name}/${dest.name}";
+            # repository = "${dest.host}/${config.clan.core.settings.machine.name}/${dest.name}";
+            repository = "${dest.host}/${config.clan.core.settings.machine.name}";
 
             passwordFile =
-              config.clan.core.vars.generators."restic-${machinName}-${dest.name}".files."restic-repokey".path;
+              config.clan.core.vars.generators."restic-${machinName}".files."restic-repokey".path;
 
             pruneOpts = [
               "--keep-daily 7"

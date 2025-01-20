@@ -16,9 +16,17 @@
       '';
     };
 
+    clan.restic.listenPort = lib.mkOption {
+      type = lib.types.int;
+      example = 7000;
+      default = 8111;
+      description = "Port to listen on";
+    };
+
     clan.restic.listenAddr = lib.mkOption {
       type = lib.types.str;
-      example = "0.0.0.0:7000";
+      example = "0.0.0.0";
+      default = "0.0.0.0";
       description = "Address to listen on";
     };
 
@@ -81,6 +89,7 @@
       hostDestinations = lib.flatten (
         lib.mapAttrsToList (
           # TODO can this be simplified ?
+          # TODO filter out destinations from other servers (maybe?)
           n: v: (lib.mapAttrsToList (i: j: j) v.config.clan.restic.destinations)
         ) restic-clients
       );
@@ -89,53 +98,86 @@
     {
 
       clan.core.vars.generators =
-
         builtins.listToAttrs (
           map (dest: {
-            name = "restic-${dest.machineName}-${dest.name}";
-            value = {
+            name = "restic-${dest.machineName}";
+            value = rec {
+
+
+              files."restic-rest-pass" = { };
+              files."restic-repokey" = { };
+
               share = true;
+              # files."restic-repokey" = { };
+
+              runtimeInputs = [
+                pkgs.xkcdpass
+                pkgs.apacheHttpd
+              ];
+
               script = ''
-                echo "ERROR: Generate the client-secret for ${dest.machineName} first!"
-                exit 1
+                xkcdpass -n 4 -d - > "$out/restic-rest-pass"
+                xkcdpass -n 4 -d - > "$out/restic-repokey"
+                cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${dest.name}
               '';
+
+
+
             };
           }) hostDestinations
         )
         // {
-          restic-server = {
+          restic-server = rec {
             files."htpasswd" = { };
 
             runtimeInputs = [ pkgs.apacheHttpd ];
 
             # depend on all client's generators
-            dependencies = map (dest: "restic-${dest.machineName}-${dest.name}") hostDestinations;
+            dependencies = lib.unique (map (dest: "restic-${dest.machineName}") hostDestinations);
+
+            # TODO remove after debug
+            validation.name = script;
 
             script =
               ''
                 touch $out/htpasswd
               ''
               + lib.concatMapStringsSep "\n" (dest: ''
-                cat $in/restic-${dest.machineName}-${dest.name}/restic-rest-pass | \
-                htpasswd -B -i -n ${dest.name} >> $out/htpasswd
+                echo "# ${dest.machineName}" >> $out/htpasswd
+                cat $in/restic-${dest.machineName}/restic-rest-pass | \
+                htpasswd -B -i -n ${dest.machineName} >> $out/htpasswd
               '') hostDestinations;
           };
 
         };
 
-      systemd.services.restic-rest-server.serviceConfig.LoadCredential = [
-        "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+      networking.firewall.allowedTCPPorts = [
+        config.clan.restic.listenPort
+        8000
       ];
+
+      systemd.services.restic-rest-server.serviceConfig = {
+
+        # TODO not sure if this is the correct fix
+        RestrictAddressFamilies = lib.mkForce "AF_INETAF_INET6";
+
+        LoadCredential = [
+          "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+        ];
+      };
 
       services.restic.server = {
         enable = true;
         # TODO: enable for metrics?
         # prometheus = true;
         privateRepos = true;
-        listenAddress = config.clan.restic.listenAddr;
+        # listenAddress = "${config.clan.restic.listenAddr}:${toString config.clan.restic.listenPort}";
+        listenAddress = "0.0.0.0:8000";
         dataDir = config.clan.restic.directory;
         extraFlags = [
           "--htpasswd-file=%d/htpasswd"
+          # "--listen=${toString config.clan.restic.listenPort}"
+          # "--listen=[::]:8000"
 
           # TODO set up TLS
           # --tls                    turn on TLS support
