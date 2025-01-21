@@ -27,34 +27,6 @@ let
     )
   ) [ ] instances;
 
-  # borgbackupIpMachinePath = machine: machineDir + machine + "/restic/retsic/value";
-  #
-  # machinesMaybeKey = builtins.map (
-  #   machine:
-  #   let
-  #     fullPath = borgbackupIpMachinePath machine;
-  #   in
-  #   if builtins.pathExists fullPath then
-  #     machine
-  #   else
-  #     lib.warn ''
-  #       Machine ${machine} does not have a borgbackup key at ${fullPath},
-  #       run `clan var generate ${machine}` to generate it.
-  #     '' null
-  # ) allClients;
-  #
-  # machinesWithKey = lib.filter (x: x != null) machinesMaybeKey;
-  #
-  # hosts = builtins.map (machine: {
-  #   name = machine;
-  #   value = {
-  #     path = "${config.clan.borgbackup.directory}/${machine}";
-  #     authorizedKeys = [ (builtins.readFile (borgbackupIpMachinePath machine)) ];
-  #   };
-  # }) machinesWithKey;
-
-  # if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
-
 in
 {
   options = {
@@ -121,11 +93,6 @@ in
               hostDestinations
             ]
           );
-
-        #     script = ''
-        # cat ${clan.core.vars.generators."restic-${machine-name}".files."restic-rest-pass".path}
-        #       # TODO
-        #     '';
       };
 
       services.restic.server = {
