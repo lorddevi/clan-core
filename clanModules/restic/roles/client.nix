@@ -26,7 +26,7 @@
             host = lib.mkOption {
               type = lib.types.str;
               description = "the restic server to backup to";
-              example = "rest:https://host:8000";
+              example = "rest:https://host";
             };
 
             exclude = lib.mkOption {
@@ -57,20 +57,33 @@
       systemd.services = (
         lib.mapAttrs' (
           _: dest:
-          lib.nameValuePair
-            # Name
-            "restic-backups-${dest.name}"
-
-            # Value
-            {
-              serviceConfig.EnvironmentFile = [
-                config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path
-              ];
-            }
+          lib.nameValuePair "restic-backups-${dest.name}" {
+            serviceConfig.EnvironmentFile =
+              if (lib.hasPrefix "s3" dest.host) then
+                [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
+              else
+                [ config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path ];
+          }
         ) config.clan.restic.destinations
       );
 
-      clan.core.vars.generators."restic-${machineName}" = mkGen machineName;
+      clan.core.vars.generators =
+        {
+          "restic-${machineName}" = mkGen machineName;
+        }
+        # Generators for external S3 hosts
+        // lib.mapAttrs' (
+          _: dest:
+          lib.nameValuePair "restic-s3-${dest.name}" {
+            files."s3-credentials" = { };
+            prompts.AWS_ACCESS_KEY_ID = { };
+            prompts.AWS_SECRET_ACCESS_KEY = { };
+            script = ''
+              echo "AWS_ACCESS_KEY_ID=$(cat $prompts/AWS_ACCESS_KEY_ID)" >> $out/s3-credentials
+              echo "AWS_SECRET_ACCESS_KEY=$(cat $prompts/AWS_SECRET_ACCESS_KEY)" >> $out/s3-credentials
+            '';
+          }
+        ) (lib.filterAttrs (_: d: (lib.hasPrefix "s3" d.host)) config.clan.restic.destinations);
 
       services.restic.backups = (
         lib.mapAttrs' (

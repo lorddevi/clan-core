@@ -34,7 +34,6 @@
   config =
     let
 
-      # dir = config.clan.core.settings.directory;
       # machineDir = dir + "/machines/";
       machineName = config.clan.core.settings.machine.name;
 
@@ -67,16 +66,13 @@
         )
 
         // {
-          restic-server = rec {
+          restic-server = {
             files."htpasswd" = { };
 
             runtimeInputs = [ pkgs.apacheHttpd ];
 
             # depend on all client's generators
             dependencies = lib.unique (map (machine: "restic-${machine}") client-hostnames);
-
-            # TODO remove after debug
-            validation.name = script;
 
             script = lib.concatMapStringsSep "\n" (machine: ''
               cat $in/restic-${machine}/restic-rest-pass | \
