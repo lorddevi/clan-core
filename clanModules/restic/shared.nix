@@ -10,10 +10,7 @@
 
     validation.name = script;
 
-    runtimeInputs = [
-      pkgs.xkcdpass
-      # pkgs.apacheHttpd
-    ];
+    runtimeInputs = [ pkgs.xkcdpass ];
 
     script = ''
       xkcdpass -n 4 -d - > "$out/restic-rest-pass"
@@ -21,6 +18,5 @@
       echo "RESTIC_REST_USERNAME=${machineName}" > $out/restic-rest-env
       echo "RESTIC_REST_PASSWORD=$(cat $out/restic-rest-pass)" >> $out/restic-rest-env
     '';
-    # cat "$out/restic-rest-pass" | htpasswd -B -c -i "$out/htpasswd" ${machineName}
   };
 }

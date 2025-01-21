@@ -63,19 +63,9 @@
 
             # Value
             {
-              # LoadCredential=foobar:/etc/myfoobarcredential.txt
-              # Environment=FOOBARPATH=%d/foobar
-
               serviceConfig.EnvironmentFile = [
                 config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path
               ];
-              # serviceConfig.LoadCredential = "restic-rest-pass:${
-              #   config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-pass".path
-              # }";
-              # environment = {
-              #   RESTIC_REST_USERNAME = machineName;
-              #   RESTIC_REST_PASSWORD = "%d/restic-rest-pass";
-              # };
             }
         ) config.clan.restic.destinations
       );

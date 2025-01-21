@@ -39,3 +39,5 @@ repo
 node_modules
 dist
 .webui
+tags.lock
+tags.temp
