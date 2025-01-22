@@ -10,7 +10,7 @@
       lib.types.submodule (
         { name, ... }:
         {
-          options = {
+          options =  {
             name = lib.mkOption {
               type = lib.types.strMatching "^[a-zA-Z0-9._-]+$";
               default = name;
@@ -23,10 +23,26 @@
               default = config.clan.core.settings.machine.name;
             };
 
-            host = lib.mkOption {
+            external-target = lib.mkOption {
               type = lib.types.str;
-              description = "the restic server to backup to";
-              example = "rest:https://host";
+              description = "the restic server (machine name) to backup to";
+              example = "myserver";
+            };
+
+            target = lib.mkOption {
+              type = lib.types.str;
+              description = "the restic server (machine name) to backup to";
+              example = "myserver";
+            };
+
+
+            extraPaths = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              example = [ "/home/pinpox/Documents" ];
+              default = [ ];
+              description = ''
+                Additional directories/files to include in the backup.
+              '';
             };
 
             exclude = lib.mkOption {
@@ -46,48 +62,48 @@
     description = "destinations where the machine should be backuped to";
   };
 
+
   config =
     let
       machineName = config.clan.core.settings.machine.name;
       mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
 
-      # Instances might be empty, if the module is not used via the inventory
-      instances = config.clan.inventory.services.restic or { };
 
-      # Find all servers
-      server-hostnames = lib.foldlAttrs (
-        acc: _instanceName: instanceConfig:
-        acc
-        ++ (
-          if (builtins.elem machineName instanceConfig.roles.client.machines) then
-            instanceConfig.roles.server.machines
-          else
-            [ ]
-        )
-      ) [ ] instances;
 
-      # Pick the first server. Since the cert is shared between servers, it
-      # doesn't matter which one is picked as long as there is at least one
+            destHost = dest: "rest:https://${dest.target}.restic:8124";
 
-      server =
-        if builtins.lessThan 0 (builtins.length server-hostnames) then
-          builtins.elemAt server-hostnames 0
-        else
-        "";
-          # throw "At least one restic server needs to be defined";
-
-      ca-cert =
-        config.clan.core.settings.directory + "/vars/per-machine/${server}/restic-cert/restic-cert/value";
+      # # Instances might be empty, if the module is not used via the inventory
+      # instances = config.clan.inventory.services.restic or { };
+      #
+      # # Find all servers
+      # server-hostnames = lib.foldlAttrs (
+      #   acc: _instanceName: instanceConfig:
+      #   acc
+      #   ++ (
+      #     if (builtins.elem machineName instanceConfig.roles.client.machines) then
+      #       instanceConfig.roles.server.machines
+      #     else
+      #       [ ]
+      #   )
+      # ) [ ] instances;
+      #
+      ca-cert = config.clan.core.settings.directory + "/vars/shared/restic-cert/restic-cert/value";
     in
     {
+
+      # TODO
+      networking.extraHosts =''
+        192.168.101.221 birne.restic
+      '';
 
       # Load credentials for each job
       systemd.services = (
         lib.mapAttrs' (
           _: dest:
           lib.nameValuePair "restic-backups-${dest.name}" {
+            environment.RESTIC_CACERT = ca-cert;
             serviceConfig.EnvironmentFile =
-              if (lib.hasPrefix "s3" dest.host) then
+              if (lib.hasPrefix "s3" (destHost dest)) then
                 [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
               else
                 [ config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path ];
@@ -111,7 +127,7 @@
               echo "AWS_SECRET_ACCESS_KEY=$(cat $prompts/AWS_SECRET_ACCESS_KEY)" >> $out/s3-credentials
             '';
           }
-        ) (lib.filterAttrs (_: d: (lib.hasPrefix "s3" d.host)) config.clan.restic.destinations);
+        ) (lib.filterAttrs (_: d: (lib.hasPrefix "s3" (destHost d))) config.clan.restic.destinations);
 
       services.restic.backups =
 
@@ -125,7 +141,7 @@
                 RandomizedDelaySec = "1h";
               };
 
-              repository = "${dest.host}/${config.clan.core.settings.machine.name}";
+              repository = "${destHost dest}/${config.clan.core.settings.machine.name}";
 
               passwordFile = config.clan.core.vars.generators."restic-${machineName}".files."restic-repokey".path;
 
@@ -137,23 +153,13 @@
               ];
 
               paths = lib.unique (
-                lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
+                (lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state)))
+                ++ dest.extraPaths
               );
 
               exclude = dest.exclude;
               initialize = true;
 
-              # "--exclude-file=/etc/nixos/restic-ignore"
-              #
-
-              # TODO: we always add the --ca-cert option for non-s3 targets. Not sure if this is a problem
-              extraBackupArgs =
-                # if (lib.hasPrefix "s3" dest.host) then
-                #   [ ]
-                # else
-                  [
-                    "--cacert=${ca-cert}"
-                  ];
             }
           ) config.clan.restic.destinations
         );

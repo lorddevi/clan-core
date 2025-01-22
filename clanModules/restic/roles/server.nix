@@ -67,7 +67,7 @@
 
         // {
 
-          restic-cert = {
+          restic-cert = rec {
 
             files."restic-key" = { };
             files."restic-cert".secret = false;
@@ -79,11 +79,17 @@
               pkgs.openssl
             ];
 
+            validation.script = script;
+
             # Retic docs recommend:
             # openssl req -newkey rsa:2048 -nodes -x509 -keyout private_key -out public_key -addext "subjectAltName = IP:127.0.0.1,DNS:yourdomain.com"
+
+            # We use a wildcard cert for *.restic
             script = ''
-              openssl genrsa -out $out/restic-key 2048
-              openssl req -new -x509 -key $out/restic-key -out $out/restic-cert
+              openssl req -newkey rsa:2048 -nodes -x509 \
+              -keyout $out/restic-key \
+              -out $out/restic-cert \
+              -addext "subjectAltName = DNS:*.restic"
             '';
 
           };
