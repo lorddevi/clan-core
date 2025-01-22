@@ -50,6 +50,34 @@
     let
       machineName = config.clan.core.settings.machine.name;
       mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
+
+      # Instances might be empty, if the module is not used via the inventory
+      instances = config.clan.inventory.services.restic or { };
+
+      # Find all servers
+      server-hostnames = lib.foldlAttrs (
+        acc: _instanceName: instanceConfig:
+        acc
+        ++ (
+          if (builtins.elem machineName instanceConfig.roles.client.machines) then
+            instanceConfig.roles.server.machines
+          else
+            [ ]
+        )
+      ) [ ] instances;
+
+      # Pick the first server. Since the cert is shared between servers, it
+      # doesn't matter which one is picked as long as there is at least one
+
+      server =
+        if builtins.lessThan 0 (builtins.length server-hostnames) then
+          builtins.elemAt server-hostnames 0
+        else
+        "";
+          # throw "At least one restic server needs to be defined";
+
+      ca-cert =
+        config.clan.core.settings.directory + "/vars/per-machine/${server}/restic-cert/restic-cert/value";
     in
     {
 
@@ -85,40 +113,49 @@
           }
         ) (lib.filterAttrs (_: d: (lib.hasPrefix "s3" d.host)) config.clan.restic.destinations);
 
-      services.restic.backups = (
-        lib.mapAttrs' (
-          _: dest:
-          lib.nameValuePair dest.name {
-            timerConfig = {
-              OnCalendar = "01:05";
-              Persistent = true;
-              RandomizedDelaySec = "1h";
-            };
+      services.restic.backups =
 
-            repository = "${dest.host}/${config.clan.core.settings.machine.name}";
+        (
+          lib.mapAttrs' (
+            _: dest:
+            lib.nameValuePair dest.name {
+              timerConfig = {
+                OnCalendar = "01:05";
+                Persistent = true;
+                RandomizedDelaySec = "1h";
+              };
 
-            passwordFile = config.clan.core.vars.generators."restic-${machineName}".files."restic-repokey".path;
+              repository = "${dest.host}/${config.clan.core.settings.machine.name}";
 
-            pruneOpts = [
-              "--keep-daily 7"
-              "--keep-weekly 4"
-              "--keep-monthly 12"
-              "--keep-yearly 75"
-            ];
+              passwordFile = config.clan.core.vars.generators."restic-${machineName}".files."restic-repokey".path;
 
-            paths = lib.unique (
-              lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
-            );
+              pruneOpts = [
+                "--keep-daily 7"
+                "--keep-weekly 4"
+                "--keep-monthly 12"
+                "--keep-yearly 75"
+              ];
 
-            exclude = dest.exclude;
-            initialize = true;
+              paths = lib.unique (
+                lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
+              );
 
-            # extraBackupArgs = [
-            # "--exclude-file=/etc/nixos/restic-ignore"
-            # "--cacert TODO"
-            # ];
-          }
-        ) config.clan.restic.destinations
-      );
+              exclude = dest.exclude;
+              initialize = true;
+
+              # "--exclude-file=/etc/nixos/restic-ignore"
+              #
+
+              # TODO: we always add the --ca-cert option for non-s3 targets. Not sure if this is a problem
+              extraBackupArgs =
+                # if (lib.hasPrefix "s3" dest.host) then
+                #   [ ]
+                # else
+                  [
+                    "--cacert=${ca-cert}"
+                  ];
+            }
+          ) config.clan.restic.destinations
+        );
     };
 }

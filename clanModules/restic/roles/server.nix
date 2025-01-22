@@ -66,6 +66,28 @@
         )
 
         // {
+
+          restic-cert = {
+
+            files."restic-key" = { };
+            files."restic-cert".secret = false;
+
+            share = true;
+
+            runtimeInputs = [
+              pkgs.coreutils
+              pkgs.openssl
+            ];
+
+            # Retic docs recommend:
+            # openssl req -newkey rsa:2048 -nodes -x509 -keyout private_key -out public_key -addext "subjectAltName = IP:127.0.0.1,DNS:yourdomain.com"
+            script = ''
+              openssl genrsa -out $out/restic-key 2048
+              openssl req -new -x509 -key $out/restic-key -out $out/restic-cert
+            '';
+
+          };
+
           restic-server = {
             files."htpasswd" = { };
 
@@ -100,6 +122,8 @@
         RestrictAddressFamilies = lib.mkForce "AF_INET AF_INET6";
 
         LoadCredential = [
+          "restic-cert:${config.clan.core.vars.generators."restic-cert".files."restic-cert".path}"
+          "restic-key:${config.clan.core.vars.generators."restic-cert".files."restic-key".path}"
           "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
         ];
       };
@@ -114,11 +138,9 @@
         extraFlags = [
           "--htpasswd-file=%d/htpasswd"
           "--listen=${listenAddress}"
-
-          # TODO set up TLS
-          # --tls                    turn on TLS support
-          # --tls-cert string        TLS certificate path
-          # --tls-key string         TLS key path
+          "--tls"
+          "--tls-cert=%d/restic-cert"
+          "--tls-key=%d/restic-key"
         ];
       };
     };
