@@ -103,8 +103,28 @@ in
       type = types.raw;
       default = options;
     };
-    modules = lib.mkOption {
-      type = types.attrsOf types.path;
+    clanModules = lib.mkOption {
+      type = types.attrsOf (
+        types.submodule (
+          { ... }:
+          {
+            options = {
+              src = lib.mkOption {
+                type = types.path;
+                description = ''
+                  Path to the module.
+                '';
+              };
+              input = lib.mkOption {
+                type = types.str;
+                description = ''
+                  The flake input the module is loaded from.
+                '';
+              };
+            };
+          }
+        )
+      );
       default = { };
       defaultText = "clanModules of clan-core";
       description = ''
@@ -125,8 +145,8 @@ in
             ```nix
             buildClan {
                 # 1. Add the module to the available inventory modules
-                inventory.modules = {
-                  custom-module = ./modules/my_module;
+                inventory.clanModules = {
+                  custom-module = { src = ./modules/my_module };
                 };
                 # 2. Use the module in the inventory
                 inventory.services = {

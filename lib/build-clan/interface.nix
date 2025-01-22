@@ -29,6 +29,12 @@ in
       '';
     };
 
+    flakeInputs = lib.mkOption {
+      type = types.attrsOf types.package;
+      default = { };
+      description = "To propagate the flakeInputs to the buildClan function for autoloading clanModules";
+    };
+
     specialArgs = lib.mkOption {
       type = types.attrsOf types.raw;
       default = { };
@@ -104,6 +110,8 @@ in
       # ClanInternals
       type = types.submodule {
         options = {
+          remoteModules = lib.mkOption { type = lib.types.raw; };
+          flakeInputs = lib.mkOption { type = lib.types.raw; };
           # Those options are interfaced by the CLI
           # We don't specify the type here, for better performance.
           inventory = lib.mkOption { type = lib.types.raw; };

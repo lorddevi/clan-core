@@ -3,6 +3,7 @@
   clan-core,
   nixpkgs,
   lib,
+  flakeInputs,
   ...
 }:
 let
@@ -189,10 +190,6 @@ in
     {
       inventory.machines = lib.mapAttrs (_n: _: { }) config.machines;
     }
-    # Merge the meta attributes from the buildClan function
-    {
-      inventory.modules = clan-core.clanModules;
-    }
     # config.inventory.meta <- config.meta
     { inventory.meta = config.meta; }
     # Set default for computed tags
@@ -202,10 +199,11 @@ in
   inherit nixosConfigurations;
 
   clanInternals = {
-    moduleSchemas = clan-core.lib.modules.getModulesSchema config.inventory.modules;
+    moduleSchemas = clan-core.lib.modules.getModulesSchema config.inventory.clanModules;
     inherit serviceConfigs;
     inherit (clan-core) clanModules;
     inherit inventoryFile;
+    inherit flakeInputs;
     inventoryValuesPrios =
       # Temporary workaround
       builtins.removeAttrs (clan-core.lib.values.getPrios { options = inventory.options; })

@@ -13,19 +13,29 @@
   # This improves performance, but all nipxkgs.* options will be ignored.
   # deadnix: skip
   inventory ? { },
+  flakeInputs ? null, # Pass flakes inputs to the buildClan function for autoloading clanModules
   ## Special inputs (not passed to the module system as config)
   specialArgs ? { }, # Extra arguments to pass to nixosSystem i.e. useful to make self available # A set containing clan meta: name :: string, icon :: string, description :: string
   ##
   ...
 }@attrs:
 let
+  flakeInputsChecked =
+    if flakeInputs == null then
+      throw "Please add the argument 'flakeInputs = inputs;' to your buildClan function"
+    else
+      flakeInputs;
   eval = import ./eval.nix {
     inherit
       lib
       nixpkgs
-      specialArgs
       clan-core
+      flakeInputs
       ;
+    specialArgs = lib.mkMerge [
+      specialArgs
+      { flakeInputs = flakeInputsChecked; }
+    ];
     self = directory;
   };
   rest = builtins.removeAttrs attrs [ "specialArgs" ];
@@ -35,5 +45,6 @@ eval {
     rest
     # implementation
     ./module.nix
+    ./auto-imports.nix
   ];
 }

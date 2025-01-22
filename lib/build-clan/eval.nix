@@ -2,6 +2,7 @@
   lib,
   nixpkgs,
   clan-core,
+  flakeInputs,
   specialArgs ? { },
   self,
 }:
@@ -9,7 +10,12 @@
 module:
 (lib.evalModules {
   specialArgs = {
-    inherit self clan-core nixpkgs;
+    inherit
+      self
+      clan-core
+      nixpkgs
+      flakeInputs
+      ;
   };
   modules = [
     ./interface.nix

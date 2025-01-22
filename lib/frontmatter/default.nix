@@ -13,7 +13,7 @@ let
     lib.mapAttrs (
       _moduleName: rolesOptions:
       lib.mapAttrs (_roleName: options: jsonWithoutHeader.parseOptions options { }) rolesOptions
-    ) (self.lib.evalClanModulesWithRoles modules);
+    ) (self.lib.evalClanModulesWithRoles (lib.mapAttrs (_: module: module.src) modules));
 
   evalFrontmatter =
     {
