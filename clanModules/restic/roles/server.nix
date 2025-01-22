@@ -15,19 +15,19 @@
       '';
     };
 
-    clan.restic.listenPort = lib.mkOption {
-      type = lib.types.int;
-      example = 7000;
-      default = 8123;
-      description = "Port to listen on";
-    };
-
-    clan.restic.listenAddr = lib.mkOption {
-      type = lib.types.str;
-      example = "0.0.0.0";
-      default = "0.0.0.0";
-      description = "Address to listen on";
-    };
+    # clan.restic.listenPort = lib.mkOption {
+    #   type = lib.types.int;
+    #   example = 7000;
+    #   default = 8123;
+    #   description = "Port to listen on";
+    # };
+    #
+    # clan.restic.listenAddr = lib.mkOption {
+    #   type = lib.types.str;
+    #   example = "0.0.0.0";
+    #   default = "0.0.0.0";
+    #   description = "Address to listen on";
+    # };
 
   };
 
@@ -139,7 +139,8 @@
         # TODO: enable for metrics?
         # prometheus = true;
         privateRepos = true;
-        listenAddress = "${config.clan.restic.listenAddr}:${toString config.clan.restic.listenPort}";
+        # listenAddress = "${config.clan.restic.listenAddr}:${toString config.clan.restic.listenPort}";
+        listenAddress = "0.0.0.0:8124";
         dataDir = config.clan.restic.directory;
         extraFlags = [
           "--htpasswd-file=%d/htpasswd"

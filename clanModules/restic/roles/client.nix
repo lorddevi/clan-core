@@ -10,7 +10,7 @@
       lib.types.submodule (
         { name, ... }:
         {
-          options =  {
+          options = {
             name = lib.mkOption {
               type = lib.types.strMatching "^[a-zA-Z0-9._-]+$";
               default = name;
@@ -34,7 +34,6 @@
               description = "the restic server (machine name) to backup to";
               example = "myserver";
             };
-
 
             extraPaths = lib.mkOption {
               type = lib.types.listOf lib.types.str;
@@ -62,15 +61,17 @@
     description = "destinations where the machine should be backuped to";
   };
 
-
   config =
     let
       machineName = config.clan.core.settings.machine.name;
       mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
 
-
-
-            destHost = dest: "rest:https://${dest.target}.restic:8124";
+      destHost =
+        dest:
+        if dest.external-target != null then
+          dest.external-target
+        else
+          "rest:https://${dest.target}.restic:8124";
 
       # # Instances might be empty, if the module is not used via the inventory
       # instances = config.clan.inventory.services.restic or { };
@@ -92,7 +93,7 @@
     {
 
       # TODO
-      networking.extraHosts =''
+      networking.extraHosts = ''
         192.168.101.221 birne.restic
       '';
 
