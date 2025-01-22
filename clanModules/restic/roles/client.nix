@@ -24,7 +24,8 @@
             };
 
             external-target = lib.mkOption {
-              type = lib.types.str;
+              type = lib.types.nullOr lib.types.str;
+              default = null;
               description = "the restic server (machine name) to backup to";
               example = "myserver";
             };
@@ -92,7 +93,7 @@
     in
     {
 
-      # TODO
+      # TODO: How do I get the hostnames+IPs of all servers here?
       networking.extraHosts = ''
         192.168.101.221 birne.restic
       '';

@@ -82,7 +82,12 @@
             validation.script = script;
 
             # Retic docs recommend:
-            # openssl req -newkey rsa:2048 -nodes -x509 -keyout private_key -out public_key -addext "subjectAltName = IP:127.0.0.1,DNS:yourdomain.com"
+            # openssl req -newkey rsa:2048 -nodes -x509 -keyout private_key
+            # -out public_key -addext "subjectAltName =
+            # IP:127.0.0.1,DNS:yourdomain.com"
+
+            # TODO openssl will ask for Country,City,etc. Can we pass those as
+            # prompts?
 
             # We use a wildcard cert for *.restic
             script = ''
@@ -111,7 +116,8 @@
         };
 
       networking.firewall.allowedTCPPorts = [
-        config.clan.restic.listenPort
+        # config.clan.restic.listenPort
+        8124
       ];
 
       systemd.paths.restic-htpasswd = {
