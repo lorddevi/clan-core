@@ -103,7 +103,9 @@
         lib.mapAttrs' (
           _: dest:
           lib.nameValuePair "restic-backups-${dest.name}" {
-            environment.RESTIC_CACERT = ca-cert;
+
+            environment = if dest.external-target != null then { } else { RESTIC_CACERT = ca-cert; };
+
             serviceConfig.EnvironmentFile =
               if (lib.hasPrefix "s3" (destHost dest)) then
                 [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
@@ -122,8 +124,8 @@
           _: dest:
           lib.nameValuePair "restic-s3-${dest.name}" {
             files."s3-credentials" = { };
-            prompts.AWS_ACCESS_KEY_ID = { };
-            prompts.AWS_SECRET_ACCESS_KEY = { };
+            prompts.AWS_ACCESS_KEY_ID = { persist = false;};
+            prompts.AWS_SECRET_ACCESS_KEY = { persist =false;};
             script = ''
               echo "AWS_ACCESS_KEY_ID=$(cat $prompts/AWS_ACCESS_KEY_ID)" >> $out/s3-credentials
               echo "AWS_SECRET_ACCESS_KEY=$(cat $prompts/AWS_SECRET_ACCESS_KEY)" >> $out/s3-credentials
