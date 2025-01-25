@@ -47,5 +47,7 @@ in
     zerotier = ./zerotier;
     zerotier-static-peers = ./zerotier-static-peers;
     zt-tcp-relay = ./zt-tcp-relay;
+    # Test
+    test = ./test;
   };
 }

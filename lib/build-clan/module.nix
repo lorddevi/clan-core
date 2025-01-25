@@ -76,7 +76,7 @@ let
           (machines.${name} or { })
           # Inherit the inventory assertions ?
           # { inherit (mergedInventory) assertions; }
-          { imports = serviceConfigs.${name} or [ ]; }
+          { imports = serviceConfigs.${name}.test.config.machineImports or [ ]; }
           (
             {
               # Settings

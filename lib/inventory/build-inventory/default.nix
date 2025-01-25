@@ -45,38 +45,37 @@ let
   extendMachine =
     { machineConfig, inventory }:
     [
-      (lib.optionalAttrs (machineConfig.deploy.targetHost or null != null) {
-        config.clan.core.networking.targetHost = machineConfig.deploy.targetHost;
-      })
-      {
-        assertions = lib.foldlAttrs (
-          acc: serviceName: _serviceConfigs:
-          acc
-          ++ [
-            {
-              assertion = checkService inventory.modules.${serviceName} serviceName;
-              message = ''
-                Service ${serviceName} cannot be used in inventory. It does not declare the 'inventory' feature.
+      # (lib.optionalAttrs (machineConfig.deploy.targetHost or null != null) {
+      #   config.clan.core.networking.targetHost = machineConfig.deploy.targetHost;
+      # })
+      # {
+      #   assertions = lib.foldlAttrs (
+      #     acc: serviceName: _serviceConfigs:
+      #     acc
+      #     ++ [
+      #       {
+      #         assertion = checkService inventory.modules.${serviceName} serviceName;
+      #         message = ''
+      #           Service ${serviceName} cannot be used in inventory. It does not declare the 'inventory' feature.
 
+      #           To allow it add the following to the beginning of the README.md of the module:
 
-                To allow it add the following to the beginning of the README.md of the module:
+      #             ---
+      #             ...
 
-                  ---
-                  ...
+      #             features = [ "inventory" ]
+      #             ---
 
-                  features = [ "inventory" ]
-                  ---
+      #           Also make sure to test the module with the 'inventory' feature enabled.
 
-                Also make sure to test the module with the 'inventory' feature enabled.
-
-              '';
-            }
-          ]
-        ) [ ] inventory.services;
-      }
+      #         '';
+      #       }
+      #     ]
+      #   ) [ ] inventory.services;
+      # }
     ];
 
-  mapMachineConfigToNixOSConfig =
+  compileMachineModules =
     # Returns a NixOS configuration for the machine 'machineName'.
     # Return Format: { imports = [ ... ]; config = { ... }; options = { ... } }
     {
@@ -85,116 +84,107 @@ let
       inventory,
       directory,
     }:
-    lib.foldlAttrs (
-      # [ Modules ], String, { ${instance_name} :: ServiceConfig }
-      initialServiceModules: serviceName: serviceConfigs:
-      initialServiceModules
-      # Collect service config
-      ++ (lib.foldlAttrs (
-        # [ Modules ], String, ServiceConfig
-        acc2: instanceName: serviceConfig:
-
-        let
-          roles = clan-core.lib.modules.getRoles inventory.modules serviceName;
-
-          resolvedRoles = lib.genAttrs roles (
-            roleName:
-            resolveTags {
-              members = serviceConfig.roles.${roleName} or { };
-              inherit
-                serviceName
-                instanceName
-                roleName
-                inventory
-                ;
-            }
-          );
-
-          isInService = builtins.any (members: builtins.elem machineName members.machines) (
-            builtins.attrValues resolvedRoles
-          );
-
-          # all roles where the machine is present
-          machineRoles = builtins.attrNames (
-            lib.filterAttrs (_role: roleConfig: builtins.elem machineName roleConfig.machines) resolvedRoles
-          );
-          machineServiceConfig = (serviceConfig.machines.${machineName} or { }).config or { };
-          globalConfig = serviceConfig.config or { };
-
-          globalExtraModules = serviceConfig.extraModules or [ ];
-          machineExtraModules = serviceConfig.machines.${machineName}.extraModules or [ ];
-          roleServiceExtraModules = builtins.foldl' (
-            acc: role: acc ++ serviceConfig.roles.${role}.extraModules or [ ]
-          ) [ ] machineRoles;
-
-          # TODO: maybe optimize this dont lookup the role in inverse roles. Imports are not lazy
-          roleModules = builtins.map (
-            role:
-            if builtins.elem role roles && inventory.modules ? ${serviceName} then
-              inventory.modules.${serviceName} + "/roles/${role}.nix"
-            else
-              throw "Module ${serviceName} doesn't have role: '${role}'. Role: ${
-                inventory.modules.${serviceName}
-              }/roles/${role}.nix not found."
-          ) machineRoles;
-
-          roleServiceConfigs = builtins.filter (m: m != { }) (
-            builtins.map (role: serviceConfig.roles.${role}.config or { }) machineRoles
-          );
-
-          extraModules = map (s: if builtins.typeOf s == "string" then "${directory}/${s}" else s) (
-            globalExtraModules ++ machineExtraModules ++ roleServiceExtraModules
-          );
-
-          nonExistingRoles = builtins.filter (role: !(builtins.elem role roles)) (
-            builtins.attrNames (serviceConfig.roles or { })
-          );
-
-          constraintAssertions = clan-core.lib.modules.checkConstraints {
-            moduleName = serviceName;
-            allModules = inventory.modules;
-            inherit resolvedRoles instanceName;
-          };
-        in
-        if (nonExistingRoles != [ ]) then
-          throw "Roles ${builtins.toString nonExistingRoles} are not defined in the service ${serviceName}."
-        else if !(serviceConfig.enabled or true) then
-          acc2
-        else if isInService then
-          acc2
-          ++ [
-            {
-              imports = roleModules ++ extraModules;
-
-              clan.inventory.assertions = constraintAssertions;
-              clan.inventory.services.${serviceName}.${instanceName} = {
-                roles = resolvedRoles;
-                # TODO: Add inverseRoles to the service config if needed
-                # inherit inverseRoles;
-              };
-            }
-            (lib.optionalAttrs (globalConfig != { } || machineServiceConfig != { } || roleServiceConfigs != [ ])
+    lib.mapAttrs (
+      # String, { ${instance_name} :: ServiceConfig }
+      serviceName: serviceConfigs':
+      let
+        compiledModulesPerService = lib.evalModules {
+          modules = [
+            (
+              { config, lib, ... }:
+              let
+                clanSubModuleType =
+                  lib.types.submoduleWith {
+                    modules = [
+                      {
+                        options = {
+                          nixosConfiguration = lib.mkOption {
+                            type = lib.types.deferredModule;
+                          };
+                        };
+                      }
+                    ];
+                  };
+              in
               {
-                clan.${serviceName} = lib.mkMerge (
-                  [
-                    globalConfig
-                    machineServiceConfig
-                  ]
-                  ++ roleServiceConfigs
-                );
+                imports = [
+                  (inventory.modules.${serviceName} + "/roles/default.nix")
+                ];
+                options.perInstance = lib.mkOption {
+                  type = lib.types.deferredModule;
+                };
+                options.serviceConfigs = lib.mkOption {
+                  type = lib.types.attrsOf (
+                    lib.types.submoduleWith {
+                      modules = [ config.interface ];
+                    }
+                  );
+                  default = lib.mapAttrs (i: c: c.config) serviceConfigs';
+                };
+
+                options.modulesPerInstance = lib.mkOption {
+                  # default = { ${instanceName} = config.perInstance {inherit instanceName instanceConfig; }; };
+                  type = lib.types.attrsOf (
+                    clanSubModuleType
+                  );
+                  default = builtins.mapAttrs (instanceName: instanceConfig: ({
+                    _module.args = {
+                      inherit instanceConfig instanceName;
+                    };
+                    imports = [ config.perInstance ];
+                  })) config.serviceConfigs;
+                };
+                # One global import per service
+                options.perService = lib.mkOption {
+                  type = clanSubModuleType;
+                  default = { };
+                };
+                options.interface = lib.mkOption {
+                  type = lib.types.deferredModule;
+                  default = { };
+                };
+                options.machineImports = lib.mkOption {
+                  type = lib.types.listOf lib.types.deferredModule;
+                  default =
+                    (builtins.attrValues (builtins.mapAttrs (i: v: v.nixosConfiguration) config.modulesPerInstance))
+                    ++ [
+                      config.perService.nixosConfiguration
+                      # Include the interface for the service
+                      # As a deferred module
+                      # Problem: config.interface is evaluated twice
+                      # - to evaluate the instanceConfig
+                      # - as part of the machine configuration
+                      {
+                        options = {
+                          # Name of the service
+                          clan.test = lib.mkOption {
+                            default = {
+                              foo = {
+                                bar = 1;
+                              };
+                            };
+                            type = lib.types.submoduleWith { modules = [ config.interface ]; };
+                          };
+                        };
+                      }
+                    ];
+                  readOnly = true;
+                };
               }
             )
-          ]
-        else
-          acc2
-      ) [ ] (serviceConfigs))
-    ) [ ] inventory.services
-    # Global extension for each machine
-    ++ (extendMachine { inherit machineConfig inventory; });
+          ];
+        };
+      in
+      compiledModulesPerService
+    ) inventory.services;
+  # Global extension for each machine
+  # ++ (extendMachine { inherit machineConfig inventory; });
   /*
-    Returns a NixOS configuration for every machine in the inventory.
+    Returns a CompiledModule that itself contains NixOS modules targeted for the machine.
 
-    machinesFromInventory :: Inventory -> { ${machine_name} :: NixOSConfiguration }
+    {Inventory, directory} -> { ${machineName} :: { ${serviceName} :: CompiledModule; }; }
+    # CompiledModule is an evalModules result.
+    # config.machineImports contains the imports for the machine.
   */
   buildInventory =
     { inventory, directory }:
@@ -202,7 +192,7 @@ let
     # For each machine generate config, forEach service, if the machine is used.
     builtins.mapAttrs (
       machineName: machineConfig:
-      mapMachineConfigToNixOSConfig {
+      compileMachineModules {
         inherit
           machineName
           machineConfig

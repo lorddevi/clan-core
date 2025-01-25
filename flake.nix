@@ -42,6 +42,21 @@
         clan = {
           meta.name = "clan-core";
           directory = self;
+
+          inventory.services.test."instance1" = {
+            roles.default.machines = [ "test-inventory-machine" ];
+            config = {
+              foo.x = {...}:{
+                imports = [ { config.bar = 1; } ];
+              };
+            };
+          };
+          inventory.services.test."instance2" = {
+            roles.default.machines = [ "test-inventory-machine" ];
+            config = {
+              foo.y.bar = 2;
+            };
+          };
         };
         systems = import systems;
         imports =
