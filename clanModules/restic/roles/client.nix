@@ -36,6 +36,13 @@
               example = "myserver";
             };
 
+            target-ip = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "the restic server's ip to use";
+              example = "129.1.1.2";
+            };
+
             extraPaths = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               example = [ "/home/pinpox/Documents" ];
@@ -74,29 +81,21 @@
         else
           "rest:https://${dest.target}.restic:8124";
 
-      # # Instances might be empty, if the module is not used via the inventory
-      # instances = config.clan.inventory.services.restic or { };
-      #
-      # # Find all servers
-      # server-hostnames = lib.foldlAttrs (
-      #   acc: _instanceName: instanceConfig:
-      #   acc
-      #   ++ (
-      #     if (builtins.elem machineName instanceConfig.roles.client.machines) then
-      #       instanceConfig.roles.server.machines
-      #     else
-      #       [ ]
-      #   )
-      # ) [ ] instances;
-      #
       ca-cert = config.clan.core.settings.directory + "/vars/shared/restic-cert/restic-cert/value";
     in
     {
 
-      # TODO: How do I get the hostnames+IPs of all servers here?
-      networking.extraHosts = ''
-        192.168.101.221 birne.restic
-      '';
+
+      # Add all targets that have a target IP to /etc/hosts as 
+      # "<ip> <hostname>.restic"
+      networking.extraHosts = (
+        lib.concatStringsSep "\n"
+          (lib.attrValues
+          ( lib.mapAttrs (name: value: "${value.target-ip}
+          ${value.target}.restic") ( lib.filterAttrs (_: dest: dest.target-ip
+          != null) config.clan.restic.destinations)
+          ))
+      );
 
       # Load credentials for each job
       systemd.services = (
@@ -124,8 +123,12 @@
           _: dest:
           lib.nameValuePair "restic-s3-${dest.name}" {
             files."s3-credentials" = { };
-            prompts.AWS_ACCESS_KEY_ID = { persist = false;};
-            prompts.AWS_SECRET_ACCESS_KEY = { persist =false;};
+            prompts.AWS_ACCESS_KEY_ID = {
+              persist = false;
+            };
+            prompts.AWS_SECRET_ACCESS_KEY = {
+              persist = false;
+            };
             script = ''
               echo "AWS_ACCESS_KEY_ID=$(cat $prompts/AWS_ACCESS_KEY_ID)" >> $out/s3-credentials
               echo "AWS_SECRET_ACCESS_KEY=$(cat $prompts/AWS_SECRET_ACCESS_KEY)" >> $out/s3-credentials
