@@ -7,37 +7,16 @@
       { self, ... }:
       {
         imports = [
-          self.clanModules.restic
           self.nixosModules.clanCore
-          # {
-          #   services.borgbackup.repos.testrepo = {
-          #     authorizedKeys = [ (builtins.readFile ../lib/ssh/pubkey) ];
-          #   };
-          # }
           {
             clan.core.settings.machine.name = "machine";
             clan.core.settings.directory = ./.;
             clan.core.state.testState.folders = [ "/etc/state" ];
             environment.etc.state.text = "hello world";
-            # systemd.tmpfiles.settings."vmsecrets" = {
-            # "/etc/secrets/borgbackup.ssh" = {
-            #   C.argument = "${../lib/ssh/privkey}";
-            #   z = {
-            #     mode = "0400";
-            #     user = "root";
-            #   };
-            # };
-            # "/etc/secrets/borgbackup.repokey" = {
-            #   C.argument = builtins.toString (pkgs.writeText "repokey" "repokey12345");
-            #   z = {
-            #     mode = "0400";
-            #     user = "root";
-            #   };
-            # };
-            # };
+
             clan.core.facts.secretStore = "vm";
 
-            clan.core.inventory.services = {
+            clan.inventory.services = {
 
               restic.test-backup = {
 
@@ -52,7 +31,7 @@
 
                       localhost.target = "machine";
                       localhost.target-ip = "127.0.0.1";
-                      # localhost.extraPaths = "/test'
+                      localhost.extraPaths = [ "/etc/state" ];
 
                     };
                   };
@@ -65,8 +44,8 @@
     testScript = # python
       ''
         start_all()
-        machine.systemctl("start --wait restic-backups-test-backup.service")
-        machine.wait_for_unit("restic-backups-test.service")
+        machine.systemctl("start --wait restic-backups-mahine.service")
+        machine.wait_for_unit("restic-backups-test-backup.service")
 
         # machine.succeed("ls /var/lib/restic")
         # output = machine.succeed("runuser -u postgres -- /run/current-system/sw/bin/psql --csv -c \"SELECT datdba::regrole FROM pg_database WHERE datname = 'test'\"")
