@@ -14,21 +14,6 @@
         The directory where the restic repositories are stored.
       '';
     };
-
-    # clan.restic.listenPort = lib.mkOption {
-    #   type = lib.types.int;
-    #   example = 7000;
-    #   default = 8123;
-    #   description = "Port to listen on";
-    # };
-    #
-    # clan.restic.listenAddr = lib.mkOption {
-    #   type = lib.types.str;
-    #   example = "0.0.0.0";
-    #   default = "0.0.0.0";
-    #   description = "Address to listen on";
-    # };
-
   };
 
   config =
@@ -81,11 +66,6 @@
 
             validation.script = script;
 
-            # Retic docs recommend:
-            # openssl req -newkey rsa:2048 -nodes -x509 -keyout private_key
-            # -out public_key -addext "subjectAltName =
-            # IP:127.0.0.1,DNS:yourdomain.com"
-
             # TODO openssl will ask for Country,City,etc. Can we pass those as
             # prompts?
 
@@ -115,10 +95,7 @@
 
         };
 
-      networking.firewall.allowedTCPPorts = [
-        # config.clan.restic.listenPort
-        8124
-      ];
+      networking.firewall.allowedTCPPorts = [ 8124 ];
 
       systemd.paths.restic-htpasswd = {
         description = "Watch restic-rest .htpasswd for changes";
@@ -145,7 +122,6 @@
         # TODO: enable for metrics?
         # prometheus = true;
         privateRepos = true;
-        # listenAddress = "${config.clan.restic.listenAddr}:${toString config.clan.restic.listenPort}";
         listenAddress = "0.0.0.0:8124";
         dataDir = config.clan.restic.directory;
         extraFlags = [
