@@ -74,6 +74,8 @@
       machineName = config.clan.core.settings.machine.name;
       mkGen = (import ../shared.nix { inherit pkgs; }).mkResticGenerator;
 
+      cfg = config.clan.restic;
+
       destHost =
         dest:
         if dest.external-target != null then
@@ -85,34 +87,86 @@
     in
     {
 
+      environment.systemPackages = [
 
-      # Add all targets that have a target IP to /etc/hosts as 
+        (pkgs.writeShellApplication {
+          name = "restic-create";
+          runtimeInputs = [ config.systemd.package ];
+          text = ''
+            ${lib.concatMapStringsSep "\n" (dest: ''
+              systemctl start restic-backups-${dest.name}
+            '') (lib.attrValues cfg.destinations)}
+          '';
+        })
+        (pkgs.writeShellApplication {
+          name = "restic-list";
+          runtimeInputs = [ pkgs.jq ];
+          text = lib.concatMapStringsSep "\n" (dest: ''
+            /run/current-system/sw/bin/restic-${dest.name} snapshots --json | \
+            jq '[.[] | {"name": ("${dest.name}::${destHost dest}::" + .id)}]'
+          '') (lib.attrValues cfg.destinations);
+        })
+        (pkgs.writeShellApplication {
+          name = "restic-restore";
+          runtimeInputs = [ pkgs.gawk ];
+          text = ''
+            # shellcheck disable=SC2153
+            echo "LISTING FOLDERS" >&2
+            # shellcheck disable=SC2153
+            echo "''${FOLDERS[*]}" >&2
+
+            cd /
+            IFS=':' read -ra FOLDER <<< "''${FOLDERS-}"
+            job_name=$(echo "$NAME" | awk -F'::' '{print $1}')
+            backup_name=''${NAME#"$job_name"::}
+
+            if [[ ! -x /run/current-system/sw/bin/restic-"$job_name" ]]; then
+              echo "borg-job-$job_name not found: Backup name is invalid" >&2
+              exit 1
+            fi
+
+              echo "borg-job-$job_name not found: Backup name is VALID"
+              echo "$backup_name"
+              echo "''${FOLDER[@]}"
+          '';
+        })
+      ];
+
+      clan.core.backups.providers.restic = {
+        list = "restic-list";
+        create = "restic-create";
+        restore = "restic-restore";
+      };
+
+      # Add all targets that have a target IP to /etc/hosts as
       # "<ip> <hostname>.restic"
       networking.extraHosts = (
-        lib.concatStringsSep "\n"
-          (lib.attrValues
-          ( lib.mapAttrs (name: value: "${value.target-ip}
-          ${value.target}.restic") ( lib.filterAttrs (_: dest: dest.target-ip
-          != null) config.clan.restic.destinations)
-          ))
+        lib.concatStringsSep "\n" (
+          lib.attrValues (
+            lib.mapAttrs (name: value: "${value.target-ip}
+          ${value.target}.restic") (
+              lib.filterAttrs (_: dest: dest.target-ip != null) config.clan.restic.destinations
+            )
+          )
+        )
       );
 
       # Load credentials for each job
-      systemd.services = (
-        lib.mapAttrs' (
-          _: dest:
-          lib.nameValuePair "restic-backups-${dest.name}" {
-
-            environment = if dest.external-target != null then { } else { RESTIC_CACERT = ca-cert; };
-
-            serviceConfig.EnvironmentFile =
-              if (lib.hasPrefix "s3" (destHost dest)) then
-                [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
-              else
-                [ config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path ];
-          }
-        ) config.clan.restic.destinations
-      );
+      # systemd.services = (
+      #   lib.mapAttrs' (
+      #     _: dest:
+      #     lib.nameValuePair "restic-backups-${dest.name}" {
+      #
+      #       environment = if dest.external-target != null then { } else { RESTIC_CACERT = ca-cert; };
+      #
+      #       serviceConfig.EnvironmentFile =
+      #         if (lib.hasPrefix "s3" (destHost dest)) then
+      #           [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
+      #         else
+      #           [ config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path ];
+      #     }
+      #   ) config.clan.restic.destinations
+      # );
 
       clan.core.vars.generators =
         {
@@ -151,6 +205,12 @@
               repository = "${destHost dest}/${config.clan.core.settings.machine.name}";
 
               passwordFile = config.clan.core.vars.generators."restic-${machineName}".files."restic-repokey".path;
+
+              environmentFile =
+                if (lib.hasPrefix "s3" (destHost dest)) then
+                  config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path
+                else
+                  config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path;
 
               pruneOpts = [
                 "--keep-daily 7"
