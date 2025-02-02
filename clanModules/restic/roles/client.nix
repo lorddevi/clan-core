@@ -82,8 +82,6 @@
           dest.external-target
         else
           "rest:https://${dest.target}.restic:8124";
-
-      ca-cert = config.clan.core.settings.directory + "/vars/shared/restic-cert/restic-cert/value";
     in
     {
 
@@ -103,7 +101,7 @@
           runtimeInputs = [ pkgs.jq ];
           text = lib.concatMapStringsSep "\n" (dest: ''
             /run/current-system/sw/bin/restic-${dest.name} snapshots --json | \
-            jq '[.[] | {"name": ("${dest.name}::${destHost dest}::" + .short_id)}]'
+            jq '[.[] | {"name": (")" + .time + ") ${dest.name}::${destHost dest}::" + .short_id)}]'
           '') (lib.attrValues cfg.destinations);
         })
         (pkgs.writeShellApplication {
@@ -115,7 +113,7 @@
             repo_name=$(echo "$NAME" | awk -F'::' '{print $2}')
             backup_name=$(echo "$NAME" | awk -F'::' '{print $3}')
 
-            echo "Restoring $backup_name from $job_name::$repo_name"
+            echo "Restoring $backup_name from $job_name::$repo_name" >&2
 
             if [[ ! -x /run/current-system/sw/bin/restic-"$job_name" ]]; then
               echo "restic-$job_name not found: Backup name is invalid" >&2
@@ -126,7 +124,7 @@
             echo "$FOLDERS" | tr ':' '\n' > "$include_file"
 
             /run/current-system/sw/bin/restic-"$job_name" restore "$backup_name" \
-            --target "/tmp/test" --include-file "$include_file" >&2
+            --target "/" --include-file "$include_file" >&2
 
             rm "$include_file"
 
@@ -179,12 +177,8 @@
           _: dest:
           lib.nameValuePair "restic-s3-${dest.name}" {
             files."s3-credentials" = { };
-            prompts.AWS_ACCESS_KEY_ID = {
-              persist = false;
-            };
-            prompts.AWS_SECRET_ACCESS_KEY = {
-              persist = false;
-            };
+            prompts.AWS_ACCESS_KEY_ID.persist = false;
+            prompts.AWS_SECRET_ACCESS_KEY.persist = false;
             script = ''
               echo "AWS_ACCESS_KEY_ID=$(cat $prompts/AWS_ACCESS_KEY_ID)" >> $out/s3-credentials
               echo "AWS_SECRET_ACCESS_KEY=$(cat $prompts/AWS_SECRET_ACCESS_KEY)" >> $out/s3-credentials
