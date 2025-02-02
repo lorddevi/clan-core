@@ -19,7 +19,6 @@
   config =
     let
 
-      # machineDir = dir + "/machines/";
       machineName = config.clan.core.settings.machine.name;
 
       # Instances might be empty, if the module is not used via the inventory

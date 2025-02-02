@@ -151,23 +151,6 @@
         )
       );
 
-      # Load credentials for each job
-      # systemd.services = (
-      #   lib.mapAttrs' (
-      #     _: dest:
-      #     lib.nameValuePair "restic-backups-${dest.name}" {
-      #
-      #       environment = if dest.external-target != null then { } else { RESTIC_CACERT = ca-cert; };
-      #
-      #       serviceConfig.EnvironmentFile =
-      #         if (lib.hasPrefix "s3" (destHost dest)) then
-      #           [ config.clan.core.vars.generators."restic-s3-${dest.name}".files."s3-credentials".path ]
-      #         else
-      #           [ config.clan.core.vars.generators."restic-${machineName}".files."restic-rest-env".path ];
-      #     }
-      #   ) config.clan.restic.destinations
-      # );
-
       clan.core.vars.generators =
         {
           "restic-${machineName}" = mkGen machineName;
