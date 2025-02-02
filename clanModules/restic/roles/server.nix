@@ -49,13 +49,12 @@ let
 
   # if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
 
-  cfg = config.clan.restic.server;
 
 in
 {
   options = {
 
-    cfg.directory = lib.mkOption {
+    clan.restic.server.directory = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/restic";
       description = ''
@@ -63,17 +62,13 @@ in
       '';
     };
 
-    cfg.listenAddr = lib.mkOption {
+    clan.restic.server.listenAddr = lib.mkOption {
       type = lib.types.str;
       example = "0.0.0.0:7000";
       description = "Address to listen on";
     };
 
-    cfg.enable = lib.mkOption {
-      type = lib.types.str;
-      example = "0.0.0.0:7000";
-      description = "Address to listen on";
-    };
+    clan.restic.server.enable = lib.mkEnableOption "restic-rest server";
 
   };
 
@@ -82,7 +77,7 @@ in
       # TODO
       htpasswd-file = allClients;
     in
-    lib.mkIf cfg.enable {
+    lib.mkIf config.clan.restic.server.enable {
 
       enable = true;
 

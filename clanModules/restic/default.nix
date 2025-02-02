@@ -2,5 +2,8 @@
 # It is only here for backwards compatibility.
 # Dont author new modules with this file.
 {
-  imports = [ ./roles/client.nix ];
+  imports = [
+    ./roles/client.nix
+    ./roles/server.nix
+  ];
 }
