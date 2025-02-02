@@ -101,7 +101,7 @@
           runtimeInputs = [ pkgs.jq ];
           text = lib.concatMapStringsSep "\n" (dest: ''
             /run/current-system/sw/bin/restic-${dest.name} snapshots --json | \
-            jq '[.[] | {"name": (")" + .time + ") ${dest.name}::${destHost dest}::" + .short_id)}]'
+            jq '[.[] | {"name": ("(" + .time + ") ${dest.name}::${destHost dest}::" + .short_id)}]'
           '') (lib.attrValues cfg.destinations);
         })
         (pkgs.writeShellApplication {
