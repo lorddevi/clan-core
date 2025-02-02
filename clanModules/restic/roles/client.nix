@@ -103,31 +103,33 @@
           runtimeInputs = [ pkgs.jq ];
           text = lib.concatMapStringsSep "\n" (dest: ''
             /run/current-system/sw/bin/restic-${dest.name} snapshots --json | \
-            jq '[.[] | {"name": ("${dest.name}::${destHost dest}::" + .id)}]'
+            jq '[.[] | {"name": ("${dest.name}::${destHost dest}::" + .short_id)}]'
           '') (lib.attrValues cfg.destinations);
         })
         (pkgs.writeShellApplication {
           name = "restic-restore";
           runtimeInputs = [ pkgs.gawk ];
           text = ''
-            # shellcheck disable=SC2153
-            echo "LISTING FOLDERS" >&2
-            # shellcheck disable=SC2153
-            echo "''${FOLDERS[*]}" >&2
 
-            cd /
-            IFS=':' read -ra FOLDER <<< "''${FOLDERS-}"
             job_name=$(echo "$NAME" | awk -F'::' '{print $1}')
-            backup_name=''${NAME#"$job_name"::}
+            repo_name=$(echo "$NAME" | awk -F'::' '{print $2}')
+            backup_name=$(echo "$NAME" | awk -F'::' '{print $3}')
+
+            echo "Restoring $backup_name from $job_name::$repo_name"
 
             if [[ ! -x /run/current-system/sw/bin/restic-"$job_name" ]]; then
-              echo "borg-job-$job_name not found: Backup name is invalid" >&2
+              echo "restic-$job_name not found: Backup name is invalid" >&2
               exit 1
             fi
 
-              echo "borg-job-$job_name not found: Backup name is VALID"
-              echo "$backup_name"
-              echo "''${FOLDER[@]}"
+            include_file=$(mktemp)
+            echo "$FOLDERS" | tr ':' '\n' > "$include_file"
+
+            /run/current-system/sw/bin/restic-"$job_name" restore "$backup_name" \
+            --target "/tmp/test" --include-file "$include_file" >&2
+
+            rm "$include_file"
+
           '';
         })
       ];
