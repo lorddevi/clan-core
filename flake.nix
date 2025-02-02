@@ -42,17 +42,23 @@
         clan = {
           meta.name = "clan-core";
           directory = self;
+          machines.test-inventory-machine = {
+            # imports = [ ./clanModules/test/roles/client.nix ];
+          };
+          # One Instance
 
           inventory.services.test."instance1" = {
-            roles.default.machines = [ "test-inventory-machine" ];
+            roles.client.machines = [ "test-inventory-machine" ];
             config = {
-              foo.x = {...}:{
+              foo.x = {...}: {
                 imports = [ { config.bar = 1; } ];
               };
             };
           };
+
+          # Another Instance
           inventory.services.test."instance2" = {
-            roles.default.machines = [ "test-inventory-machine" ];
+            roles.client.tags = [ "all" ];
             config = {
               foo.y.bar = 2;
             };

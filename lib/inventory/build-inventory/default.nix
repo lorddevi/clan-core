@@ -80,7 +80,7 @@ let
     # Return Format: { imports = [ ... ]; config = { ... }; options = { ... } }
     {
       machineName,
-      machineConfig,
+      machineSettings,
       inventory,
       directory,
     }:
@@ -89,84 +89,171 @@ let
       serviceName: serviceConfigs':
       let
         compiledModulesPerService = lib.evalModules {
+          class = "clan";
           modules = [
             (
               { config, lib, ... }:
               let
-                clanSubModuleType =
-                  lib.types.submoduleWith {
+                clanSubModuleType = lib.types.submoduleWith {
+                  modules = [
+                    {
+                      options = {
+                        nixosConfiguration = lib.mkOption {
+                          type = lib.types.deferredModule;
+                        };
+                        # TODO: Add more options here
+                        # - vars
+                      };
+                    }
+                  ];
+                };
+
+                supportedRoles = clan-core.lib.modules.getRoles inventory.modules serviceName;
+                resolvedRolesPerInstance = lib.mapAttrs (
+                  instanceName: instanceConfig:
+                  let
+                    resolvedRoles = lib.genAttrs supportedRoles (
+                      roleName:
+                      resolveTags {
+                        members = instanceConfig.roles.${roleName} or { };
+                        inherit
+                          instanceName
+                          serviceName
+                          roleName
+                          inventory
+                          ;
+                      }
+                    );
+                    usedRoles = builtins.attrNames instanceConfig.roles;
+                    unmatchedRoles = builtins.filter (role: !builtins.elem role supportedRoles) usedRoles;
+                  in
+                  if unmatchedRoles != [ ] then
+                    throw ''
+                      Service: '${serviceName}' Instance: '${instanceName}'
+                      The following roles do not exist: ${builtins.toJSON unmatchedRoles}
+                      Please use one of available roles: ${builtins.toJSON supportedRoles}
+                    ''
+                  else
+                    resolvedRoles
+
+                ) serviceConfigs';
+
+                # Roles from all instances
+                machineRoles = builtins.zipAttrsWith (
+                  n: vs:
+                  let
+                    flat = builtins.foldl' (acc: s: acc ++ s.machines) [ ] vs;
+                  in
+                  lib.unique flat
+                ) (builtins.attrValues resolvedRolesPerInstance);
+
+                roleImports = lib.mapAttrsToList (
+                  roleName: machines:
+                  if builtins.elem machineName machines then
+                    inventory.modules.${serviceName} + "/roles/${roleName}.nix"
+                  else
+                    { }
+                ) machineRoles;
+
+              in
+              {
+                options.resolvedRolesPerInstance = lib.mkOption {
+                  default = resolvedRolesPerInstance;
+                };
+                options.debug = lib.mkOption {
+                  default = config.modulesPerInstance.instance1;
+                };
+                options.assertions = lib.mkOption {
+                  type = lib.types.attrsOf (
+                    lib.types.submoduleWith {
+                      modules = [
+                        ({name,...}: {
+                          id = name;
+                          assertion = lib.types.bool;
+                          message = lib.types.str;
+                        })
+                      ];
+                    }
+                  );
+                  default = {
+                    "inventory" = {
+                      assertion = true;
+                      message = "Inventory feature is enabled.";
+                    };
+                  };
+                };
+                options.behavior = lib.mkOption {
+                  default = {
+                    imports = roleImports;
+                  };
+                  type = lib.types.submoduleWith {
                     modules = [
                       {
-                        options = {
-                          nixosConfiguration = lib.mkOption {
-                            type = lib.types.deferredModule;
-                          };
+                        options.perInstance = lib.mkOption {
+                          type = lib.types.deferredModule;
+                          # Empty
+                          default = { nixosConfiguration = {}; };
+                        };
+                        # One global import per service
+                        options.perService = lib.mkOption {
+                          type = clanSubModuleType;
+                          default = { nixosConfiguration = {}; };
+                        };
+                        options.interface = lib.mkOption {
+                          type = lib.types.deferredModule;
+                          default = { };
                         };
                       }
                     ];
                   };
-              in
-              {
-                imports = [
-                  (inventory.modules.${serviceName} + "/roles/default.nix")
-                ];
-                options.perInstance = lib.mkOption {
-                  type = lib.types.deferredModule;
                 };
+                # ServiceConfigs :: { ${instanceName} }
                 options.serviceConfigs = lib.mkOption {
                   type = lib.types.attrsOf (
                     lib.types.submoduleWith {
-                      modules = [ config.interface ];
+                      modules = [
+                        config.behavior.interface
+                      ];
                     }
                   );
-                  default = lib.mapAttrs (i: c: c.config) serviceConfigs';
+                  default = lib.mapAttrs (n: v: {
+                    imports = [
+                      v.config
+                    ];
+                  }) serviceConfigs';
+                };
+                options.commonArgs = lib.mkOption {
+                  type = lib.types.attrsOf lib.types.raw;
+                  default = {};
                 };
 
                 options.modulesPerInstance = lib.mkOption {
-                  # default = { ${instanceName} = config.perInstance {inherit instanceName instanceConfig; }; };
-                  type = lib.types.attrsOf (
-                    clanSubModuleType
-                  );
+                  type = lib.types.attrsOf (clanSubModuleType);
                   default = builtins.mapAttrs (instanceName: instanceConfig: ({
-                    _module.args = {
-                      inherit instanceConfig instanceName;
+                    _module.args = config.commonArgs // {
+                      inherit
+                        instanceConfig
+                        instanceName
+                        ;
+                      roles = config.resolvedRolesPerInstance.${instanceName};
+                      # Other special args
                     };
-                    imports = [ config.perInstance ];
+                    # The deferred module
+                    # This is defined by the module author
+                    imports = [ config.behavior.perInstance ];
                   })) config.serviceConfigs;
                 };
-                # One global import per service
-                options.perService = lib.mkOption {
-                  type = clanSubModuleType;
-                  default = { };
-                };
-                options.interface = lib.mkOption {
-                  type = lib.types.deferredModule;
-                  default = { };
-                };
+                # Resulting imports
                 options.machineImports = lib.mkOption {
                   type = lib.types.listOf lib.types.deferredModule;
                   default =
                     (builtins.attrValues (builtins.mapAttrs (i: v: v.nixosConfiguration) config.modulesPerInstance))
                     ++ [
-                      config.perService.nixosConfiguration
-                      # Include the interface for the service
-                      # As a deferred module
-                      # Problem: config.interface is evaluated twice
-                      # - to evaluate the instanceConfig
-                      # - as part of the machine configuration
-                      {
-                        options = {
-                          # Name of the service
-                          clan.test = lib.mkOption {
-                            default = {
-                              foo = {
-                                bar = 1;
-                              };
-                            };
-                            type = lib.types.submoduleWith { modules = [ config.interface ]; };
-                          };
-                        };
-                      }
+                      config.behavior.perService.nixosConfiguration
+                      # {
+                      #   _file = "clan::buildInventory.perService";
+                      #   imports = [  ];
+                      # }
                     ];
                   readOnly = true;
                 };
@@ -191,13 +278,13 @@ let
     # For every machine in the inventory, build a NixOS configuration
     # For each machine generate config, forEach service, if the machine is used.
     builtins.mapAttrs (
-      machineName: machineConfig:
+      machineName: machineSettings:
       compileMachineModules {
         inherit
           machineName
-          machineConfig
           inventory
           directory
+          machineSettings
           ;
       }
     ) (inventory.machines or { });
