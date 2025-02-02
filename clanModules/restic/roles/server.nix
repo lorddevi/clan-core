@@ -26,7 +26,7 @@
 
       # TODO maybe we should generalize this into a `getRoleMachines "client"`
       # utility function for the inventory
-      client-hostnames = lib.foldlAttrs (
+      clientHostnames = lib.foldlAttrs (
         acc: _instanceName: instanceConfig:
         acc
         ++ (
@@ -46,7 +46,7 @@
           map (machine: {
             name = "restic-${machine}";
             value = (mkGen machine);
-          }) client-hostnames
+          }) clientHostnames
         )
 
         // {
@@ -71,9 +71,9 @@
             # We use a wildcard cert for *.restic
             script = ''
               openssl req -newkey rsa:2048 -nodes -x509 \
-              -keyout $out/restic-key \
-              -out $out/restic-cert \
-              -addext "subjectAltName = DNS:*.restic"
+                -keyout $out/restic-key \
+                -out $out/restic-cert \
+                -addext "subjectAltName = DNS:*.restic"
             '';
 
           };
@@ -84,12 +84,12 @@
             runtimeInputs = [ pkgs.apacheHttpd ];
 
             # depend on all client's generators
-            dependencies = lib.unique (map (machine: "restic-${machine}") client-hostnames);
+            dependencies = lib.unique (map (machine: "restic-${machine}") clientHostnames);
 
             script = lib.concatMapStringsSep "\n" (machine: ''
               cat $in/restic-${machine}/restic-rest-pass | \
               htpasswd -B -i -n ${machine} >> $out/htpasswd
-            '') client-hostnames;
+            '') clientHostnames;
           };
 
         };

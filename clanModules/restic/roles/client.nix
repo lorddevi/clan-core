@@ -23,7 +23,7 @@
               default = config.clan.core.settings.machine.name;
             };
 
-            external-target = lib.mkOption {
+            externalTarget = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
               description = "the restic server (machine name) to backup to";
@@ -36,20 +36,11 @@
               example = "myserver";
             };
 
-            target-ip = lib.mkOption {
+            targetIp = lib.mkOption {
               type = lib.types.nullOr lib.types.str;
               default = null;
               description = "the restic server's ip to use";
               example = "129.1.1.2";
-            };
-
-            extraPaths = lib.mkOption {
-              type = lib.types.listOf lib.types.str;
-              example = [ "/home/pinpox/Documents" ];
-              default = [ ];
-              description = ''
-                Additional directories/files to include in the backup.
-              '';
             };
 
             exclude = lib.mkOption {
@@ -78,8 +69,8 @@
 
       destHost =
         dest:
-        if dest.external-target != null then
-          dest.external-target
+        if dest.externalTarget != null then
+          dest.externalTarget
         else
           "rest:https://${dest.target}.restic:8124";
     in
@@ -124,7 +115,7 @@
             echo "$FOLDERS" | tr ':' '\n' > "$include_file"
 
             /run/current-system/sw/bin/restic-"$job_name" restore "$backup_name" \
-            --target "/" --include-file "$include_file" >&2
+              --target "/" --include-file "$include_file" >&2
 
             rm "$include_file"
 
@@ -143,9 +134,8 @@
       networking.extraHosts = (
         lib.concatStringsSep "\n" (
           lib.attrValues (
-            lib.mapAttrs (name: value: "${value.target-ip}
-          ${value.target}.restic") (
-              lib.filterAttrs (_: dest: dest.target-ip != null) config.clan.restic.destinations
+            lib.mapAttrs (name: value: "${value.targetIp} ${value.target}.restic") (
+              lib.filterAttrs (_: dest: dest.targetIp != null) config.clan.restic.destinations
             )
           )
         )
@@ -199,8 +189,7 @@
               ];
 
               paths = lib.unique (
-                (lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state)))
-                ++ dest.extraPaths
+                lib.flatten (map (state: state.folders) (lib.attrValues config.clan.core.state))
               );
 
               exclude = dest.exclude;

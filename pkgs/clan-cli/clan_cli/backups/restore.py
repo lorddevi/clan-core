@@ -27,11 +27,6 @@ def restore_service(machine: Machine, name: str, provider: str, service: str) ->
     # FIXME: If we have too many folder this might overflow the stack.
     env["FOLDERS"] = ":".join(set(folders))
 
-    print("folders")
-    print( env["FOLDERS"])
-    print("name")
-    print(name)
-
     if pre_restore := backup_folders[service]["preRestoreCommand"]:
         proc = machine.target_host.run(
             [pre_restore],
@@ -42,7 +37,6 @@ def restore_service(machine: Machine, name: str, provider: str, service: str) ->
             msg = f"failed to run preRestoreCommand: {pre_restore}, error was: {proc.stdout}"
             raise ClanError(msg)
 
-    print(backup_metadata)
     proc = machine.target_host.run(
         [backup_metadata["providers"][provider]["restore"]],
         RunOpts(log=Log.STDERR),
