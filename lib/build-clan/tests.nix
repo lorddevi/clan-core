@@ -10,25 +10,53 @@ let
     inherit lib nixpkgs clan-core;
     self = ./.;
   };
+
+  # Shallowly force all attribute values to be evaluated.
+  shallowForceAllAttributes = lib.foldlAttrs (
+    _acc: _name: value:
+    lib.seq value true
+  ) true;
 in
 #######
 {
-  test_only_required =
+  test_missing_self =
     let
-      config = evalClan {
+      config = buildClan {
         meta.name = "test";
         imports = [ ./module.nix ];
       };
     in
     {
-      expr = config.inventory ? meta;
+      expr = shallowForceAllAttributes config;
+      expectedError = {
+        type = "ThrownError";
+        msg = "A definition for option `directory' is not of type `path*";
+      };
+    };
+
+  test_only_required =
+    let
+      config = evalClan {
+        self = {
+          inputs = { };
+          outPath = ./.;
+        };
+        meta.name = "test";
+        imports = [ ./module.nix ];
+      };
+    in
+    {
+      expr = shallowForceAllAttributes config;
       expected = true;
     };
 
   test_all_simple =
     let
       config = evalClan {
-        self = ./.;
+        self = {
+          inputs = { };
+        };
+        directory = ./.;
         machines = { };
         inventory = {
           meta.name = "test";
@@ -43,6 +71,10 @@ in
   test_outputs_clanInternals =
     let
       config = evalClan {
+        self = {
+          inputs = { };
+        };
+        directory = ./.;
         imports = [
           # What the user needs to specif
           {
@@ -68,6 +100,9 @@ in
   test_fn_simple =
     let
       result = buildClan {
+        self = {
+          inputs = { };
+        };
         directory = ./.;
         meta.name = "test";
       };
@@ -84,6 +119,9 @@ in
   test_fn_extensiv_meta =
     let
       result = buildClan {
+        self = {
+          inputs = { };
+        };
         directory = ./.;
         meta.name = "test";
         meta.description = "test";
@@ -104,6 +142,9 @@ in
   test_fn_clan_core =
     let
       result = buildClan {
+        self = {
+          inputs = { };
+        };
         directory = ../../.;
         meta.name = "test-clan-core";
       };
@@ -119,6 +160,9 @@ in
   test_buildClan_all_machines =
     let
       result = buildClan {
+        self = {
+          inputs = { };
+        };
         directory = ./.;
         meta.name = "test";
         inventory.machines.machine1.meta.name = "machine1";
@@ -138,6 +182,9 @@ in
   test_buildClan_specialArgs =
     let
       result = buildClan {
+        self = {
+          inputs = { };
+        };
         directory = ./.;
         meta.name = "test";
         specialArgs.foo = "dream2nix";
