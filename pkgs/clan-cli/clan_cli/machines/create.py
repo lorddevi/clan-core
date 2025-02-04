@@ -113,7 +113,7 @@ def create_machine(opts: CreateOptions, commit:bool=True) -> None:
 
     # Commit at the end in that order to avoid committing halve-baked machines
     # TODO: automatic rollbacks if something goes wrong
-    set_inventory(inventory, clan_dir, "Imported machine from template")
+    set_inventory(inventory, clan_dir, "Imported machine from template", commit=commit)
 
     if commit:
         commit_file(
