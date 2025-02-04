@@ -1,7 +1,12 @@
 import argparse
+import shutil
+
+from tempfile import TemporaryDirectory
 
 
 from clan_cli.cmd import Log
+
+import os
 
 import random
 import json
@@ -57,37 +62,63 @@ def random_hostname():
     noun = random.choice(nouns)
     return f"{adjective}-{noun}"
 
+
+
 def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> None:
 
-    name = random_hostname()
-    create_opts = CreateOptions(template_name=template_name, machine = InventoryMachine(name=name), clan_dir = flake )
-    create_machine(create_opts, commit=False)
 
-    machine = Machine(name=name, flake=flake)
 
-    generate_vars([machine], generator_name=None, regenerate=False)
 
-    machine.secret_vars_store.populate_dir(output_dir=Path("/run/secrets"), phases=["activation", "users","services"])
 
-    run(["nixos-facter", "-o", f"{flake}/machines/{name}/facter.json"]).stdout
-    run(["git", "add", "."]).stdout
+    cmd = nix_command(
+        [
+            "flake",
+            "archive",
+            "--json",
+            f"{flake}",
+        ]
+    )
 
-    result_path = run(nix_build([f'{flake}#nixosConfigurations.{name}.config.system.build.toplevel'])).stdout.rstrip()
+    archive_json = run(cmd, RunOpts( error_msg="Failed to archive flake for morphing")).stdout.rstrip()
+    archive_path = json.loads(archive_json)["path"]
 
-    ropts = RunOpts(log=Log.BOTH)
 
-    run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
+    with TemporaryDirectory(prefix="morph-") as temp_dir:
 
-    if ask_confirmation:
-        log.warning("ARE YOU SURE YOU WANT TO DO THIS?")
-        log.warning("You should have read and understood all of the above and know what you are doing.")
+        flakedir = Path(temp_dir)/"flake"
 
-        ask = input(f"Do you really want convert this machine into {name}? If to continue, type in the new machine name: ")
-        if ask != name:
-            return None
+        shutil.copytree(archive_path, flakedir)
+        os.chdir(flakedir)
 
-    # TODO Do the real thing here after testing
-    run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
+        name = random_hostname()
+        create_opts = CreateOptions(template_name=template_name, machine = InventoryMachine(name=name), clan_dir = flake )
+        create_machine(create_opts, commit=False)
+
+        machine = Machine(name=name, flake=flake)
+
+        generate_vars([machine], generator_name=None, regenerate=False)
+
+        machine.secret_vars_store.populate_dir(output_dir=Path("/run/secrets"), phases=["activation", "users","services"])
+
+        run(["nixos-facter", "-o", f"{flake}/machines/{name}/facter.json"]).stdout
+        run(["git", "add", "."]).stdout
+
+        result_path = run(nix_build([f'{flake}#nixosConfigurations.{name}.config.system.build.toplevel'])).stdout.rstrip()
+
+        ropts = RunOpts(log=Log.BOTH)
+
+        run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
+
+        if ask_confirmation:
+            log.warning("ARE YOU SURE YOU WANT TO DO THIS?")
+            log.warning("You should have read and understood all of the above and know what you are doing.")
+
+            ask = input(f"Do you really want convert this machine into {name}? If to continue, type in the new machine name: ")
+            if ask != name:
+                return None
+
+        # TODO Do the real thing here after testing
+        run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
 
 
 def enter_command(args: argparse.Namespace) -> None:
