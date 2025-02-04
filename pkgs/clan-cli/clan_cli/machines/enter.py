@@ -1,5 +1,9 @@
 import argparse
 import shutil
+import stat
+
+
+from clan_cli.templates import copy_from_nixstore
 
 from tempfile import TemporaryDirectory
 
@@ -66,10 +70,6 @@ def random_hostname():
 
 def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> None:
 
-
-
-
-
     cmd = nix_command(
         [
             "flake",
@@ -82,28 +82,34 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
     archive_json = run(cmd, RunOpts( error_msg="Failed to archive flake for morphing")).stdout.rstrip()
     archive_path = json.loads(archive_json)["path"]
 
-
     with TemporaryDirectory(prefix="morph-") as temp_dir:
 
         flakedir = Path(temp_dir)/"flake"
 
-        shutil.copytree(archive_path, flakedir)
+
+        flakedir.mkdir(parents=True, exist_ok=True)
+        run(["cp", "-r", archive_path+"/.", str(flakedir)])
+        run(["chmod", "-R" , "+w", str(flakedir)])
+
         os.chdir(flakedir)
 
         name = random_hostname()
-        create_opts = CreateOptions(template_name=template_name, machine = InventoryMachine(name=name), clan_dir = flake )
+        create_opts = CreateOptions(
+                template_name=template_name,
+                machine = InventoryMachine(name=name), clan_dir = FlakeId(str(flakedir)))
         create_machine(create_opts, commit=False)
 
-        machine = Machine(name=name, flake=flake)
+        breakpoint()
+
+        machine = Machine(name=name, flake=FlakeId(str(flakedir)))
 
         generate_vars([machine], generator_name=None, regenerate=False)
 
         machine.secret_vars_store.populate_dir(output_dir=Path("/run/secrets"), phases=["activation", "users","services"])
 
-        run(["nixos-facter", "-o", f"{flake}/machines/{name}/facter.json"]).stdout
-        run(["git", "add", "."]).stdout
+        run(["nixos-facter", "-o", f"{flakedir}/machines/{name}/facter.json"]).stdout
 
-        result_path = run(nix_build([f'{flake}#nixosConfigurations.{name}.config.system.build.toplevel'])).stdout.rstrip()
+        result_path = run(nix_build([f'{flakedir}#nixosConfigurations.{name}.config.system.build.toplevel'])).stdout.rstrip()
 
         ropts = RunOpts(log=Log.BOTH)
 
