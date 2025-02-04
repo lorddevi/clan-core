@@ -2,6 +2,7 @@
 import argparse
 
 from .create import register_create_parser
+from .enter import register_enter_parser
 from .delete import register_delete_parser
 from .hardware import register_update_hardware_config
 from .install import register_install_parser
@@ -45,6 +46,9 @@ For more detailed information, visit: https://docs.clan.lol/getting-started/depl
 
     delete_parser = subparser.add_parser("delete", help="Delete a machine")
     register_delete_parser(delete_parser)
+
+    enter_parser = subparser.add_parser("enter", help="enter a machine")
+    register_enter_parser(enter_parser)
 
     list_parser = subparser.add_parser(
         "list",
