@@ -1,4 +1,5 @@
 import json
+import os
 import logging
 import shutil
 import stat
@@ -144,7 +145,7 @@ def copy_from_nixstore(src: Path, dest: Path) -> None:
         raise ClanError(msg)
 
     # Walk through the source directory
-    for root, _dirs, files in src.walk():
+    for root, dirs, files in src.walk():
         relative_path = Path(root).relative_to(src)
         dest_dir = dest / relative_path
 
@@ -152,6 +153,9 @@ def copy_from_nixstore(src: Path, dest: Path) -> None:
         log.debug(f"Creating directory '{dest_dir}'")
         # Set permissions for directories
         dest_dir.chmod(stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+
+        for d in dirs:
+            os.mkdir(dest_dir/d)
 
         for file_name in files:
             src_file = Path(root) / file_name
