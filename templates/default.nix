@@ -12,6 +12,12 @@
       description = "Initialize a new flash-installer machine";
       path = ./clan/machineTemplates/machines/flash-installer;
     };
+
+    morph-template = {
+      description = "Morph a machine";
+      path = ./clan/machineTemplates/machines/morph-template;
+    };
+
     new-machine = {
       description = "Initialize a new machine";
       path = ./clan/machineTemplates/machines/new-machine;

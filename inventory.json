@@ -4,7 +4,83 @@
       "name": "foo",
       "description": "A nice thing",
       "icon": "./path/to/icon.png",
-      "tags": ["1", "2", "3"]
+      "tags": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "flash-installer": {
+      "name": "flash-installer"
+    },
+    "test-backup": {
+      "name": "test-backup"
+    },
+    "test-documentation": {
+      "name": "test-documentation"
+    },
+    "test-flash-machine": {
+      "name": "test-flash-machine"
+    },
+    "test-install-machine": {
+      "name": "test-install-machine"
+    },
+    "wacky-unicorn": {
+      "name": "wacky-unicorn"
+    },
+    "wacky-goose": {
+      "name": "wacky-goose"
+    },
+    "happy-hamster": {
+      "name": "happy-hamster"
+    },
+    "fluffy-octopus": {
+      "name": "fluffy-octopus"
+    },
+    "fluffy-ninja": {
+      "name": "fluffy-ninja"
+    },
+    "silly-penguin": {
+      "name": "silly-penguin"
+    },
+    "happy-goose": {
+      "name": "happy-goose"
+    },
+    "quirky-goose": {
+      "name": "quirky-goose"
+    },
+    "fluffy-robot": {
+      "name": "fluffy-robot"
+    },
+    "wacky-penguin": {
+      "name": "wacky-penguin"
+    },
+    "fluffy-goose": {
+      "name": "fluffy-goose"
+    },
+    "zany-penguin": {
+      "name": "zany-penguin"
+    },
+    "quirky-robot": {
+      "name": "quirky-robot"
+    },
+    "zany-ninja": {
+      "name": "zany-ninja"
+    },
+    "quirky-ninja": {
+      "name": "quirky-ninja"
+    },
+    "quirky-octopus": {
+      "name": "quirky-octopus"
+    },
+    "fluffy-hamster": {
+      "name": "fluffy-hamster"
+    },
+    "quirky-unicorn": {
+      "name": "quirky-unicorn"
+    },
+    "bouncy-hamster": {
+      "name": "bouncy-hamster"
     }
   },
   "services": {
@@ -12,8 +88,14 @@
       "one": {
         "roles": {
           "controller": {
-            "machines": ["test-inventory-machine"]
+            "machines": [
+              "test-inventory-machine"
+            ]
           }
+        },
+        "enabled": true,
+        "meta": {
+          "name": "one"
         }
       }
     },
@@ -21,21 +103,37 @@
       "simple": {
         "roles": {
           "client": {
-            "machines": ["test-inventory-machine"]
+            "machines": [
+              "test-inventory-machine"
+            ]
           },
           "server": {
-            "tags": ["2"]
+            "tags": [
+              "2"
+            ]
           }
+        },
+        "enabled": true,
+        "meta": {
+          "name": "simple"
         }
       },
       "double": {
         "roles": {
           "server": {
-            "machines": ["test-inventory-machine"]
+            "machines": [
+              "test-inventory-machine"
+            ]
           },
           "client": {
-            "tags": ["1"]
+            "tags": [
+              "1"
+            ]
           }
+        },
+        "enabled": true,
+        "meta": {
+          "name": "double"
         }
       }
     },
@@ -47,7 +145,9 @@
         "roles": {
           "default": {
             "extraModules": [],
-            "machines": ["test-inventory-machine"],
+            "machines": [
+              "test-inventory-machine"
+            ],
             "tags": []
           }
         },
@@ -56,11 +156,14 @@
         "machines": {
           "test-inventory-machine": {
             "config": {
-              "packages": ["zed-editor"]
+              "packages": [
+                "zed-editor"
+              ]
             },
             "extraModules": []
           }
-        }
+        },
+        "enabled": true
       },
       "browsing": {
         "meta": {
@@ -70,7 +173,9 @@
           "default": {
             "config": {},
             "extraModules": [],
-            "machines": ["test-inventory-machine"],
+            "machines": [
+              "test-inventory-machine"
+            ],
             "tags": []
           }
         },
@@ -79,11 +184,14 @@
         "machines": {
           "test-inventory-machine": {
             "config": {
-              "packages": ["chromium"]
+              "packages": [
+                "chromium"
+              ]
             },
             "extraModules": []
           }
-        }
+        },
+        "enabled": true
       }
     },
     "single-disk": {
@@ -95,7 +203,9 @@
           "default": {
             "config": {},
             "extraModules": [],
-            "machines": ["test-inventory-machine"],
+            "machines": [
+              "test-inventory-machine"
+            ],
             "tags": []
           }
         },
@@ -108,7 +218,8 @@
             },
             "extraModules": []
           }
-        }
+        },
+        "enabled": true
       }
     }
   }
