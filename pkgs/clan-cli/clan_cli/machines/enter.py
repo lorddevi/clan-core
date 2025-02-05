@@ -86,7 +86,6 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
 
         flakedir = Path(temp_dir)/"flake"
 
-
         flakedir.mkdir(parents=True, exist_ok=True)
         run(["cp", "-r", archive_path+"/.", str(flakedir)])
         run(["chmod", "-R" , "+w", str(flakedir)])
@@ -99,21 +98,23 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
                 machine = InventoryMachine(name=name), clan_dir = FlakeId(str(flakedir)))
         create_machine(create_opts, commit=False)
 
-        breakpoint()
-
         machine = Machine(name=name, flake=FlakeId(str(flakedir)))
 
         generate_vars([machine], generator_name=None, regenerate=False)
 
         machine.secret_vars_store.populate_dir(output_dir=Path("/run/secrets"), phases=["activation", "users","services"])
 
+
         run(["nixos-facter", "-o", f"{flakedir}/machines/{name}/facter.json"]).stdout
+
+        # facter_json = run(["nixos-facter"]).stdout
+        # run(["cp", "facter.json", f"{flakedir}/machines/{name}/facter.json"]).stdout
 
         result_path = run(nix_build([f'{flakedir}#nixosConfigurations.{name}.config.system.build.toplevel'])).stdout.rstrip()
 
         ropts = RunOpts(log=Log.BOTH)
 
-        run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
+        run([f'{result_path}/sw/bin/nixos-rebuild','dry-activate', '--flake', f'{flakedir}#{name}'],ropts).stdout.rstrip()
 
         if ask_confirmation:
             log.warning("ARE YOU SURE YOU WANT TO DO THIS?")
@@ -123,8 +124,7 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
             if ask != name:
                 return None
 
-        # TODO Do the real thing here after testing
-        run([f'{result_path}/bin/switch-to-configuration','dry-activate'],ropts).stdout.rstrip()
+        # run([f'{result_path}/sw/bin/nixos-rebuild','switch', '--flake', f'{flakedir}#{name}'],ropts).stdout.rstrip()
 
 
 def enter_command(args: argparse.Namespace) -> None:

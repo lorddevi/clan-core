@@ -46,6 +46,7 @@ def git_command(directory: Path, *args: str) -> list[str]:
 
 @API.register
 def create_clan(opts: CreateOptions) -> CreateClanResponse:
+    breakpoint()
     dest = opts.dest.resolve()
 
     template = get_template(

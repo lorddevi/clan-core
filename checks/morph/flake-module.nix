@@ -1,85 +1,74 @@
 {
   self,
-  lib,
   ...
 }:
 {
-  clan.machines.test-morph-machine = {
-    clan.core.networking.targetHost = "test-morph-machine";
-    fileSystems."/".device = lib.mkDefault "/dev/vda";
-    boot.loader.grub.device = lib.mkDefault "/dev/vda";
-
-    imports = [ self.nixosModules.test-morph-machine ];
-  };
-  flake.nixosModules = {
-
-    test-morph-machine =
-      { lib, modulesPath, ... }:
-      {
-        imports = [
-          (modulesPath + "/testing/test-instrumentation.nix") # we need these 2 modules always to be able to run the tests
-          (modulesPath + "/profiles/qemu-guest.nix")
-          ../lib/minify.nix
-        ];
-
-        environment.etc."install-successful".text = "ok";
-
-        nixpkgs.hostPlatform = "x86_64-linux";
-        boot.consoleLogLevel = lib.mkForce 100;
-        boot.kernelParams = [ "boot.shell_on_fail" ];
-
-        # disko config
-        boot.loader.grub.efiSupport = lib.mkDefault true;
-        boot.loader.grub.efiInstallAsRemovable = lib.mkDefault true;
-        clan.core.vars.settings.secretStore = "vm";
-      };
+  clan.machines.cached-future-machine = {
+    imports = [ "${self}/templates/clan/machineTemplates/machines/morph-template/configuration.nix" ];
+    nixpkgs.hostPlatform = "x86_64-linux";
   };
 
   perSystem =
     {
       pkgs,
-      lib,
       ...
     }:
     {
       checks = pkgs.lib.mkIf (pkgs.stdenv.isLinux && pkgs.stdenv.hostPlatform.system != "aarch64-linux") {
-        test-installation = (import ../lib/test-base.nix) {
+        test-morph = (import ../lib/test-base.nix) {
           name = "morph";
 
-          nodes.machine =
+          nodes =
             let
-
-              dependencies = [
-                self
-                pkgs.nixos-anywhere
-                pkgs.stdenv.drvPath
-                pkgs.stdenvNoCC
-                self.nixosConfigurations.test-morph-machine.config.system.build.diskoScript
-                self.nixosConfigurations.test-morph-machine.config.system.build.toplevel
-                self.nixosConfigurations.test-morph-machine.config.system.clan.deployment.file
-              ] ++ builtins.map (i: i.outPath) (builtins.attrValues self.inputs);
-              closureInfo = pkgs.closureInfo { rootPaths = dependencies; };
-            in
-
-            { pkgs, ... }:
-            {
-              imports = [
-                self.nixosModules.clanCore
+              shared =
+                { ... }:
                 {
-                  clan.core.settings.machine.name = "machine";
-                  clan.core.settings.directory = ./.;
-                  environment.systemPackages = [ self.packages.${pkgs.system}.clan-cli ];
+
+                  imports = [
+                    self.nixosModules.clanCore
+                    {
+                      clan.core.settings.machine.name = "machine";
+                      clan.core.settings.directory = ./.;
+                      environment.systemPackages = [ self.packages.${pkgs.system}.clan-cli ];
+                      system.includeBuildDependencies = true;
+                      system.switch.enable = true;
+                    }
+                  ];
+
+                };
+            in
+            {
+              base =
+                { nodes, ... }:
+                {
+                  imports = [ shared ];
+                };
+
+              actual =
+                { pkgs, nodes, ... }:
+                let
+                  dependencies = [
+                    self
+                    pkgs.nixos-anywhere
+                    pkgs.stdenv.drvPath
+                    pkgs.stdenvNoCC
+                    nodes.base.config.system.build.toplevel
+                    nodes.base.config.system.clan.deployment.file
+                  ] ++ builtins.map (i: i.outPath) (builtins.attrValues self.inputs);
+                  closureInfo = pkgs.closureInfo { rootPaths = dependencies; };
+                in
+
+                {
+                  imports = [ shared ];
                   environment.etc."install-closure".source = "${closureInfo}/store-paths";
                   system.extraDependencies = dependencies;
-
-                }
-              ];
+                };
             };
           testScript = ''
             start_all()
-            machine.succeed("env CLAN_DIR=${self} clan machines enter morph-template --i-will-be-fired-for-using-this")
+            actual.succeed("env CLAN_DIR=${self} clan machines enter morph-template --i-will-be-fired-for-using-this --debug")
           '';
-        };
+        } { inherit pkgs self; };
       };
 
     };
