@@ -68,7 +68,7 @@ def random_hostname():
 
 
 
-def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> None:
+def morph_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> None:
 
     cmd = nix_command(
         [
@@ -127,7 +127,7 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
         # run([f'{result_path}/sw/bin/nixos-rebuild','switch', '--flake', f'{flakedir}#{name}'],ropts).stdout.rstrip()
 
 
-def enter_command(args: argparse.Namespace) -> None:
+def morph_command(args: argparse.Namespace) -> None:
 
     if args.flake:
         clan_dir = args.flake
@@ -147,11 +147,11 @@ def enter_command(args: argparse.Namespace) -> None:
         machine= InventoryMachine(),
     )
 
-    enter_machine(flake =FlakeId(str(args.flake)), template_name= args.template_name, ask_confirmation=args.confirm_firing)
+    morph_machine(flake =FlakeId(str(args.flake)), template_name= args.template_name, ask_confirmation=args.confirm_firing)
 
 
-def register_enter_parser(parser: argparse.ArgumentParser) -> None:
-    parser.set_defaults(func=enter_command)
+def register_morph_parser(parser: argparse.ArgumentParser) -> None:
+    parser.set_defaults(func=morph_command)
 
     parser.add_argument(
         "template_name",
