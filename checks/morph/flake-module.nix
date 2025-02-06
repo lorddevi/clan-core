@@ -66,7 +66,7 @@
             };
           testScript = ''
             start_all()
-            actual.succeed("env CLAN_DIR=${self} clan machines enter morph-template --i-will-be-fired-for-using-this --debug")
+            actual.succeed("env CLAN_DIR=${self} clan machines morph morph-template --i-will-be-fired-for-using-this --debug")
           '';
         } { inherit pkgs self; };
       };

@@ -26,7 +26,7 @@ from clan_cli.dirs import get_clan_flake_toplevel_or_env
 
 from clan_cli.api import API
 from clan_cli.async_run import AsyncContext, AsyncOpts, AsyncRuntime, is_async_cancelled
-from clan_cli.clan_uri import FlakeId
+from clan_cli.flake import Flake
 from clan_cli.cmd import MsgColor, RunOpts, run
 from clan_cli.colors import AnsiColor
 from clan_cli.completions import (
@@ -68,7 +68,7 @@ def random_hostname():
 
 
 
-def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> None:
+def morph_machine(flake: Flake, template_name:str, ask_confirmation:bool) -> None:
 
     cmd = nix_command(
         [
@@ -95,10 +95,10 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
         name = random_hostname()
         create_opts = CreateOptions(
                 template_name=template_name,
-                machine = InventoryMachine(name=name), clan_dir = FlakeId(str(flakedir)))
+                machine = InventoryMachine(name=name), clan_dir = Flake(str(flakedir)))
         create_machine(create_opts, commit=False)
 
-        machine = Machine(name=name, flake=FlakeId(str(flakedir)))
+        machine = Machine(name=name, flake=Flake(str(flakedir)))
 
         generate_vars([machine], generator_name=None, regenerate=False)
 
@@ -127,13 +127,13 @@ def enter_machine(flake: FlakeId, template_name:str, ask_confirmation:bool) -> N
         # run([f'{result_path}/sw/bin/nixos-rebuild','switch', '--flake', f'{flakedir}#{name}'],ropts).stdout.rstrip()
 
 
-def enter_command(args: argparse.Namespace) -> None:
+def morph_command(args: argparse.Namespace) -> None:
 
     if args.flake:
         clan_dir = args.flake
     else:
         tmp = get_clan_flake_toplevel_or_env()
-        clan_dir = FlakeId(str(tmp)) if tmp else None
+        clan_dir = Flake(str(tmp)) if tmp else None
 
     if not clan_dir:
         msg = "No clan found."
@@ -147,11 +147,11 @@ def enter_command(args: argparse.Namespace) -> None:
         machine= InventoryMachine(),
     )
 
-    enter_machine(flake =FlakeId(str(args.flake)), template_name= args.template_name, ask_confirmation=args.confirm_firing)
+    morph_machine(flake=Flake(str(args.flake)), template_name=args.template_name, ask_confirmation=args.confirm_firing)
 
 
-def register_enter_parser(parser: argparse.ArgumentParser) -> None:
-    parser.set_defaults(func=enter_command)
+def register_morph_parser(parser: argparse.ArgumentParser) -> None:
+    parser.set_defaults(func=morph_command)
 
     parser.add_argument(
         "template_name",
