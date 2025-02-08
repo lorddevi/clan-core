@@ -4,12 +4,12 @@
   resolveTags,
   inventory,
   clan-core,
+  serviceName,
   machineName,
-  serviceConfigs,
   ...
 }:
 let
-  serviceName = config.serviceName;
+  serviceConfigs = inventory.services.${serviceName};
 in
 {
   # Roles resolution

@@ -41,6 +41,28 @@
       {
         clan = {
           meta.name = "clan-core";
+          inventory.services = {
+            test."instance1" = {
+              roles.client.tags = [ "all" ];
+              roles.client.config = {
+                imports = [
+                  {
+                    foo = "bar";
+                  }
+                ];
+              };
+            };
+            test."instance2" = {
+              roles.server.tags = [ "all" ];
+              roles.client.config = {
+                imports = [
+                  {
+                    foo = "superpower";
+                  }
+                ];
+              };
+            };
+          };
         };
 
         systems = import systems;

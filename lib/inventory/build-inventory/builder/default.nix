@@ -154,6 +154,14 @@ in
               serviceName = config.serviceName;
 
               getRoleFile = role: builtins.seq role inventory.modules.${serviceName} + "/roles/${role}.nix";
+
+              roleImports = lib.mapAttrsToList (
+                roleName: machines:
+                if builtins.elem machineName machines then
+                  inventory.modules.${serviceName} + "/roles/${roleName}.nix"
+                else
+                  { }
+              ) config.machinesRoles;
             in
             {
               _module.args = {
@@ -162,13 +170,20 @@ in
                   inventory
                   clan-core
                   machineName
-                  serviceConfigs
+                  serviceName
                   ;
+                resolvedRolesPerInstance = config.resolvedRolesPerInstance;
+                matchedRoles = config.matchedRoles;
               };
               imports = [
                 ./roles.nix
+                ./clanModule.nix
+                {
+                  options.roleImports = lib.mkOption {
+                    default = roleImports;
+                  };
+                }
               ];
-
               isClanModule =
                 let
                   firstRole = import (getRoleFile (builtins.head config.supportedRoles));
@@ -187,7 +202,9 @@ in
               # The actual result
               machineImports =
                 if config.isClanModule then
-                  throw "Clan modules are not supported yet."
+                  # Fold over all roles
+                  # Fold over all defined modules
+                  config.clanModule.client.module.zerotier.machineImports
                 else
                   legacyResolveImports {
                     supportedRoles = config.supportedRoles;
