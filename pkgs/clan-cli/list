@@ -1,0 +1,14 @@
+FAILED tests/test_clan_uri.py::test_direct_local_path2 - PermissionError: [Errno 13] Permission denied: '/home/user/Downloads'
+FAILED tests/test_clan_uri.py::test_get_url - PermissionError: [Errno 13] Permission denied: '/home/user/Downloads'
+FAILED tests/test_vms_cli.py::test_inspect - clan_cli.errors.ClanCmdError:
+FAILED tests/test_vms_cli.py::test_run - clan_cli.errors.ClanCmdError:
+FAILED tests/test_secrets_generate.py::test_generate_secret - clan_cli.errors.ClanError: Failed to generate facts for 1 hosts. Check the logs above
+FAILED tests/test_modules.py::test_add_module_to_inventory - clan_cli.errors.ClanCmdError:
+FAILED tests/test_history_cli.py::test_history_add - clan_cli.errors.ClanCmdError:
+FAILED tests/test_history_cli.py::test_history_list - clan_cli.errors.ClanCmdError:
+FAILED tests/test_backups.py::test_backups - clan_cli.errors.ClanCmdError:
+FAILED tests/test_flakes_cli.py::test_flakes_inspect - clan_cli.errors.ClanCmdError:
+FAILED tests/test_vms_cli.py::test_vm_persistence - AttributeError: 'FlakeCacheEntry' object has no attribute 'value'
+FAILED tests/test_vars_deployment.py::test_vm_deployment - AttributeError: 'FlakeCacheEntry' object has no attribute 'value'
+FAILED tests/test_secrets_upload.py::test_secrets_upload - clan_cli.errors.ClanCmdError:
+

@@ -347,6 +347,9 @@ class Flake:
         return self._path
 
     def prefetch(self) -> None:
+        """
+        Run prefetch to flush the cache as well as initializing it.
+        """
         flake_prefetch = run(
             nix_command(
                 [
@@ -381,19 +384,30 @@ class Flake:
             self._is_local = False
             self._path = Path(self.store_path)
 
-    def get_from_nix(self, selectors: list[str]) -> None:
+    def get_from_nix(
+        self,
+        selectors: list[str],
+        nix_options: list[str] | None = None,
+    ) -> None:
         if self._cache is None:
             self.prefetch()
         assert self._cache is not None
+
+        if nix_options is None:
+            nix_options = []
 
         config = nix_config()
         nix_code = f"""
             let
               flake = builtins.getFlake("path:{self.store_path}?narHash={self.hash}");
             in
-              flake.inputs.nixpkgs.legacyPackages.{config["system"]}.writeText "clan-flake-select" (builtins.toJSON [ ({" ".join([f'flake.clanInternals.lib.select "{attr}" flake' for attr in selectors])}) ])
+              flake.inputs.nixpkgs.legacyPackages.{config["system"]}.writeText "clan-flake-select" (
+                builtins.toJSON [ ({" ".join([f"flake.clanInternals.lib.select ''{attr}'' flake" for attr in selectors])}) ]
+                )
         """
-        build_output = Path(run(nix_build(["--expr", nix_code])).stdout.strip())
+        build_output = Path(
+            run(nix_build(["--expr", nix_code, *nix_options])).stdout.strip()
+        )
         if tmp_store := nix_test_store():
             build_output = tmp_store.joinpath(*build_output.parts[1:])
         outputs = json.loads(build_output.read_text())
@@ -405,7 +419,11 @@ class Flake:
             self._cache.insert(outputs[i], selector)
         self._cache.save_to_file(self.flake_cache_path)
 
-    def select(self, selector: str) -> Any:
+    def select(
+        self,
+        selector: str,
+        nix_options: list[str] | None = None,
+    ) -> Any:
         if self._cache is None:
             self.prefetch()
         assert self._cache is not None
@@ -413,5 +431,5 @@ class Flake:
         self._cache.load_from_file(self.flake_cache_path)
         if not self._cache.is_cached(selector):
             log.info(f"Cache miss for {selector}")
-            self.get_from_nix([selector])
+            self.get_from_nix([selector], nix_options)
         return self._cache.select(selector)
