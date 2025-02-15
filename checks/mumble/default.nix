@@ -14,8 +14,8 @@
           {
             clan.core.settings.directory = ./.;
             environment.systemPackages = [ pkgs.killall ];
-            clan.core.facts.services.mumble.secret."mumble-key".path = "/etc/mumble-key";
-            clan.core.facts.services.mumble.public."mumble-cert".path = "/etc/mumble-cert";
+            clan.core.vars.generators.mumble.files.key.path = "/etc/mumble-key";
+            clan.core.vars.generators.mumble.files.cert.path = "/etc/mumble-cert";
           }
         ];
 
@@ -53,8 +53,8 @@
                 };
               };
             };
-            clan.core.facts.services.mumble.secret."mumble-key".path = "/etc/mumble-key";
-            clan.core.facts.services.mumble.public."mumble-cert".path = "/etc/mumble-cert";
+            clan.core.vars.generators.mumble.files.key.path = "/etc/mumble-key";
+            clan.core.vars.generators.mumble.files.cert.path = "/etc/mumble-cert";
           }
         ];
       };

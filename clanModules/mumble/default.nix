@@ -6,11 +6,11 @@
 }:
 let
   dir = config.clan.core.settings.directory;
-  machineDir = dir + "/machines/";
+  machineDir = dir + "/vars/per-machine/";
   machinesFileSet = builtins.readDir machineDir;
   machines = lib.mapAttrsToList (name: _: name) machinesFileSet;
   machineJson = builtins.toJSON machines;
-  certificateMachinePath = machines: machineDir + "/${machines}" + "/facts/mumble-cert";
+  certificateMachinePath = machines: machineDir + "/${machines}" + "/mumble/cert/value";
   certificatesUnchecked = builtins.map (
     machine:
     let
@@ -57,14 +57,14 @@ in
 
     systemd.tmpfiles.settings."murmur" = {
       "/var/lib/murmur/sslKey" = {
-        C.argument = config.clan.core.facts.services.mumble.secret.mumble-key.path;
+        C.argument = config.clan.core.vars.generators.mumble.files.key.path;
         Z = {
           mode = "0400";
           user = "murmur";
         };
       };
       "/var/lib/murmur/sslCert" = {
-        C.argument = config.clan.core.facts.services.mumble.public.mumble-cert.path;
+        C.argument = config.clan.core.vars.generators.mumble.files.cert.path;
         Z = {
           mode = "0400";
           user = "murmur";
@@ -105,16 +105,16 @@ in
       in
       [ mumble ];
 
-    clan.core.facts.services.mumble = {
-      secret.mumble-key = { };
-      public.mumble-cert = { };
-      generator.path = [
+    clan.core.vars.generators.mumble = {
+      files.key = { };
+      files.cert.secret = false;
+      runtimeInputs = [
         pkgs.coreutils
         pkgs.openssl
       ];
-      generator.script = ''
-        openssl genrsa -out $secrets/mumble-key 2048
-        openssl req -new -x509 -key $secrets/mumble-key -out $facts/mumble-cert
+      script = ''
+        openssl genrsa -out $out/key 2048
+        openssl req -new -x509 -key $out/key -out $out/cert
       '';
     };
   };
