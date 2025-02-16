@@ -204,7 +204,14 @@ in
                 if config.isClanModule then
                   # Fold over all roles
                   # Fold over all defined modules
-                  config.clanModule.client.module.zerotier.machineImports
+                  lib.foldlAttrs (
+                    acc: _: v:
+                    acc
+                    ++ (lib.foldlAttrs (
+                      acc: _: v:
+                      acc ++ v.machineImports
+                    ) [ ] v.module)
+                  ) [ ] config.clanModule
                 else
                   legacyResolveImports {
                     supportedRoles = config.supportedRoles;

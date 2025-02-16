@@ -19,7 +19,7 @@ let
           { config, ... }:
           {
             options.instances = lib.mkOption {
-              default = lib.mapAttrs (instanceName: instanceConfig: {
+              default = lib.mapAttrs (_instanceName: _instanceConfig: {
               }) serviceConfigs;
               type = lib.types.attrsOf (
                 lib.types.submoduleWith {
@@ -36,7 +36,7 @@ let
                             type = lib.types.submoduleWith {
                               modules = [
                                 config.interface
-                                serviceConfigs.${instanceName}.config
+                                serviceConfigs.${instanceName}.config or { }
                                 (serviceConfigs.${instanceName}.roles.${roleName}.config or { })
                                 (serviceConfigs.${instanceName}.machines.${machineName}.config or { })
                               ];
@@ -71,8 +71,11 @@ let
                   inherit
                     instanceName
                     ;
-                  inherit (v) serviceConfig;
-                  machine = { name = machineName; roles = matchedRoles;};
+                  instanceConfig = v.serviceConfig;
+                  machine = {
+                    name = machineName;
+                    roles = matchedRoles;
+                  };
                   roles = resolvedRolesPerInstance.${instanceName};
                 };
                 # The deferred module
@@ -83,11 +86,10 @@ let
             config.machineImports =
               # Static imports
               [
-                config.perService.nixosModule
+                config.perRole.nixosModule
               ]
               # Per instance imports
-              ++ (builtins.attrValues (builtins.mapAttrs (i: v: v.nixosModule) config.outputsPerInstance));
-
+              ++ (builtins.attrValues (builtins.mapAttrs (_i: v: v.nixosModule) config.outputsPerInstance));
           }
         )
       ];
@@ -106,7 +108,6 @@ in
     type = lib.types.attrsOf (
       lib.types.submoduleWith ({
         class = "clan";
-        specialArgs.prefix = [ ];
         modules = [
           (
             { name, config, ... }:

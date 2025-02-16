@@ -3,7 +3,7 @@
 
   module.zerotier = {
     perInstance =
-      { instanceName, serviceConfig, roles, machine, ... }:
+      { instanceName, serviceConfig, ... }:
       {
         nixosModule = {
           config.debug."${instanceName}-server" = serviceConfig;

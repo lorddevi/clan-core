@@ -42,26 +42,36 @@
         clan = {
           meta.name = "clan-core";
           inventory.services = {
-            test."instance1" = {
-              roles.client.tags = [ "all" ];
-              roles.client.config = {
-                imports = [
-                  {
-                    foo = "bar";
-                  }
-                ];
-              };
+            borgbackup_clan.first = {
+              roles.client.machines = [ "test-flash-machine" ];
+              # roles.server.machines = [ "" ]:
+              roles.client.config.backupFolders = [ "/home" ];
             };
-            test."instance2" = {
-              roles.server.tags = [ "all" ];
-              roles.client.config = {
-                imports = [
-                  {
-                    foo = "superpower";
-                  }
-                ];
-              };
+            borgbackup_clan.second = {
+              roles.server.machines = [ "test-inventory-machine" ];
+              roles.client.machines = [ "test-install-machine" ];
             };
+
+            #   test."instance1" = {
+            #     roles.client.tags = [ "all" ];
+            #     roles.client.config = {
+            #       imports = [
+            #         {
+            #           foo = "bar";
+            #         }
+            #       ];
+            #     };
+            #   };
+            #   test."instance2" = {
+            #     roles.server.tags = [ "all" ];
+            #     roles.client.config = {
+            #       imports = [
+            #         {
+            #           foo = "superpower";
+            #         }
+            #       ];
+            #     };
+            #   };
           };
         };
 

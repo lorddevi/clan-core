@@ -5,7 +5,7 @@
     type = lib.types.deferredModule;
   };
   # One global import per service
-  options.perService = lib.mkOption {
+  options.perRole = lib.mkOption {
     type = lib.types.submoduleWith {
       modules = [
         {

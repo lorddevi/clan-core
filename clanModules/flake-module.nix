@@ -49,5 +49,6 @@ in
     zt-tcp-relay = ./zt-tcp-relay;
     #
     test = ./test;
+    borgbackup_clan = ./borgbackup_clan;
   };
 }
