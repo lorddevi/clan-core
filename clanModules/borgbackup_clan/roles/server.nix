@@ -2,8 +2,8 @@
   _class = "clan";
   # Describes the shape of instanceConfig
   module.borgbackup = {
-    perInstance =
-      { machine, roles, ... }:
+    perInstance123 =
+      { roles, ... }:
       {
         nixosModule =
           { config, lib, ... }:
@@ -41,23 +41,23 @@
               if (builtins.listToAttrs hosts) != [ ] then builtins.listToAttrs hosts else { };
           };
       };
-  perRole =
-    { ... }:
-    {
-      nixosModule =
-        { lib, ... }:
-        {
-          options = {
-            clan.borgbackup.directory = lib.mkOption {
-              type = lib.types.str;
-              default = "/var/lib/borgbackup";
-              description = ''
-                The directory where the borgbackup repositories are stored.
-              '';
+    perRole =
+      { ... }:
+      {
+        nixosModule =
+          { lib, ... }:
+          {
+            options = {
+              clan.borgbackup.directory = lib.mkOption {
+                type = lib.types.str;
+                default = "/var/lib/borgbackup";
+                description = ''
+                  The directory where the borgbackup repositories are stored.
+                '';
+              };
             };
           };
-        };
 
-    };
+      };
   };
 }

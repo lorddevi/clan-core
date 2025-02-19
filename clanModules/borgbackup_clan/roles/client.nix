@@ -51,7 +51,17 @@
                 compression = "auto,zstd";
                 startAt = "*-*-* 01:00:00";
                 persistentTimer = true;
-                # .... some more static settings
+                encryption = {
+                  mode = "repokey";
+                  passCommand = "cat ${config.clan.core.vars.generators.borgbackup.files."borgbackup.repokey".path}";
+                };
+
+                prune.keep = {
+                  within = "1d"; # Keep all archives from the last day
+                  daily = 7;
+                  weekly = 4;
+                  monthly = 0;
+                };
               };
             }) cfg.destinations;
           };
@@ -101,6 +111,15 @@
             imports = [
               # ../shared.nix
               {
+                options.clan.borgbackup.exclude = lib.mkOption {
+                  type = lib.types.listOf lib.types.str;
+                  example = [ "*.pyc" ];
+                  default = [ ];
+                  description = ''
+                    Directories/Files to exclude from the backup.
+                    Use * as a wildcard.
+                  '';
+                };
                 options.clan.borgbackup.destinations = lib.mkOption {
                   type = lib.types.attrsOf (
                     lib.types.submodule (
@@ -135,6 +154,24 @@
                 };
               }
             ];
+            clan.core.vars.generators.borgbackup = {
+
+              files."borgbackup.ssh.pub".secret = false;
+              files."borgbackup.ssh" = { };
+              files."borgbackup.repokey" = { };
+
+              migrateFact = "borgbackup";
+              runtimeInputs = [
+                pkgs.coreutils
+                pkgs.openssh
+                pkgs.xkcdpass
+              ];
+              script = ''
+                ssh-keygen -t ed25519 -N "" -f $out/borgbackup.ssh
+                xkcdpass -n 4 -d - > $out/borgbackup.repokey
+              '';
+            };
+
             # Backup commands
             clan.core.backups.providers.borgbackup = {
               list = "borgbackup-list";

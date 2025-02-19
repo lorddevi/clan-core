@@ -48,8 +48,12 @@
               roles.client.config.backupFolders = [ "/home" ];
             };
             borgbackup_clan.second = {
+              roles.client.machines = [
+                "test-install-machine"
+                "test-flash-machine"
+              ];
               roles.server.machines = [ "test-inventory-machine" ];
-              roles.client.machines = [ "test-install-machine" ];
+              roles.client.config.backupFolders = [ "/var/lib" ];
             };
 
             #   test."instance1" = {
