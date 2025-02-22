@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, options, ... }:
 let
   # {
   #   roles = {
@@ -13,23 +13,46 @@ let
   #     };
   #   };
   # }
-  instanceOptions = lib.types.submodule {
-    options.roles = lib.mkOption {
-      description = ''
-        Configuration for a service instance.
+  instanceModule =
+    serviceName:
+    (
+      { ... }:
+      {
+        options.roles = lib.mkOption {
+          description = ''
+            Configuration for a service instance.
 
-        Specific roles describe the membership of foreign machines.
+            Specific roles describe the membership of foreign machines.
 
-        ```nix
-        { # Configuration for an instance
-          roles.<roleName>.machines = [ # List of machines ];
-        }
-        ```
-      '';
+            ```nix
+            { # Configuration for an instance
+              roles.<roleName>.machines = [ # List of machines ];
+            }
+            ```
+          '';
 
-      type = lib.types.attrsOf machinesList;
-    };
-  };
+          type = lib.types.attrsOf machinesList;
+        };
+        options.instanceConfig = lib.mkOption {
+          default = { };
+          type = lib.types.submodule {
+            # Forward the interface definition of clan.borgbackup to <instanceName>.instanceConfig;
+            options = options.clan.${serviceName};
+          };
+        };
+      }
+    );
+
+  serviceModule = (
+    { name, ... }:
+    {
+      options = {
+        instances = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule (instanceModule name));
+        };
+      };
+    }
+  );
 
   machinesList = lib.types.submodule {
     options.machines = lib.mkOption {
@@ -55,10 +78,10 @@ in
       Each service can have multiple instances as follows:
 
       ```
-      {serviceName}.{instancename} = { # Configuration for an instance }
+      {serviceName}.instances.{instancename} = { # Configuration for an instance }
       ```
     '';
-    type = lib.types.attrsOf (lib.types.attrsOf instanceOptions);
+    type = lib.types.attrsOf (lib.types.submodule serviceModule);
   };
   options.clan.inventory.assertions = lib.mkOption {
     default = { };

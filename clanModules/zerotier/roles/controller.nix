@@ -5,9 +5,9 @@
   ...
 }:
 let
-  instanceNames = builtins.attrNames config.clan.inventory.services.zerotier;
+  instanceNames = builtins.attrNames config.clan.inventory.services.zerotier.instances;
   instanceName = builtins.head instanceNames;
-  zeroTierInstance = config.clan.inventory.services.zerotier.${instanceName};
+  zeroTierInstance = config.clan.inventory.services.zerotier.instances.${instanceName};
   roles = zeroTierInstance.roles;
   # TODO(@mic92): This should be upstreamed to nixpkgs
   uniqueStrings = list: builtins.attrNames (builtins.groupBy lib.id list);

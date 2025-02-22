@@ -116,10 +116,17 @@ let
         ++ [
           {
             imports = roleModules ++ extraModules;
-            clan.inventory.services.${serviceName}.${instanceName} = {
+            clan.inventory.services.${serviceName}.instances.${instanceName} = {
               roles = resolvedRoles;
               # TODO: Add inverseRoles to the service config if needed
               # inherit inverseRoles;
+              instanceConfig = lib.mkMerge (
+                [
+                  globalConfig
+                  machineServiceConfig
+                ]
+                ++ roleServiceConfigs
+              );
             };
           }
           (lib.optionalAttrs (globalConfig != { } || machineServiceConfig != { } || roleServiceConfigs != [ ])
