@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, config, clan-core, ... }:
 let
   inherit (lib) types mkOption;
   submodule = m: types.submoduleWith { modules = [ m ]; };
@@ -12,6 +12,33 @@ in
     inventory = mkOption {
       type = types.raw;
     };
+    perMachine = mkOption {
+      default = ./perMachine.nix;
+      type = types.deferredModuleWith {
+        staticModules = [
+          {
+            options.machineName = mkOption {
+              type = types.str;
+            };
+          }
+
+        ];
+      };
+      apply = module: machineName: (lib.evalModules {
+          modules = [ module {
+            config.machineName = machineName;
+          } ];
+          prefix = [ "perMachine" machineName ];
+          specialArgs = {
+            inherit (config) inventory directory;
+            inherit clan-core;
+          };
+      }).config;
+    };
+    allMachines = mkOption {
+      type = types.lazyAttrsOf types.unspecified;
+    };
+
     machines = mkOption {
       type = types.attrsOf (
         submodule (

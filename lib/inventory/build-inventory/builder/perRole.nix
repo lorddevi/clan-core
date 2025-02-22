@@ -98,45 +98,31 @@ let
     };
 in
 ({
-  options.clanModule = lib.mkOption {
-    default = lib.listToAttrs (
-      lib.map (roleName: {
-        name = roleName;
-        value = {
+  options.perRole = lib.mkOption {
+    default = {};
+    type = lib.types.deferredModuleWith {
+      staticModules = [
+        ({ roleName, ...}: {
+          _file = ./perRole.nix;
           imports = config.roleImports;
+          options.module = lib.mkOption {
+            type = lib.types.lazyAttrsOf (moduleType roleName);
+          };
+        })
+      ];
+    };
+    apply = module: roleName: (lib.evalModules {
+        modules = [ module ];
+        prefix = [ ];
+        specialArgs = {
+          inherit roleName;
         };
-      }) config.matchedRoles
-    );
-    type = lib.types.attrsOf (
-      lib.types.submoduleWith ({
-        class = "clan";
-        modules = [
-          (
-            { name, config, ... }:
-            {
-              options.debug = lib.mkOption {
-                default = (lib.evalModules {
-                  modules = modulesForRole name;
-                });
-              };
-              options.module = lib.mkOption {
-                # type = lib.types.attrsOf (moduleType name);
-                # type = lib.types.attrsOf (lib.types.submodule ({}));
-                # default = (lib.evalModules {
-                #   modules = modulesForRole name;
-                # }).config;
-                type = lib.types.attrsOf (lib.evalModules {
-                  modules = modulesForRole name;
-                  prefix = [ "CLANMODULE" ];
-                }).type;
-              };
-              # config.module = (lib.evalModules {
-              #   modules = modulesForRole name;
-              # }).config;
-            }
-          )
-        ];
-      })
-    );
+        class = "clan.service";
+    }).config;
+  };
+  options.allRoles = lib.mkOption {
+    type = lib.types.lazyAttrsOf lib.types.unspecified;
+    internal = true;
+    default = lib.genAttrs matchedRoles config.perRole;
   };
 })

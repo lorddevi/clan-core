@@ -1,5 +1,5 @@
 {
-  _class = "clan";
+  _class = "clan.service";
 
   module.zerotier = {
     perInstance =

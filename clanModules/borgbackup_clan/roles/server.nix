@@ -1,8 +1,14 @@
 {
-  _class = "clan";
+  # "borgbackup"
+  serviceName,
+  # "server" since this is server.nix
+  roleName,
+  ...
+}: {
+  _class = "clan.service";
   # Describes the shape of instanceConfig
   module.borgbackup = {
-    perInstance123 =
+    perInstance =
       { roles, ... }:
       {
         nixosModule =

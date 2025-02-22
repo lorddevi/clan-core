@@ -42,6 +42,9 @@
         clan = {
           meta.name = "clan-core";
           inventory.services = {
+            borgbackup.default = {
+                roles.client.machines = [ "test-inventory-machine" ];
+            };
             borgbackup_clan.first = {
               roles.client.machines = [ "test-flash-machine" ];
               # roles.server.machines = [ "" ]:

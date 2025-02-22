@@ -1,5 +1,5 @@
 {
-  _class = "clan";
+  _class =  "clan.service";
   # Describes the shape of instanceConfig
   module.borgbackup = {
     interface =
@@ -38,7 +38,7 @@
               repo = "borg@${serverName}:/var/lib/borgbackup/${machine.name}";
             });
             boot.loader.systemd-boot.enable = true;
-            fileSystems."/".device = "/dev/null";
+            # fileSystems."/".device = "/dev/null";
 
             services.borgbackup.jobs = lib.mapAttrs' (destinationName: dest: {
               name = "${destinationName}-${instanceName}";

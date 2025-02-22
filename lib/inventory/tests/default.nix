@@ -236,6 +236,7 @@ in
     };
   # Needs NIX_ABORT_ON_WARN=1
   # So the lib.warn is turned into abort
+  # If this test runs without NIX_ABORT_ON_WARN=1 it fails
   test_inventory_tag_doesnt_exist =
     let
       configs = buildInventory {

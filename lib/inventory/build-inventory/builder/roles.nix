@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  resolveTags,
   inventory,
   clan-core,
   serviceName,
@@ -23,7 +22,7 @@ in
     let
       resolvedRoles = lib.genAttrs config.supportedRoles (
         roleName:
-        resolveTags {
+        clan-core.lib.resolveTags {
           members = instanceConfig.roles.${roleName} or { };
           inherit
             instanceName
@@ -46,13 +45,7 @@ in
       resolvedRoles
   ) serviceConfigs;
 
-  machinesRoles = builtins.zipAttrsWith (
-    _n: vs:
-    let
-      flat = builtins.foldl' (acc: s: acc ++ s.machines) [ ] vs;
-    in
-    lib.unique flat
-  ) (builtins.attrValues config.resolvedRolesPerInstance);
+  machinesRoles = clan-core.lib.getMachinesRoles config.resolvedRolesPerInstance;
 
   assertions = lib.concatMapAttrs (
     instanceName: resolvedRoles:

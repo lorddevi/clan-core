@@ -1,6 +1,6 @@
 { ... }:
 {
-  _class = "clan";
+  _class = "clan.service";
   perInstance = { };
   perService = { };
 }

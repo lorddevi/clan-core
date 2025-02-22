@@ -21,5 +21,6 @@ in
     inherit lib;
     self = clan-core;
   };
+  inherit (import ./inventoryLib { inherit lib; }) getMachinesRoles resolveTags getModuleClass legacyResolveImports;
   select = import ./select.nix;
 }
