@@ -13,10 +13,15 @@ let
   #     };
   #   };
   # }
+  submodule =
+    m:
+    lib.types.submoduleWith {
+      modules = lib.toList m;
+    };
   instanceModule =
     serviceName:
     (
-      { ... }:
+      { interfaceModule, ... }:
       {
         options.roles = lib.mkOption {
           description = ''
@@ -35,20 +40,38 @@ let
         };
         options.instanceConfig = lib.mkOption {
           default = { };
-          type = lib.types.submodule {
+          type = lib.types.submoduleWith {
+            modules = [
+              interfaceModule
+              {
+                options = options.clan.${serviceName} or { };
+              }
+            ];
             # Forward the interface definition of clan.borgbackup to <instanceName>.instanceConfig;
-            options = options.clan.${serviceName};
+            # options = options.clan.${serviceName};
           };
         };
       }
     );
 
   serviceModule = (
-    { name, ... }:
+    { name, config, ... }:
     {
       options = {
         instances = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule (instanceModule name));
+          type = lib.types.attrsOf (
+            lib.types.submoduleWith {
+              specialArgs = {
+                interfaceModule = config.interface;
+              };
+              modules = [
+                (instanceModule name)
+              ];
+            }
+          );
+        };
+        interface = lib.mkOption {
+          type = lib.types.deferredModule;
         };
       };
     }
@@ -78,10 +101,10 @@ in
       Each service can have multiple instances as follows:
 
       ```
-      {serviceName}.instances.{instancename} = { # Configuration for an instance }
+      {serviceName}.instances.{instanceName} = { # Configuration for an instance }
       ```
     '';
-    type = lib.types.attrsOf (lib.types.submodule serviceModule);
+    type = lib.types.attrsOf (submodule serviceModule);
   };
   options.clan.inventory.assertions = lib.mkOption {
     default = { };

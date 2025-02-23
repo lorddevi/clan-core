@@ -146,7 +146,7 @@ The following shows how to add options to your module.
 
 **It is important to understand that every module has its own namespace where it should declare options**
 
-**`clan.{moduleName}`**
+**`clan.inventory.services.{moduleName}.interface`**
 
 ???+ Example
     The following example shows how to register options in the module interface
@@ -162,8 +162,8 @@ The following shows how to add options to your module.
 
     ```nix title="custom-module/roles/default.nix"
     {
-        options = {
-            clan.custom-module.foo = mkOption {
+        clan.inventory.services.custom-module.interface = {
+            options.foo = mkOption {
                 type = types.str;
                 default = "bar";
             };
@@ -188,6 +188,35 @@ The following shows how to add options to your module.
     }
     ```
 
+## Reading configuration from within the module
+
+!!! Warning "Reading config"
+    `options` that are defined via `options.clan.<ServiceName>` will be deprecated. Please set them instead via the
+    `clan.inventory.<serviceName>.interface` instead.
+
+    Reading is **only** possible per instance via `clan.inventory.<serviceName>.instances.<instanceName>.instanceConfig`
+
+    `interface` describes the shape of the accepted inventory `config` at a global service level.
+    The result is placed in `instanceConfig` for every instance.
+
+
+```nix title="custom-module/roles/default.nix"
+{ config, ...}:
+let
+  instance_1_Config = config.clan.inventory.services."custom-module".instances."instance_1".instanceConfig;
+
+  # For multi-instance support you need to define how each instanceConfig maps to i.e. systemd units or other system options.
+in
+{
+  #  ...
+}
+```
+
+!!! Danger "Deprecation Note"
+    The previously used `clan.<serviceName>` doesn't contain any inventory config anymore.
+
+    It should be used for options definitions only!
+
 ## Organizing the ClanModule
 
 Each `{role}.nix` is included into the machine if the machine is declared to have the role.
@@ -207,14 +236,16 @@ The client offers configuration option, to exclude certain local directories fro
 
 ```nix title="roles/client.nix"
 # Example client interface
-  options.clan.borgbackup.exclude = ...
+  clan.inventory.services.borgbackup.interface = {
+    options.exclude = ...
+  };
 ```
 
 The server doesn't offer any configuration option. Because everything is set-up automatically.
 
 ```nix title="roles/server.nix"
-# Example server interface
-  options.clan.borgbackup = {};
+# Example server interface: Equivalent to omitting the following line
+clan.inventory.services.borgbackup.interface = {};
 ```
 
 Assuming that there is a common code path or a common interface between `server` and `client` this can be structured as:
@@ -225,3 +256,7 @@ Assuming that there is a common code path or a common interface between `server`
     imports = [ ../common.nix ];
 }
 ```
+
+!!! Attention
+    The `common.nix` file will become necessary if the `server` and `client` define the same or overlapping interfaces.
+    In that case the overlapping parts should be moved to `common.nix` and imported by both `server` and `client`.

@@ -41,9 +41,16 @@
       {
         clan = {
           meta.name = "clan-core";
+        machines = {
+          test-inventory-machine = {
+            boot.loader.systemd-boot.enable = true;
+            fileSystems."/".device = "/dev/null";
+          };
+        };
         };
 
         systems = import systems;
+
         imports =
           # only importing existing paths allows to minimize the flake for test
           # by removing files

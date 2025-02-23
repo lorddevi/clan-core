@@ -115,31 +115,24 @@ let
         acc2
         ++ [
           {
-            imports = roleModules ++ extraModules;
+            imports = roleModules ++ extraModules
+            ++ [
+              ({options, ...}: {
+                warnings = lib.mkIf (options.clan.${serviceName} or { } != { }) [''Please manually migrate clanModule: '${serviceName}' - Defining service options via 'options.clan.${serviceName}' will be deprecated. Use 'config.clan.inventory.services.${serviceName}.interface = { options = ... ; }' instead.''];
+              })
+            ];
             clan.inventory.services.${serviceName}.instances.${instanceName} = {
               roles = resolvedRoles;
               # TODO: Add inverseRoles to the service config if needed
               # inherit inverseRoles;
-              instanceConfig = lib.mkMerge (
-                [
+              instanceConfig = {
+                imports = [
                   globalConfig
                   machineServiceConfig
-                ]
-                ++ roleServiceConfigs
-              );
+                ] ++ roleServiceConfigs;
+              };
             };
           }
-          (lib.optionalAttrs (globalConfig != { } || machineServiceConfig != { } || roleServiceConfigs != [ ])
-            {
-              clan.${serviceName} = lib.mkMerge (
-                [
-                  globalConfig
-                  machineServiceConfig
-                ]
-                ++ roleServiceConfigs
-              );
-            }
-          )
         ]
       else
         acc2
