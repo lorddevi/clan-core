@@ -34,19 +34,19 @@
           {
             clan.core.settings.machine.name = "peer1";
             environment.etc = {
-              "mumble-key".source = ./peer_1/peer_1_test_key;
-              "mumble-cert".source = ./peer_1/peer_1_test_cert;
+              "mumble-key".source = ./vars/per-machine/peer_1/peer_1_test_key;
+              "mumble-cert".source = ./vars/per-machine/peer_1/peer_1_test_cert;
             };
             systemd.tmpfiles.settings."vmsecrets" = {
               "/var/lib/murmur/sslKey" = {
-                C.argument = "${./peer_1/peer_1_test_key}";
+                C.argument = "${./vars/per-machine/peer_1/peer_1_test_key}";
                 z = {
                   mode = "0400";
                   user = "murmur";
                 };
               };
               "/var/lib/murmur/sslCert" = {
-                C.argument = "${./peer_1/peer_1_test_cert}";
+                C.argument = "${./vars/per-machine/peer_1/peer_1_test_cert}";
                 z = {
                   mode = "0400";
                   user = "murmur";
@@ -66,19 +66,19 @@
           {
             clan.core.settings.machine.name = "peer2";
             environment.etc = {
-              "mumble-key".source = ./peer_2/peer_2_test_key;
-              "mumble-cert".source = ./peer_2/peer_2_test_cert;
+              "mumble-key".source = ./vars/per-machine/peer_2/peer_2_test_key;
+              "mumble-cert".source = ./vars/per-machine/peer_2/peer_2_test_cert;
             };
             systemd.tmpfiles.settings."vmsecrets" = {
               "/var/lib/murmur/sslKey" = {
-                C.argument = "${./peer_2/peer_2_test_key}";
+                C.argument = "${./vars/per-machine/peer_2/peer_2_test_key}";
                 z = {
                   mode = "0400";
                   user = "murmur";
                 };
               };
               "/var/lib/murmur/sslCert" = {
-                C.argument = "${./peer_2/peer_2_test_cert}";
+                C.argument = "${./vars/per-machine/peer_2/peer_2_test_cert}";
                 z = {
                   mode = "0400";
                   user = "murmur";
