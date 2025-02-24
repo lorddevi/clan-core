@@ -11,6 +11,16 @@ let
 in
 {
   options.clan.autoUpgrade = {
+
+    refScript = lib.mkOption {
+      type = lib.types.str;
+      description = ''
+        Script which returns a commit hash. If the hash is found in the
+        repository after fetching all remotes, the system will be rebuild to this
+        version.
+      '';
+    };
+
     peers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       description = ''
@@ -22,12 +32,6 @@ in
   };
 
   config = {
-    system.autoUpgrade = {
-      flake = "path:${repoDir}";
-      enable = true;
-      dates = "02:00";
-      randomizedDelaySec = "45min";
-    };
 
     services.gitDaemon = {
 
@@ -41,11 +45,17 @@ in
 
     };
 
+    systemd.timers.auto-upgrade-sync.timerConfig = {
+      randomizedDelaySec = "1min";
+      Persistent = true;
+    };
+
     systemd.services.auto-upgrade-sync = {
-      serviceConfig = {
-        User = config.services.gitDaemon.user;
-        Group = config.services.gitDaemon.group;
-      };
+
+      restartIfChanged = false;
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+
       script = # sh
         ''
           # Ensure we have a repository
@@ -53,7 +63,7 @@ in
           ${git} status || ${git} init .
 
           # Ensure remotes are set up correctly
-          remotes=(${(builtins.concatStringsSep " " cfg.peers)})
+          remotes=(${(toString cfg.peers)})
           for remote in "''${remotes[@]}"; do
             if ${git} remote | grep -q "^''${remote}$"; then
               ${git} remote set-url "$remote" git://"$remote":${config.services.gitDaemon.port}
@@ -64,6 +74,11 @@ in
 
           # Fetch all remotes
           ${git} fetch --all
+
+          # Rebuild specified commit
+          ref=$(${cfg.refScript})
+          ${git} checkout "$ref"
+          nixos-rebuild switch --refresh --flake ${repoDir}
         '';
     };
   };
