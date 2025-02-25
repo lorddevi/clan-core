@@ -13,6 +13,25 @@
         # Ensure this is unique among all clans you want to use.
         meta.name = "__CHANGE_ME__";
 
+        # This configuration is leveraging the inventory feature:
+        # https://docs.clan.lol/manual/inventory/
+        inventory.services = {
+          # We configure a zerotier vpn through all machines that are joined
+          # in this particular clan.
+          # https://docs.clan.lol/reference/clanModules/zerotier/
+          # vpn1 here is the instance name and freely chooseable.
+          zerotier.vpn1 = {
+            # The machine called jon has the role of the network controller
+            # within the zerotier service.
+            roles.controller.machines = [ "jon" ];
+            # Every machine will be a peer within the zerotier module.
+            # And is accepted by the controller into the network.
+            roles.peer.tags = [
+              "all"
+            ];
+          };
+        };
+
         # All machines in the ./machines will be imported.
 
         # Prerequisite: boot into the installer.
