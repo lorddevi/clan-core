@@ -249,6 +249,8 @@ class FlakeCacheEntry:
         else:
             selector = selectors[0]
 
+        if isinstance(self.value, str) and self.value.startswith("/nix/store/"):
+            return Path(self.value).exists()
         if isinstance(self.value, str | float | int | None):
             return selectors == []
         if isinstance(selector, AllSelector):
@@ -480,4 +482,5 @@ class Flake:
         if not self._cache.is_cached(selector):
             log.info(f"Cache miss for {selector}")
             self.get_from_nix([selector], nix_options)
-        return self._cache.select(selector)
+        value = self._cache.select(selector)
+        return value
