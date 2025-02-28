@@ -5,8 +5,8 @@ import pytest
 from clan_cli.dirs import user_history_file
 from clan_cli.history.add import HistoryEntry
 from fixtures_flakes import FlakeForTest
-from helpers import cli
 from stdout import CaptureOutput
+from tests.helpers import cli
 
 if TYPE_CHECKING:
     pass

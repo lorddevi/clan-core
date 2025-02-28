@@ -3,8 +3,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 from fixtures_flakes import FlakeForTest
-from helpers import cli
 from stdout import CaptureOutput
+from tests.helpers import cli
 
 if TYPE_CHECKING:
     from age_keys import KeyPair

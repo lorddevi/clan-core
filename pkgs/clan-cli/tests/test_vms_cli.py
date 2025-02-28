@@ -6,8 +6,8 @@ from clan_cli.flake import Flake
 from clan_cli.machines.machines import Machine
 from clan_cli.vms.run import inspect_vm, spawn_vm
 from fixtures_flakes import ClanFlake, FlakeForTest
-from helpers import cli
 from stdout import CaptureOutput
+from tests.helpers import cli
 
 if TYPE_CHECKING:
     from age_keys import KeyPair

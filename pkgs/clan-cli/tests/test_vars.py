@@ -19,7 +19,7 @@ from clan_cli.vars.public_modules import in_repo
 from clan_cli.vars.secret_modules import password_store, sops
 from clan_cli.vars.set import set_var
 from fixtures_flakes import ClanFlake
-from helpers import cli
+from tests.helpers import cli
 
 if TYPE_CHECKING:
     from age_keys import KeyPair

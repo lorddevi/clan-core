@@ -10,8 +10,8 @@ from clan_cli.machines.machines import Machine
 from clan_cli.nix import nix_eval, run
 from clan_cli.vms.run import inspect_vm, spawn_vm
 from fixtures_flakes import ClanFlake
-from helpers import cli
 from nix_config import ConfigItem
+from tests.helpers import cli
 
 
 @pytest.mark.impure

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 import pytest
 from clan_cli.ssh.host import Host
 from fixtures_flakes import ClanFlake
-from helpers import cli
+from tests.helpers import cli
 
 if TYPE_CHECKING:
     from age_keys import KeyPair

@@ -1,6 +1,6 @@
 import pytest
 from fixtures_flakes import FlakeForTest
-from helpers import cli
+from tests.helpers import cli
 
 
 @pytest.mark.impure

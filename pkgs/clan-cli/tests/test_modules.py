@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 # from clan_cli.vars.var import machine_get_fact
 from clan_cli.machines.machines import Machine as MachineMachine
-from helpers import cli
+from tests.helpers import cli
 
 
 @pytest.mark.with_core

@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from clan_cli.cmd import run
 from fixtures_flakes import substitute
-from helpers import cli
 from stdout import CaptureOutput
+from tests.helpers import cli
 
 
 @pytest.mark.impure

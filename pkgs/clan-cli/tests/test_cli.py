@@ -1,6 +1,6 @@
 import pytest
-from helpers import cli
 from stdout import CaptureOutput
+from tests.helpers import cli
 
 
 def test_help(capture_output: CaptureOutput) -> None:
