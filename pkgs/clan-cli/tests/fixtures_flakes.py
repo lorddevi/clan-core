@@ -13,8 +13,8 @@ import pytest
 from clan_cli.dirs import TemplateType, clan_templates, nixpkgs_source
 from clan_cli.locked_open import locked_open
 from clan_cli.nix import nix_test_store
-from fixture_error import FixtureError
-from root import CLAN_CORE
+from tests.fixture_error import FixtureError
+from tests.root import CLAN_CORE
 
 log = logging.getLogger(__name__)
 

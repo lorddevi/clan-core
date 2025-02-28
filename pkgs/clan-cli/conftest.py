@@ -6,17 +6,17 @@ from clan_cli.custom_logger import setup_logging
 from clan_cli.nix import nix_shell
 
 pytest_plugins = [
-    "temporary_dir",
-    "root",
-    "age_keys",
-    "sshd",
-    "command",
-    "ports",
-    "hosts",
-    "runtime",
-    "fixtures_flakes",
-    "stdout",
-    "nix_config",
+    "tests.temporary_dir",
+    "tests.root",
+    "tests.age_keys",
+    "tests.sshd",
+    "tests.command",
+    "tests.ports",
+    "tests.hosts",
+    "tests.runtime",
+    "tests.fixtures_flakes",
+    "tests.stdout",
+    "tests.nix_config",
 ]
 
 

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import pytest
-from fixture_error import FixtureError
+from tests.fixture_error import FixtureError
 
 if TYPE_CHECKING:
     from command import Command

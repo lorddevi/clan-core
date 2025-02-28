@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
-from helpers import cli
+from tests.helpers import cli
 
 
 class KeyPair:
