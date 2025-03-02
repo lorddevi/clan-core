@@ -95,6 +95,7 @@
         pkgs.stdenv.drvPath
         pkgs.nixos-anywhere
         pkgs.bubblewrap
+        pkgs.krb5
       ] ++ builtins.map (i: i.outPath) (builtins.attrValues self.inputs);
       closureInfo = pkgs.closureInfo { rootPaths = dependencies; };
     in
