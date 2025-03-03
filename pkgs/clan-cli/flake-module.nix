@@ -122,6 +122,7 @@
           includedRuntimeDeps = [
             "age"
             "git"
+            "nix"
           ];
         };
         clan-cli-full = pkgs.callPackage ./default.nix {
