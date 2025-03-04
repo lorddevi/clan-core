@@ -14,14 +14,6 @@ log = logging.getLogger(__name__)
 def get_all_facts(machine: Machine) -> dict:
     public_facts_store = get_public_facts_store(machine)
 
-    # for service in machine.secrets_data:
-    #     facts[service] = {}
-    #     for fact in machine.secrets_data[service]["facts"]:
-    #         fact_content = fact_store.get(service, fact)
-    #         if fact_content:
-    #             facts[service][fact] = fact_content.decode()
-    #         else:
-    #             log.error(f"Fact {fact} for service {service} is missing")
     return public_facts_store.get_all()
 
 
