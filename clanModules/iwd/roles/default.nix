@@ -8,7 +8,7 @@ let
   cfg = config.clan.iwd;
 in
 {
-  options.clan.iwd= {
+  options.clan.iwd = {
     networks = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule (
@@ -33,11 +33,12 @@ in
       description = "Wifi networks to predefine";
     };
   };
-  
+
   config = lib.mkMerge [
     (lib.mkIf (cfg.networks != { }) {
       # Setup generators for WiFi passwords
-      clan.core.vars.generators = lib.mapAttrs' (name: value:
+      clan.core.vars.generators = lib.mapAttrs' (
+        _name: value:
         lib.nameValuePair "wifi-${value.ssid}" {
           prompts.password = {
             description = "WiFi password for '${value.ssid}'";
@@ -47,10 +48,10 @@ in
             secret = true;
           };
           runtimeInputs = [ pkgs.coreutils ];
-    script = ''
+          script = ''
             # Get the password and escape special characters
             PASSWORD=$(cat $prompts/password | ${lib.getExe pkgs.gnused} 's/\\/\\\\/g; s/\t/\\t/g; s/\r/\\r/g; s/^ /\\s/g')
-            
+
             # Create a properly formatted IWD network configuration file
             cat > "$out/config" << EOF
             [Settings]
@@ -58,13 +59,16 @@ in
             [Security]
               Passphrase=$PASSWORD
             EOF
-          '';        }
+          '';
+        }
       ) cfg.networks;
-      
+
       # Create symlinks to the generated configuration files
       systemd.tmpfiles.rules = lib.mapAttrsToList (
-        _: value: 
-        "C /var/lib/iwd/${value.ssid}.psk 0600 root root - ${config.clan.core.vars.generators."wifi-${value.ssid}".files.config.path}"
+        _: value:
+        "C /var/lib/iwd/${value.ssid}.psk 0600 root root - ${
+          config.clan.core.vars.generators."wifi-${value.ssid}".files.config.path
+        }"
       ) cfg.networks;
     })
     {
