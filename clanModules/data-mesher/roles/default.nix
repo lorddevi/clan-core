@@ -42,6 +42,16 @@ in
       default = "clan";
     };
 
+    # TODO, where do I get this?
+    # public network key
+    networkID = lib.mkOption {
+      type = lib.types.str;
+      description = ''
+        Network ID. This is the public part of the network keypair
+      '';
+      example = "MCowBQYDK2VwAyEAQOoO3r3CwULLJbPumoQapoC8nHwMNYpvZj1Hftc6NJw=";
+    };
+
     # flake = lib.mkOption {
     #   type = lib.types.str;
     #   description = "Flake reference";
@@ -59,8 +69,8 @@ in
 
   config = {
 
-    # Generate host and network keys
-    # TODO is the network key shared?
+    # Generate host key.
+    # TODO find out when/where to generate and distribute the network key.
     clan.core.vars.generators.data-mesher = {
       files.host_key = { };
       # files.network_key = { };
@@ -86,9 +96,7 @@ in
           key_path = config.clan.core.vars.generators.data-mesher.files.host_key.path;
         };
 
-        # TODO, where do I get this?
-        # public network key
-        network.id = "MCowBQYDK2VwAyEAQOoO3r3CwULLJbPumoQapoC8nHwMNYpvZj1Hftc6NJw=";
+        network.id = cfg.networkID;
 
         cluster = {
           interface = cfg.networkInterface;
