@@ -1,5 +1,9 @@
 import pytest
+from age_keys import SopsSetup
 from clan_cli.flake import Flake, FlakeCache, FlakeCacheEntry
+from clan_cli.machines.machines import Machine
+from clan_cli.vars.generate import generate_vars
+from clan_cli.vars.get import get_var
 from fixtures_flakes import ClanFlake
 
 
@@ -58,3 +62,57 @@ def test_cache_persistance(flake: ClanFlake) -> None:
     assert flake2._cache.is_cached(  # noqa: SLF001
         "nixosConfigurations.*.config.networking.{hostName,hostId}"
     )
+
+
+@pytest.mark.with_core
+def test_cache_invalidation(flake: ClanFlake, sops_setup: SopsSetup) -> None:
+    m1 = flake.machines["machine1"]
+    m1["nixpkgs"]["hostPlatform"] = "x86_64-linux"
+    m2 = flake.machines["machine2"]
+    m2["nixpkgs"]["hostPlatform"] = "x86_64-linux"
+    flake.refresh()
+    clan_dir = Flake(str(flake.path))
+    machine1 = Machine(
+        name="machine1",
+        flake=clan_dir,
+    )
+    machine2 = Machine(
+        name="machine2",
+        flake=clan_dir,
+    )
+    sops_setup.init(flake.path)
+    generate_vars([machine1, machine2])
+
+    flake.inventory["services"] = {
+        "mycelium": {
+            "someid": {
+                "roles": {
+                    "peer": {
+                        "machines": ["machine1", "machine2"],
+                        "config": {"openFirewall": True, "addHostedPublicNodes": True},
+                    }
+                }
+            }
+        }
+    }
+    flake.refresh()
+
+    machine1.flake.prefetch()
+    machine2.flake.prefetch()
+
+    # Uncomment below to dirty fix the test
+    # clan_dir = Flake(str(flake.path))
+    # machine1 = Machine(
+    #     name="machine1",
+    #     flake=clan_dir,
+    # )
+    # machine2 = Machine(
+    #     name="machine2",
+    #     flake=clan_dir,
+    # )
+
+    generate_vars([machine1, machine2])
+    vpn_ip = (
+        get_var(str(clan_dir), machine1.name, "mycelium/ip").value.decode().strip("\n")
+    )
+    assert vpn_ip is not None
