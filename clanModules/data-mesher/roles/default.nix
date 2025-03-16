@@ -63,6 +63,7 @@ in
     "${
       (builtins.fetchTarball {
         url = "https://git.clan.lol/clan/data-mesher/archive/main.tar.gz";
+        sha256 = "18k3pjssy4w8h63rilrsb8jkrhrm8jnb26k4f938claljk4wvgsa";
       })
     }/modules/nixos/data-mesher.nix"
   ];
