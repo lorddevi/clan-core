@@ -69,6 +69,7 @@ let
             modules = (opt.definitions ++ opt.type.getSubModules);
             submoduleEval = lib.evalModules {
               inherit modules;
+              prefix = opt.loc;
             };
           in
           getPrios { options = filterOptions submoduleEval.options; };
@@ -81,6 +82,8 @@ let
         // (prioPerValue {
           type = opt.type;
           defs = zipDefs opt.definitions;
+          # TODO: this might be unnecessary
+          # The definitions might already be filtered by highest priority
         } (lib.modules.mergeAttrDefinitionsWithPrio opt))
       else if opt ? type && opt._type == "option" then
         prio
