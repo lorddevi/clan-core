@@ -15,7 +15,11 @@
     serviceConfigs = (
       buildInventory {
         inherit directory;
-        inventory = { };
+
+        inventory.services.data-mesher.default = {
+          roles.default.machines = [ "peer1" ];
+        };
+
       }
     );
 
@@ -23,23 +27,15 @@
       { self, pkgs, ... }:
       {
         # imports = [
-
         # machineimports
-
         # self.clanModules.mumble
-        # {
-        #   clan.services.mumble.user = "alice";
-        # }
         # self.nixosModules.clanCore
-        # (self.inputs.nixpkgs + "/nixos/tests/common/x11.nix")
         # {
         #   clan.core.settings.directory = ./.;
         #   environment.systemPackages = [ pkgs.killall ];
-        #   clan.core.facts.services.mumble.secret."mumble-key".path = "/etc/mumble-key";
         #   clan.core.facts.services.mumble.public."mumble-cert".path = "/etc/mumble-cert";
         # }
         # ];
-
       };
   in
   {
@@ -56,13 +52,13 @@
     nodes.peer2 =
       { ... }:
       {
-
         imports = [ common ] ++ (serviceConfigs.machines.peer1.machineImports or [ ]);
       };
 
     # TODO
     testScript = ''
       start_all()
+      peer1.succeed("systemctl status data-mesher")
     '';
   }
 )
