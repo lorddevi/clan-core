@@ -1,9 +1,9 @@
 (import ../lib/test-base.nix) (
-  { config, clan-core, ... }:
+  { config, self, ... }:
   let
 
-    inherit (config.clanInternals) inventory;
-    inherit (clan-core.lib.inventory) buildInventory;
+    # inherit (config.clanInternals) inventory;
+    inherit (self.lib.inventory) buildInventory;
 
     inherit (config)
       directory
@@ -14,7 +14,8 @@
 
     serviceConfigs = (
       buildInventory {
-        inherit inventory directory;
+        inherit directory;
+        inventory = { };
       }
     );
 
@@ -49,19 +50,14 @@
     nodes.peer1 =
       { ... }:
       {
-        imports = [
-          common
-          (serviceConfigs.machines.peer1.machineImports or [ ])
-        ];
+        imports = [ common ] ++ (serviceConfigs.machines.peer1.machineImports or [ ]);
       };
 
     nodes.peer2 =
       { ... }:
       {
-        imports = [
-          common
-          (serviceConfigs.machines.peer2.machineImports or [ ])
-        ];
+
+        imports = [ common ] ++ (serviceConfigs.machines.peer1.machineImports or [ ]);
       };
 
     # TODO
