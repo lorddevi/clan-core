@@ -72,9 +72,12 @@ let
               prefix = opt.loc;
             };
           in
-          getPrios { options = filterOptions submoduleEval.options; };
-
-      in
+          # The following is commonly used to getSubOptions and it is incorrect:
+          # "options = opt.type.getSubOptions opt.loc;""
+          # This doesn't work for example if the option defined in one module and set via another.
+          # Therefore, we need to evaluate the submodule again to get the options.
+          # This is VERY expensive O(n^2) but it's currently the only way to get the correct options.
+          getPrios { options = filterOptions submoduleEval.options; };      in
       if opt ? type && opt.type.name == "submodule" then
         (prio) // submodulePrios
       else if opt ? type && opt.type.name == "attrsOf" then
