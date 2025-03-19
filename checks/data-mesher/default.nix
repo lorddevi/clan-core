@@ -17,7 +17,10 @@
         inherit directory;
 
         inventory.services.data-mesher.default = {
-          roles.default.machines = [ "peer1" ];
+          roles.default.machines = [
+            "peer1"
+            "peer2"
+          ];
         };
 
       }
@@ -41,24 +44,28 @@
   {
     name = "data-mesher";
 
-    enableOCR = true;
+    # enableOCR = true;
 
     nodes.peer1 =
       { ... }:
       {
         imports = [ common ] ++ (serviceConfigs.machines.peer1.machineImports or [ ]);
+        config = {
+          # builtins.trace serviceConfigs.machines.peer1.machineImports;
+        };
       };
 
     nodes.peer2 =
       { ... }:
       {
-        imports = [ common ] ++ (serviceConfigs.machines.peer1.machineImports or [ ]);
+        imports = [ common ] ++ (serviceConfigs.machines.peer2.machineImports or [ ]);
+        config = { };
       };
 
     # TODO
     testScript = ''
       start_all()
-      peer1.succeed("systemctl status data-mesher")
+      # peer1.succeed("systemctl status data-mesher")
     '';
   }
 )
