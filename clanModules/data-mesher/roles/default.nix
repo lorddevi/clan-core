@@ -7,7 +7,9 @@
 let
   cfg = config.clan.dataMesher;
 in
-{
+
+lib.throwIf true "i was included" {
+
   options.clan.dataMesher = {
 
     networkInterface = lib.mkOption {
