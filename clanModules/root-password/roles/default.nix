@@ -23,7 +23,7 @@
     ];
     prompts.password.type = "hidden";
     prompts.password.persist = true;
-    prompts.password.description = "You can autogenerate a password, if you leave this prompt blank.";
+    prompts.password.description = "Leave this prompt blank to automatically generate a root password or enter your desired root password";
 
     script = ''
       prompt_value=$(cat $prompts/password)
