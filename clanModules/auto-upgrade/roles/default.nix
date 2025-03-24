@@ -45,6 +45,9 @@ in
 
     };
 
+    systemd.services.git-daemon.serviceConfig.ExecStartPre = "-/usr/bin/mkdir ${repoDir}";
+    systemd.services.git-daemon.serviceConfig.BindPaths = [ repoDir ];
+
     systemd.timers.auto-upgrade-sync.timerConfig = {
       randomizedDelaySec = "1min";
       Persistent = true;
@@ -56,19 +59,23 @@ in
       after = [ "network-online.target" ];
       wants = [ "network-online.target" ];
 
+      serviceConfig.BindPaths = [ repoDir ];
+
+      serviceConfig.ExecStartPre = "-/usr/bin/mkdir ${repoDir}";
+
       script = # sh
         ''
           # Ensure we have a repository
-          mkdir -p ${repoDir}
+          # mkdir -p ${repoDir}
           ${git} status || ${git} init .
 
           # Ensure remotes are set up correctly
           remotes=(${(toString cfg.peers)})
           for remote in "''${remotes[@]}"; do
             if ${git} remote | grep -q "^''${remote}$"; then
-              ${git} remote set-url "$remote" git://"$remote":${config.services.gitDaemon.port}
+              ${git} remote set-url "$remote" git://"$remote":${toString config.services.gitDaemon.port}
             else
-              ${git} remote add "$remote" git://"$remote":${config.services.gitDaemon.port}
+              ${git} remote add "$remote" git://"$remote":${toString config.services.gitDaemon.port}
             fi
           done
 
