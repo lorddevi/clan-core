@@ -188,6 +188,7 @@
                 openssh.authorizedKeys.keyFiles = [ ../lib/ssh/pubkey ];
                 extraGroups = [ "wheel" ];
               };
+              security.sudo.wheelNeedsPassword = false;
               system.extraDependencies = dependencies;
             };
           nodes.client = {
