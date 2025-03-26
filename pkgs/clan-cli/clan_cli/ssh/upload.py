@@ -1,5 +1,6 @@
 import tarfile
 from pathlib import Path
+from shlex import quote
 from tempfile import TemporaryDirectory
 
 from clan_cli.cmd import Log, RunOpts
@@ -68,7 +69,7 @@ def upload(
                 "-c",
                 'exec "$@"',
                 "--",
-                f"rm -r {remote_dest!s} ; mkdir -m {dir_mode:o} -p {remote_dest!s} && tar -C {remote_dest!s} -xzf -",
+                f"rm -r {quote(str(remote_dest))} ; mkdir -m '{dir_mode:o}' -p {quote(str(remote_dest))} && tar -C {quote(str(remote_dest))} -xzf -",
             ]
         else:
             # For single file, extract to parent directory and ensure correct name
@@ -80,7 +81,7 @@ def upload(
                 "-c",
                 'exec "$@"',
                 "--",
-                f"rm -f {remote_dest!s} ; mkdir -m {dir_mode:o} -p {remote_dest.parent!s} && tar -C {remote_dest.parent!s} -xzf -",
+                f"rm -r {quote(str(remote_dest))} ; mkdir -m '{dir_mode:o}' -p {quote(str(remote_dest.parent))} && tar -C {quote(str(remote_dest.parent))} -xzf -",
             ]
 
         # TODO accept `input` to be  an IO object instead of bytes so that we don't have to read the tarfile into memory.
