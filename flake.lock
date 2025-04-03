@@ -40,6 +40,21 @@
         "type": "github"
       }
     },
+    "nix-select": {
+      "locked": {
+        "lastModified": 1743015659,
+        "narHash": "sha256-uIfHYT3QSJf48STipkGXfuxHll0yBbBgCSix4hPntHc=",
+        "ref": "refs/heads/main",
+        "rev": "fea420b834a566d5cbe45a9585e539b7adf8aa85",
+        "revCount": 27,
+        "type": "git",
+        "url": "https://git.clan.lol/clan/nix-select"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.clan.lol/clan/nix-select"
+      }
+    },
     "nixos-facter-modules": {
       "locked": {
         "lastModified": 1738752252,
@@ -72,6 +87,7 @@
       "inputs": {
         "disko": "disko",
         "flake-parts": "flake-parts",
+        "nix-select": "nix-select",
         "nixos-facter-modules": "nixos-facter-modules",
         "nixpkgs": "nixpkgs",
         "sops-nix": "sops-nix",

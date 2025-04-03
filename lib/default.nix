@@ -2,6 +2,7 @@
   lib,
   clan-core,
   nixpkgs,
+  nix-select,
   ...
 }:
 let
@@ -21,5 +22,5 @@ in
     inherit lib;
     self = clan-core;
   };
-  select = import ./select.nix;
+  select = nix-select.lib;
 }

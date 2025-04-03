@@ -19,7 +19,7 @@ in
   ];
   flake.lib = import ./default.nix {
     inherit lib inputs;
-    inherit (inputs) nixpkgs;
+    inherit (inputs) nixpkgs nix-select;
     clan-core = self;
   };
 }
