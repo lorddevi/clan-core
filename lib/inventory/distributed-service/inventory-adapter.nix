@@ -19,6 +19,7 @@
   flakeInputs,
   # The clan inventory
   inventory,
+  vendorFlake,
 }:
 let
   # machineHasTag = machineName: tagName: lib.elem tagName inventory.machines.${machineName}.tags;
@@ -127,9 +128,14 @@ let
         if instance.moduleClass == matchedClass then
           instance.resolvedModule
         else
-          (throw ''Module '${instance.module.name}' is not a valid '${matchedClass}' module. Got module with class:${builtins.toJSON instance.moduleClass}'');
+          (throw ''
+            Module '${instance.module.name}' is not a valid '${matchedClass}' module. Got module with class:${builtins.toJSON instance.moduleClass}
+          '');
     in
     (lib.evalModules {
+      specialArgs = {
+        inherit vendorFlake;
+      };
       class = matchedClass;
       modules =
         [

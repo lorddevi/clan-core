@@ -396,6 +396,7 @@ in
                 in
                 uniqueStrings (collectRoles machineScope.instances);
             };
+            # TODO: instances.<instanceName>.roles should contain all roles, even if nobody has the role
             inherit (machineScope) instances;
 
             # There are no machine settings.
@@ -508,7 +509,8 @@ in
             imports = [
               # For error backtracing. This module was produced by the 'perMachine' function
               # TODO: check if we need this or if it leads to better errors if we pass the underlying module locations
-              (lib.setDefaultModuleLocation "clan.service: ${config.manifest.name} - via perMachine" machineResult.nixosModule)
+              # (lib.setDefaultModuleLocation "clan.service: ${config.manifest.name} - via perMachine" machineResult.nixosModule)
+              (machineResult.nixosModule)
             ] ++ instanceResults;
           };
         }

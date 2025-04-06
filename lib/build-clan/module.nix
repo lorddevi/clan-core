@@ -201,6 +201,7 @@ in
     distributedServices = clan-core.clanLib.inventory.mapInstances {
       inherit inventory;
       flakeInputs = config.self.inputs;
+      vendorFlake = config.self;
     };
     # TODO: unify this interface
     # We should have only clan.modules. (consistent with clan.templates)
