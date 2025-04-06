@@ -75,7 +75,7 @@
         else if lib.isList m then
           throw "Invalid or unsupported module type ${lib.typeOf m}"
         else
-          import m;
+          loadModuleForClassCheck (import m);
 
       loaded = loadModuleForClassCheck module;
     in

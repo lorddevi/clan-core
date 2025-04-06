@@ -37,6 +37,7 @@ let
     inventoryModule:
     clanLib.inventory.mapInstances {
       flakeInputs = flakeInputsFixture;
+      vendorFlake = {};
       inventory = evalInventory inventoryModule;
     };
 in
