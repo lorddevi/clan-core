@@ -132,6 +132,11 @@ let
     in
     makeModuleExtensible (f args);
 
+  # Extend evalModules result by a module, returns .config.
+  extendEval =
+    eval: m:
+    (eval.extendModules { modules = lib.toList m; } ).config;
+
   /**
     Apply the settings to the instance
 
@@ -147,19 +152,19 @@ let
         # TODO: evaluate the settings against the interface
         # settings = (evalMachineSettings { inherit roleName instanceName; inherit (v) settings; }).config;
         settings = (
-          makeExtensibleConfig evalMachineSettings {
+          evalMachineSettings {
             inherit roleName instanceName machineName;
             inherit (v) settings;
           }
-        );
+        ).config;
       }) role.machines;
       # TODO: evaluate the settings against the interface
       settings = (
-        makeExtensibleConfig evalMachineSettings {
+        evalMachineSettings {
           inherit roleName instanceName;
           inherit (role) settings;
         }
-      );
+      ).config;
     }) instance.roles;
 in
 {
@@ -280,7 +285,15 @@ in
               in
               {
                 options.interface = mkOption {
-                  type = types.deferredModule;
+                  type = types.deferredModuleWith {
+                    staticModules = [
+                      {
+                        # TODO: find a nice way to pass this through the interface
+                        # Maybe the perMachine, perInstance should inject a static module that pulls out the pkgs and system from config.
+                        # _module.args.pkgs = import <nixpkgs> { system = "x86_64-linux"; };
+                      }
+                    ];
+                  };
                   # TODO: Default to an empty module
                   # need to test that an the empty module can be evaluated to empty settings
                   default = { };
@@ -328,7 +341,14 @@ in
                             roles = lib.attrNames (lib.filterAttrs (_n: v: v.machines ? ${machineName}) roles);
                           };
                           settings = (
-                            makeExtensibleConfig evalMachineSettings {
+                            evalMachineSettings {
+                              inherit roleName instanceName machineName;
+                              settings =
+                                config.instances.${instanceName}.roles.${roleName}.machines.${machineName}.settings or { };
+                            }
+                          ).config;
+                          extendSettings = extendEval (
+                            evalMachineSettings {
                               inherit roleName instanceName machineName;
                               settings =
                                 config.instances.${instanceName}.roles.${roleName}.machines.${machineName}.settings or { };
