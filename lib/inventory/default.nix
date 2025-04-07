@@ -66,7 +66,10 @@
         else if lib.isAttrs m then
           # module doesn't have a _type attribute
           if m._type or "module" == "module" then
-            m
+            if m ? imports then
+              lib.foldl' (acc: class: (if acc != class then (if acc == null then class else throw "Invalid module that imports modules with differing classes: ${acc} and ${class}") else acc)) null (map loadModuleForClassCheck m.imports)
+            else
+              m
           # module has a _type set but it is not "module"
           else if m._type == "if" || m._type == "override" then
             throw "Module modifiers are not supported yet. Got: ${m._type}"
@@ -75,7 +78,7 @@
         else if lib.isList m then
           throw "Invalid or unsupported module type ${lib.typeOf m}"
         else
-          import m;
+          loadModuleForClassCheck (import m);
 
       loaded = loadModuleForClassCheck module;
     in
