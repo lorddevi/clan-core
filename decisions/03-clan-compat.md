@@ -17,6 +17,7 @@ The challenge is to ensure that the command-line tool always uses a compatible v
    - Modify the clan command (using the `exec` functionality) to look into the flake inputs of the clan.
    - This allows the tool to select and call the correct version of clan-cli that corresponds to the current Nix code.
    - Upside: Eliminates the need for redundant tests and version duplication.
+   - Downside: Needs to build clan-cli once for every clan directory
 
 ## Decision
 We will proceed with Option 2: modifying the clan command to utilize the version information provided in the flake inputs. This dynamic approach improves consistency, reduces maintenance burdens, and ensures that the correct clan-cli package is executed.
