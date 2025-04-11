@@ -27,15 +27,6 @@ class InputVariant:
 
 TemplateName = NewType("TemplateName", str)
 TemplateType = Literal["clan", "disko", "machine"]
-ModuleName = NewType("ModuleName", str)
-
-
-class ClanModule(TypedDict):
-    description: str
-
-
-class InternalClanModule(ClanModule):
-    path: str
 
 
 class Template(TypedDict):
@@ -61,7 +52,6 @@ class TemplateTypeDict(TypedDict):
 
 class ClanAttrset(TypedDict):
     templates: TemplateTypeDict
-    modules: dict[ModuleName, ClanModule]
 
 
 class ClanExports(TypedDict):
@@ -85,9 +75,6 @@ def apply_fallback_structure(attrset: dict[str, Any]) -> ClanAttrset:
             "machine": templates.get("machine", {}),
         }
 
-    # Ensure modules field exists
-    result["modules"] = attrset.get("modules", {})
-
     return cast(ClanAttrset, result)
 
 
@@ -109,15 +96,18 @@ def get_clan_nix_attrset(clan_dir: Flake | None = None) -> ClanExports:
     raw_clan_exports: dict[str, Any] = {"self": {"clan": {}}, "inputs": {"clan": {}}}
 
     try:
-        raw_clan_exports["self"] = clan_dir.select("clan")
-    except ClanCmdError:
-        log.info("Current flake does not export the 'clan' attribute")
+        raw_clan_exports["self"] = {"templates": clan_dir.select("clan.{templates}")}
+    except ClanCmdError as ex:
+        log.debug(ex)
+        log.info("Current flake does not export the 'clan' attribute.")
 
     # FIXME: flake.select destroys lazy evaluation
     # this is why if one input has a template with a non existant path
     # the whole evaluation will fail
     try:
-        raw_clan_exports["inputs"] = clan_dir.select("inputs.*.{clan}")
+        raw_clan_exports["inputs"] = {
+            "templates": clan_dir.select("inputs.*.{clan}.templates")
+        }
     except ClanCmdError as e:
         msg = "Failed to evaluate flake inputs"
         raise ClanError(msg) from e
