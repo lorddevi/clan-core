@@ -20,6 +20,7 @@
 let
   pyDeps = ps: [
     ps.argcomplete # Enables shell completions
+    ps.click
   ];
   devDeps = ps: [
     ps.ipython

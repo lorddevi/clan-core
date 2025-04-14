@@ -1,14 +1,67 @@
-# Decoupling the sops vars implementation from `clan-cli`
-
-*And thinking about what non-clan specific vars backends could look like.*
-
-## Status
-
-Brainstorming
+# Define and implement a third-party extensible vars backend interface for Clan
 
 ## Context
 
-I[^1], have been thinking about how we could decouple the sops vars implementation from `clan-cli`, and the goal of this longer form post, is to help me / us converge towards some kind of spec of what that means. A few things are spinning in my head, points are numbered for easy referencing:
+The goal of this ADR is to decouple Clan from Sops, this will allow us to delete all sops-related code from `clan_cli`, including the `secrets` clan subcommand. Clan was originally coupled with Sops and `sops-nix`, when the vars interface did not exist. Now that the vars interface is widely used by Clan, it makes sense to decouple Sops and `sops-nix` from Clan. Sops/`sops-nix` can be one of multiple (e.g. `pass`) ways, plugins, to choose from to store secrets.
+
+Next, we explain how `vars` works, and how it is implemented in Clan, finally we propose incremental changes to that implementation to improve separation of concerns.
+
+Vars is a NixOS interface that allows NixOS module authors to declare, secrets or credentials, for NixOS services, and then generate those secrets, prompting the user for any required input, ahead of deploying a NixOS system. The vars interface streamlines, and unifies, how secrets can be managed in NixOS. Vars is inspired by existing project like `sops-nix` or `agenix[-rekey]`, and builds upon them.
+
+While vars appears as a fully Nix-defined interface, it cannot be fully implemented in Nix, and when a NixOS system using vars is deployed, Nix and non-Nix moving parts interact with each other:
+
+1. The `vars` for a NixOS module/service are declared (in a NixOS module);
+1. The `vars` system itself is configured along (in) your NixOS configuration;
+1. Ahead of the deployment of a NixOS machine its `vars` declarations are (topologically) sorted according to their inter-dependencies;
+1. This yields a graph of vars *generators*, and for each of them:
+   1. The user is prompted for values;
+   1. The user input is used to generate the actual secrets, with each secret as a file that can be used in NixOS (configuration);
+   1. Each secret is stored in a *vars backend* (e.g. `sops`, `pass`, etc.) through some CRUD interface;
+1. When the NixOS machine is deployed the *vars backend* can upload data to the host;
+1. The *vars backend* also provides NixOS configuration that sets the final path on the system for secrets (the paths applications will read), and makes use of the data uploaded in the previous step, for a `sops` backend this NixOS configuration referred here is simply `sops-nix`.
+1. At this point everything is in place to activate the new system: secrets have been generated, stored or retrieved from some "vault", uploaded to the system, and the system is configured to use them.
+
+Clan implements it in its Python CLI by:
+
+1. Exporting all the `vars` declaration for a NixOS machine;
+1. Prompt the user for input over stdin;
+1. Call each var generator's script, this generates the secret files we have to store;
+1. A CRUD interface (`StoreBase`), used to implement secret storage, and upload (*vars backend*);
+1. A NixOS module for each *vars backend* implementation.
+
+The two main vars backend in Clan are `sops-nix` and `pass`.
+
+## Decision
+
+TBD:
+
+- Explain new ADR-7 vars settings interface;
+- Explain new ADR-7 StoreBase interface;
+- Explain new ADR-7 related python packages in clan-core;
+- Detail migration and deprecation paths.
+
+## Consequences
+
+TBD:
+
+- addressing tech debt;
+- modularization within the monorepo
+- gives us an extension point;
+- Hopefully helps other implement vars in other projects than clan, the upstream Nix PR can progress based on how vars can be used and implemented;
+
+## History
+
+By ascending date.
+
+The original title for this ADR was:
+
+*« Decoupling the sops vars implementation from `clan-cli` »*.
+
+*And thinking about what non-clan specific vars backends could look like.*
+
+### As of 2025-04-02
+
+I[^me], have been thinking about how we could decouple the sops vars implementation from `clan-cli`, and the goal of this longer form post, is to help me / us converge towards some kind of spec of what that means. A few things are spinning in my head, points are numbered for easy referencing:
 
 1. The sops-nix backend stores the secrets in the same repository as the clan which is problematic because it leaks metadata, e.g. the name of all the users in your directory as soon as you need to create per-users secrets;
    1. I understand the [pass]\([-age]) backends are not subject to this issue, but otoh you can't specify recipients on a per-secret basis, the entire store is encrypted with the same set of PGP or AGE keys;
@@ -49,12 +102,19 @@ I[^1], have been thinking about how we could decouple the sops vars implementati
 [uploaded]: https://github.com/clan-lol/clan-core/blob/6ccdfe278d8aa2f14b849e0a1298c4f810438517/pkgs/clan-cli/clan_cli/machines/update.py#L133
 [private key]: https://github.com/clan-lol/clan-core/blob/6ccdfe278d8aa2f14b849e0a1298c4f810438517/pkgs/clan-cli/clan_cli/vars/secret_modules/sops.py#L191
 
-## Decision
+### As of 2025-04-08
 
-TBD.
+This document was circulated, and some conversation happened with NixOps4 about `vars` in `#deployments:nixos.org`. I feel like, as a community, we are still in a "discovery phase" regarding `vars`, therefore I believe:
 
-## Consequences
+- It makes sense to focus on clan in this spec;
+- We can think of this spec as an other iteration, or demonstration, of `vars`.
 
-TBD.
+I wish this iteration can help continue the upstream conversation on `vars`.
 
-[^1]: @kalessin:cybre.space
+### As of 2025-04-18
+
+- Started working on incremental changes over the existing Nix, and Python vars interfaces, and they made sense to @lassulus;
+- Committed WIP;
+- Rewrote ADR context section.
+
+[^me]: @kalessin:cybre.space
