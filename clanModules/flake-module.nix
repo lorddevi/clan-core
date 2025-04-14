@@ -11,7 +11,7 @@ in
     admin = ./admin;
     auto-upgrade = ./auto-upgrade;
     borgbackup = ./borgbackup;
-    restic = ./restic;
+    # restic = ./restic;
     borgbackup-static = ./borgbackup-static;
     deltachat = ./deltachat;
     data-mesher = ./data-mesher;

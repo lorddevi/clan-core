@@ -62,6 +62,7 @@
           # by removing files
           filter pathExists [
             ./checks/flake-module.nix
+            ./clanServices/flake-module.nix
             ./clanModules/flake-module.nix
             ./devShell.nix
             ./docs/nix/flake-module.nix
