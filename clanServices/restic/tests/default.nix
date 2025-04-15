@@ -6,27 +6,27 @@
 (import ../../../checks/lib/test-inventory.nix) (
   { lib, ... }:
   {
-    name = "data-mesher";
+    name = "restic";
 
     clan = {
       inventory = {
 
         # Define machines
-        machines.client-machine = { };
-        machines.server-machine = { };
+        machines.client_machine = { };
+        machines.server_machine = { };
         modules.restic = restic-module;
 
         instances.test-restic = {
 
           module.name = "restic";
 
-          roles.server.machines.server-machine = {
+          roles.server.machines.server_machine = {
             # Server settings
             settings.directory = "/var/lib/restic";
           };
 
 
-          roles.client.machines.client-machine = {
+          roles.client.machines.client_machine = {
             # Client settings
           };
 
@@ -43,7 +43,8 @@
 
     testScript = ''
       start_all()
-      server.wait_for_unit("restic")
+
+      server_machine.wait_for_unit("restic-rest-server")
     '';
   }
 )

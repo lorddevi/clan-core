@@ -1,4 +1,29 @@
 { nixpkgs, ... }:
+
+let
+
+  mkResticGenerator = machineName: rec {
+
+    files."restic-rest-pass" = { };
+    files."restic-rest-env" = { };
+    files."restic-repokey" = { };
+
+    share = true;
+
+    validation.name = script;
+
+    runtimeInputs = [ nixpkgs.xkcdpass ];
+
+    script = ''
+      xkcdpass -n 4 -d - > "$out/restic-rest-pass"
+      xkcdpass -n 4 -d - > "$out/restic-repokey"
+      echo "RESTIC_REST_USERNAME=${machineName}" > $out/restic-rest-env
+      echo "RESTIC_REST_PASSWORD=$(cat $out/restic-rest-pass)" >> $out/restic-rest-env
+    '';
+  };
+
+in
+
 {
   _class = "clan.service";
   manifest.name = "restic";
@@ -7,7 +32,7 @@
 
   roles.server = {
     interface =
-      {lib, ... }:
+      { lib, ... }:
       # system ,
       # {
       #   ...
@@ -28,24 +53,111 @@
 
       };
     perInstance =
-      { settings, ... }:
       {
+        settings,
+        roles,
+        ...
+      }:
+      {
+        nixosModule =
+          {
+            config,
+            lib,
+            pkgs,
+            ...
+          }:
+          {
 
-        # services.restic.server = rec {
-        #   enable = true;
-        #   # TODO: enable for metrics?
-        #   # prometheus = true;
-        #   privateRepos = true;
-        #   listenAddress = "0.0.0.0:8124";
-        #   dataDir = settings.directory;
-        #   extraFlags = [
-        #     "--htpasswd-file=%d/htpasswd"
-        #     "--listen=${listenAddress}"
-        #     "--tls"
-        #     "--tls-cert=%d/restic-cert"
-        #     "--tls-key=%d/restic-key"
-        #   ];
-        # };
+            clan.core.vars.generators =
+              {
+
+                restic-cert = rec {
+
+                  files."restic-key" = { };
+                  files."restic-cert".secret = false;
+
+                  share = true;
+
+                  runtimeInputs = [
+                    pkgs.coreutils
+                    pkgs.openssl
+                  ];
+
+                  validation.script = script;
+
+                  # TODO openssl will ask for Country,City,etc. Can we pass those as
+                  # prompts?
+
+                  # We use a wildcard cert for *.restic
+                  script = ''
+                    openssl req -newkey rsa:2048 -nodes -x509 \
+                      -keyout $out/restic-key \
+                      -out $out/restic-cert \
+                      -addext "subjectAltName = DNS:*.restic"
+                  '';
+                };
+
+                restic-server = {
+                  files."htpasswd" = { };
+
+                  runtimeInputs = [ pkgs.apacheHttpd ];
+
+                  # depend on all client's generators
+                  dependencies = lib.unique (
+                    map (machine: "restic-${machine}") (lib.attrNames roles.client.machines)
+                  );
+
+                  script = lib.concatMapStringsSep "\n" (machine: ''
+                    cat $in/restic-${machine}/restic-rest-pass | \
+                    htpasswd -B -i -n ${machine} >> $out/htpasswd
+                  '') (lib.attrNames roles.client.machines);
+                };
+
+              }
+              // builtins.listToAttrs (
+                map (machine: {
+                  name = "restic-${machine}";
+                  value = (mkResticGenerator machine);
+                }) (lib.attrNames roles.client.machines)
+              );
+
+            networking.firewall.allowedTCPPorts = [ 8124 ];
+
+            systemd.paths.restic-htpasswd = {
+              description = "Watch restic-rest .htpasswd for changes";
+              pathConfig = {
+                PathChanged = config.clan.core.vars.generators."restic-server".files."htpasswd".path;
+                Unit = "restic-rest-server.service";
+              };
+            };
+
+            systemd.services.restic-rest-server.serviceConfig = {
+
+              # TODO not sure if this is the correct fix
+              RestrictAddressFamilies = lib.mkForce "AF_INET AF_INET6";
+
+              LoadCredential = [
+                "restic-cert:${config.clan.core.vars.generators."restic-cert".files."restic-cert".path}"
+                "restic-key:${config.clan.core.vars.generators."restic-cert".files."restic-key".path}"
+                "htpasswd:${config.clan.core.vars.generators."restic-server".files."htpasswd".path}"
+              ];
+            };
+
+            services.restic.server = rec {
+              enable = true;
+              # prometheus = true;
+              privateRepos = true;
+              listenAddress = "0.0.0.0:8124";
+              dataDir = settings.directory;
+              extraFlags = [
+                "--htpasswd-file=%d/htpasswd"
+                "--listen=${listenAddress}"
+                "--tls"
+                "--tls-cert=%d/restic-cert"
+                "--tls-key=%d/restic-key"
+              ];
+            };
+          };
 
       };
   };

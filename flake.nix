@@ -54,8 +54,39 @@
       {
         clan = {
           meta.name = "clan-core";
-        };
 
+          #   machines.client-machine = {
+          #     nixpkgs.hostPlatform = "x86_64-linux";
+          #     clan.core.vars.generators.test-generator.prompts.test.persist = true;
+          #   };
+          #
+          #   inventory = {
+          #
+          #     # Define machines
+          #     machines.client-machine = { };
+          #     machines.server-machine = { };
+          #     # modules.restic = restic-module;
+          #
+          #     instances.test-restic = {
+          #
+          #       module.name = "restic";
+          #
+          #       roles.server.machines.server-machine = {
+          #         # Server settings
+          #         settings.directory = "/var/lib/restic";
+          #       };
+          #
+          #       roles.client.machines.client-machine = {
+          #         # Client settings
+          #       };
+          #
+          #     };
+          #
+          #   };
+          #   directory = ./.;
+          #
+
+        };
         systems = import systems;
         imports =
           # only importing existing paths allows to minimize the flake for test
