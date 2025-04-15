@@ -4,8 +4,6 @@ let
   inherit (pkgs) lib;
   inherit (lib)
     mkOption
-    flip
-    mapAttrs
     types
     ;
   nixos-lib = import (pkgs.path + "/nixos/lib") { };
@@ -46,13 +44,7 @@ in
       };
     };
     config = {
-      nodes = flip mapAttrs clanFlakeResult.clanInternals.inventoryClass.machines (
-        machineName: attrs: {
-          imports = attrs.machineImports ++ [ self.nixosModules.clanCore ];
-          clan.core.settings.directory = "${config.clan.directory}";
-          clan.core.settings.machine.name = machineName;
-        }
-      );
+      nodes = clanFlakeResult.clanInternals.nixosModules;
       hostPkgs = pkgs;
       # speed-up evaluation
       defaults = (
