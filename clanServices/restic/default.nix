@@ -53,11 +53,7 @@ in
 
       };
     perInstance =
-      {
-        settings,
-        roles,
-        ...
-      }:
+      { settings, roles, ... }:
       {
         nixosModule =
           {
@@ -68,8 +64,7 @@ in
           }:
           {
 
-            clan.core.vars.generators =
-              {
+            clan.core.vars.generators = {
 
                 restic-cert = rec {
 
@@ -78,15 +73,15 @@ in
 
                   share = true;
 
-                  runtimeInputs = [
-                    pkgs.coreutils
-                    pkgs.openssl
+                  runtimeInputs = with pkgs; [
+                    coreutils
+                    openssl
                   ];
 
                   validation.script = script;
 
-                  # TODO openssl will ask for Country,City,etc. Can we pass those as
-                  # prompts?
+                  # TODO openssl will ask for Country, City, etc.
+                  # Can we pass those as prompts?
 
                   # We use a wildcard cert for *.restic
                   script = ''
@@ -121,8 +116,6 @@ in
                 }) (lib.attrNames roles.client.machines)
               );
 
-            networking.firewall.allowedTCPPorts = [ 8124 ];
-
             systemd.paths.restic-htpasswd = {
               description = "Watch restic-rest .htpasswd for changes";
               pathConfig = {
@@ -143,6 +136,8 @@ in
               ];
             };
 
+            networking.firewall.allowedTCPPorts = [ 8124 ];
+
             services.restic.server = rec {
               enable = true;
               # prometheus = true;
@@ -162,7 +157,9 @@ in
       };
   };
 
-  roles.client = { };
+  roles.client = { 
+    # TODO
+  };
   # roles.client = {
   #     interface = {
   #         # These options can be set via 'roles.client.settings'

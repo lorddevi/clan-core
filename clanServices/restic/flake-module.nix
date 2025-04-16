@@ -1,27 +1,22 @@
 { self, inputs, ... }:
-
 let
-
   restic-module = import ../restic { inherit (inputs) nixpkgs; };
-
 in
-
 {
-
-  perSystem ={pkgs,...}:
-
+  perSystem =
+    { pkgs, ... }:
     let
-
       nixosTestArgs = {
         inherit pkgs;
         inherit self;
       };
-    in {
-
+    in
+    {
       checks = {
         restic = import ./tests {
           inherit (self) clanLib;
           inherit restic-module;
+          inherit pkgs self;
         } nixosTestArgs;
       };
     };
