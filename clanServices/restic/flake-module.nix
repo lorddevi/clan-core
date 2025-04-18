@@ -14,9 +14,9 @@ in
     {
       checks = {
         restic = import ./tests {
-          inherit (self) clanLib;
-          inherit restic-module;
-          inherit pkgs self;
+          # inherit (self) clanLib;
+          inherit restic-module
+          pkgs self;
         } nixosTestArgs;
       };
     };
