@@ -45,7 +45,7 @@ in
         # TODO: We don't support per-machine choice of backends
         # Configuring different backend doesn't work, this information should be made read only and configured
         # Via clan.settings instead.
-        inherit (config.settings) secretModule publicModule;
+        inherit (config.settings) adr-7 secretModule publicModule;
         # Serialize generators, so that we can use them in the python client
         # This need to be done because we have some non-serializable values in the generators
         # Like the finalScript (derivation) or pkgs.
@@ -78,7 +78,7 @@ in
       };
     };
 
-    settings = import ./settings-opts.nix { inherit lib; };
+    settings = import ./settings-opts.nix { inherit lib pkgs; };
     generators = lib.mkOption {
       description = ''
         A set of generators that can be used to generate files.

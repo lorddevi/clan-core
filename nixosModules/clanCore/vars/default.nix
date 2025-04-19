@@ -22,6 +22,7 @@ in
       ./secret/fs.nix
       ./secret/sops
       ./secret/vm.nix
+      ./adr-7/secret/sops
     ]
     ++ lib.optionals (_class == "nixos") [
       ./secret/password-store.nix
