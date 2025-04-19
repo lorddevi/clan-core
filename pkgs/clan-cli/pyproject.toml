@@ -6,17 +6,16 @@ build-backend = "setuptools.build_meta"
 name = "clan"
 description = "clan cli tool"
 dynamic = ["version"]
-scripts = { clan = "clan_cli:main" }
 license = { text = "MIT" }
-
-[project.scripts]
-clan = "clan_cli:main"
-sops-vars= "sops_vars:main"
 
 [project.urls]
 Homepage = "https://clan.lol/"
 Documentation = "https://docs.clan.lol/"
 Repository = "https://git.clan.lol/clan/clan-core"
+
+[project.scripts]
+clan = "clan_cli:main"
+sops-vars= "sops_vars:main"
 
 [tool.setuptools.packages.find]
 include = ["clan_lib*", "clan_cli*"]

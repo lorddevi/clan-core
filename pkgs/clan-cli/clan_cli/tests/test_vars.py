@@ -1030,3 +1030,25 @@ def test_dynamic_invalidation(
         generators_1["dependent_generator"]["files"]["my_value"]["value"]
         != generators_2["dependent_generator"]["files"]["my_value"]["value"]
     )
+
+
+@pytest.mark.with_core
+def test_adr_7_sops_vars_generation(
+    monkeypatch: pytest.MonkeyPatch,
+    flake: ClanFlake,
+) -> None:
+    config = flake.machines["sh-101"]
+    config["nixpkgs"]["hostPlatform"] = "x86_64-linux"
+    settings = config["clan"]["core"]["vars"]["settings"]
+    settings["secretStore"] = "adr-7"
+    settings["adr-7"]["secretStore"]["backend"] = "sops"
+    settings["adr-7"]["secretStore"]["settings"]["sops"]["directory"] = str(flake.path)
+    envelop_generator = config["clan"]["core"]["vars"]["generators"]["envelop"]
+    envelop_generator["files"]["sustain"]["secret"] = False
+    envelop_generator["files"]["attack"]["secret"] = True
+    envelop_generator["script"] = (
+        'echo quiet > "$out"/sustain; echo loud > "$out"/attack'
+    )
+    flake.refresh()
+    monkeypatch.chdir(flake.path)
+    cli.run(["vars", "generate", f"--flake={flake.path}", "sh-101"])
