@@ -2,7 +2,7 @@ import argparse
 import re
 from dataclasses import dataclass
 
-from clan_cli.cmd import run_no_stdout
+from clan_cli.command import run_no_stdout
 from clan_cli.nix import nix_shell
 
 from . import API

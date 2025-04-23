@@ -1,5 +1,5 @@
 from clan_cli.async_run import AsyncRuntime
-from clan_cli.cmd import ClanCmdTimeoutError, Log, RunOpts
+from clan_cli.command import ClanCmdTimeoutError, Log, RunOpts
 from clan_cli.ssh.host import Host
 
 host = Host("some_host")

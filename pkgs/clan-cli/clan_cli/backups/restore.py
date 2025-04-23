@@ -1,6 +1,6 @@
 import argparse
 
-from clan_cli.cmd import Log, RunOpts
+from clan_cli.command import Log, RunOpts
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_backup_providers_for_machine,

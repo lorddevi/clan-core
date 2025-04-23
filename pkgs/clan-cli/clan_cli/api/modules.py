@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypedDict
 
-from clan_cli.cmd import run_no_stdout
+from clan_cli.command import run_no_stdout
 from clan_cli.errors import ClanCmdError, ClanError
 from clan_cli.nix import nix_eval
 

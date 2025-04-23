@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NewType, TypedDict, cast
 
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.errors import ClanCmdError, ClanError
 from clan_cli.flake import Flake
 

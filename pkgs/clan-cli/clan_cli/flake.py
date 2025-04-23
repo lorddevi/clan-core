@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, cast
 
-from clan_cli.cmd import Log, RunOpts, run
+from clan_cli.command import Log, RunOpts, run
 from clan_cli.dirs import user_cache_dir
 from clan_cli.errors import ClanError
 from clan_cli.nix import (

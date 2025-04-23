@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.flake import Flake
 from clan_cli.nix import nix_build, nix_config, nix_test_store
 

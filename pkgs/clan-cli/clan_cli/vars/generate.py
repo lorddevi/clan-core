@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
 
-from clan_cli.cmd import RunOpts, run
+from clan_cli.command import RunOpts, run
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_machines,

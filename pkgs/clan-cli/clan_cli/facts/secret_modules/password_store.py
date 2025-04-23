@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 from typing import override
 
-from clan_cli.cmd import Log, RunOpts
+from clan_cli.command import Log, RunOpts
 from clan_cli.machines.machines import Machine
 from clan_cli.nix import nix_shell
 

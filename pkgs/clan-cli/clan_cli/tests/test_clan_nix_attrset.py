@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.flake import Flake
 from clan_cli.git import commit_file
 from clan_cli.locked_open import locked_open

@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from clan_cli.api import API
-from clan_cli.cmd import Log, RunOpts, run
+from clan_cli.command import Log, RunOpts, run
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_machines,

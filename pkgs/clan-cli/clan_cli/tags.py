@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from clan_cli.cmd import run_no_stdout
+from clan_cli.command import run_no_stdout
 from clan_cli.errors import ClanError
 from clan_cli.nix import nix_eval
 

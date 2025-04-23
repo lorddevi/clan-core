@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from clan_cli.api import API
-from clan_cli.cmd import run_no_stdout
+from clan_cli.command import run_no_stdout
 from clan_cli.errors import ClanCmdError, ClanError
 from clan_cli.inventory import Meta
 from clan_cli.nix import nix_eval

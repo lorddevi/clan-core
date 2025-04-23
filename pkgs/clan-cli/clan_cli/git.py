@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from .cmd import Log, RunOpts, run
+from .command import Log, RunOpts, run
 from .errors import ClanError
 from .locked_open import locked_open
 from .nix import nix_shell

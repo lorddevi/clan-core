@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterable
 from types import ModuleType
 from typing import Any
 
-from .cmd import run
+from .command import run
 from .nix import nix_eval
 
 """

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.dirs import machine_gcroot
 from clan_cli.errors import ClanError
 from clan_cli.flake import Flake

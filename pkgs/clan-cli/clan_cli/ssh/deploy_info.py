@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from clan_cli.async_run import AsyncRuntime
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_machines,

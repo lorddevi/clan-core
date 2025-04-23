@@ -6,7 +6,7 @@ from enum import Enum
 from pathlib import Path
 
 from clan_cli.api import API
-from clan_cli.cmd import RunOpts, run, run_no_stdout
+from clan_cli.command import RunOpts, run, run_no_stdout
 from clan_cli.completions import add_dynamic_completer, complete_machines
 from clan_cli.dirs import specific_machine_dir
 from clan_cli.errors import ClanCmdError, ClanError

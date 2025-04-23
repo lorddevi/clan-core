@@ -1,4 +1,4 @@
-from clan_cli.cmd import run
+from clan_cli.command import run
 from clan_cli.nix import nix_shell
 
 _works: bool | None = None
