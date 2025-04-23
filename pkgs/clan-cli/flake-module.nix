@@ -178,7 +178,7 @@
           installPhase = ''
             mkdir -p $out
             # Retrieve python API Typescript types
-            python api.py > $out/API.json
+            python -m clan_cli.api.export_schema > $out/API.json
             json2ts --input $out/API.json > $out/API.ts
 
             # Retrieve python API Typescript types

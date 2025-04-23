@@ -1,5 +1,4 @@
 import pytest
-
 from clan_cli.custom_logger import setup_logging
 
 # collect_ignore = ["./nixpkgs"]

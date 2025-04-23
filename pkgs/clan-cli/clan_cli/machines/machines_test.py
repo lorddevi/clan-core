@@ -1,5 +1,4 @@
 import pytest
-
 from clan_cli.flake import Flake
 from clan_cli.machines.machines import Machine
 

@@ -1,6 +1,6 @@
 import json
 
-from clan_cli.api import API
+from . import API
 
 
 def main() -> None:

@@ -31,7 +31,7 @@ from clan_cli.hyperlink import help_hyperlink
 from clan_cli.machines import cli as machines
 from clan_cli.profiler import profile
 from clan_cli.ssh import deploy_info as ssh_cli
-from clan_cli.vars import cli as vars_cli
+from clan_cli.vars import vars_cli
 
 log = logging.getLogger(__name__)
 
@@ -66,8 +66,9 @@ def add_common_flags(parser: argparse.ArgumentParser) -> None:
         - argparse.ArgumentError
         """
         return any(
-            arg in action.option_strings for action in parser._actions
-        )  # noqa: SLF001 -> private_member accessed
+            arg in action.option_strings
+            for action in parser._actions  # noqa: SLF001
+        )
 
     if not argument_exists(parser, "--debug"):
         parser.add_argument(
