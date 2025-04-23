@@ -6,14 +6,14 @@ from pathlib import Path
 from types import ModuleType
 
 # These imports are unused, but necessary for @API.register to run once.
-from .api import admin, directory, disk, iwd, mdns_discovery, modules
-from .arg_actions import AppendOptionAction
-from .clan import show, update
+from clan_cli.api import admin, directory, disk, iwd, mdns_discovery, modules
+from clan_cli.arg_actions import AppendOptionAction
+from clan_cli.clan import show, update
 
 # API endpoints that are not used in the cli.
 __all__ = ["admin", "directory", "disk", "iwd", "mdns_discovery", "modules", "update"]
 
-from . import (
+from clan_cli import (
     backups,
     clan,
     secrets,
@@ -21,17 +21,17 @@ from . import (
     state,
     vms,
 )
-from .custom_logger import setup_logging
-from .dirs import get_clan_flake_toplevel_or_env
-from .errors import ClanError
-from .facts import cli as facts
-from .flake import Flake
-from .flash import cli as flash_cli
-from .hyperlink import help_hyperlink
-from .machines import cli as machines
-from .profiler import profile
-from .ssh import deploy_info as ssh_cli
-from .vars import cli as vars_cli
+from clan_cli.custom_logger import setup_logging
+from clan_cli.dirs import get_clan_flake_toplevel_or_env
+from clan_cli.errors import ClanError
+from clan_cli.facts import cli as facts
+from clan_cli.flake import Flake
+from clan_cli.flash import cli as flash_cli
+from clan_cli.hyperlink import help_hyperlink
+from clan_cli.machines import cli as machines
+from clan_cli.profiler import profile
+from clan_cli.ssh import deploy_info as ssh_cli
+from clan_cli.vars import cli as vars_cli
 
 log = logging.getLogger(__name__)
 
@@ -65,7 +65,9 @@ def add_common_flags(parser: argparse.ArgumentParser) -> None:
         The error that would be thrown by argparse:
         - argparse.ArgumentError
         """
-        return any(arg in action.option_strings for action in parser._actions)  # noqa: SLF001 -> private_member accessed
+        return any(
+            arg in action.option_strings for action in parser._actions
+        )  # noqa: SLF001 -> private_member accessed
 
     if not argument_exists(parser, "--debug"):
         parser.add_argument(
