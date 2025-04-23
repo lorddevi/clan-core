@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from clan_cli.api.modules import list_modules
-from clan_cli.flake import Flake
+from clan_cli.cache.flake import Flake
 from clan_cli.inventory import (
     Inventory,
     Machine,

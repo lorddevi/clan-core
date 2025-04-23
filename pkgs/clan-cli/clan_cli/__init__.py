@@ -21,11 +21,11 @@ from . import (
     state,
     vms,
 )
+from .cache.flake import Flake
 from .custom_logger import setup_logging
 from .dirs import get_clan_flake_toplevel_or_env
 from .errors import ClanError
 from .facts import cli as facts
-from .flake import Flake
 from .flash import cli as flash_cli
 from .hyperlink import help_hyperlink
 from .machines import cli as machines
@@ -65,7 +65,10 @@ def add_common_flags(parser: argparse.ArgumentParser) -> None:
         The error that would be thrown by argparse:
         - argparse.ArgumentError
         """
-        return any(arg in action.option_strings for action in parser._actions)  # noqa: SLF001 -> private_member accessed
+        return any(
+            arg in action.option_strings
+            for action in parser._actions  # noqa: SLF001
+        )
 
     if not argument_exists(parser, "--debug"):
         parser.add_argument(

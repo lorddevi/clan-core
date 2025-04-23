@@ -1,7 +1,7 @@
 import argparse
 import json
 
-from clan_cli.flake import Flake
+from clan_cli.cache.flake import Flake
 
 
 def select_command(args: argparse.Namespace) -> None:

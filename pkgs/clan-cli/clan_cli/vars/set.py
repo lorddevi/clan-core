@@ -2,8 +2,8 @@ import argparse
 import logging
 import sys
 
+from clan_cli.cache.flake import Flake
 from clan_cli.completions import add_dynamic_completer, complete_machines
-from clan_cli.flake import Flake
 from clan_cli.git import commit_files
 from clan_cli.machines.machines import Machine
 from clan_cli.vars.get import get_var

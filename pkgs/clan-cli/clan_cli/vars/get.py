@@ -3,9 +3,9 @@ import logging
 import sys
 
 from clan_cli.api import API
+from clan_cli.cache.flake import Flake
 from clan_cli.completions import add_dynamic_completer, complete_machines
 from clan_cli.errors import ClanError
-from clan_cli.flake import Flake
 
 from .generate import Var
 from .list import get_vars

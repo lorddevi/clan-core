@@ -1,7 +1,8 @@
 import logging
 
 import pytest
-from clan_cli.flake import Flake, FlakeCache, FlakeCacheEntry
+
+from clan_cli.cache.flake import Flake, FlakeCache, FlakeCacheEntry
 from clan_cli.tests.fixtures_flakes import ClanFlake
 
 log = logging.getLogger(__name__)
@@ -101,7 +102,7 @@ def test_conditional_all_selector(flake: ClanFlake) -> None:
 def test_caching_works(flake: ClanFlake) -> None:
     from unittest.mock import patch
 
-    from clan_cli.flake import Flake
+    from clan_cli.cache.flake import Flake
 
     my_flake = Flake(str(flake.path))
 

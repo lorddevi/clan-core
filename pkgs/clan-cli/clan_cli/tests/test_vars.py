@@ -4,8 +4,8 @@ import shutil
 from pathlib import Path
 
 import pytest
+from clan_cli.cache.flake import Flake
 from clan_cli.errors import ClanError
-from clan_cli.flake import Flake
 from clan_cli.machines.machines import Machine
 from clan_cli.nix import nix_eval, run
 from clan_cli.tests.age_keys import SopsSetup

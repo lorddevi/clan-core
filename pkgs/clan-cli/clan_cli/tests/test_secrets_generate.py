@@ -2,8 +2,8 @@ import ipaddress
 from typing import TYPE_CHECKING
 
 import pytest
+from clan_cli.cache.flake import Flake
 from clan_cli.facts.secret_modules.sops import SecretStore
-from clan_cli.flake import Flake
 from clan_cli.machines.machines import Machine
 from clan_cli.secrets.folders import sops_secrets_folder
 from clan_cli.tests.fixtures_flakes import FlakeForTest

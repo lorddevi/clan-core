@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
+from clan_cli.cache.flake import Flake
 from clan_cli.clan_uri import ClanURI
-from clan_cli.flake import Flake
 from clan_cli.tests.fixtures_flakes import ClanFlake
 
 
