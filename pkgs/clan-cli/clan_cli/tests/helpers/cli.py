@@ -2,7 +2,7 @@ import argparse
 import logging
 import shlex
 
-from clan_cli import create_parser
+from cli import create_parser
 from clan_cli.custom_logger import print_trace
 
 log = logging.getLogger(__name__)
