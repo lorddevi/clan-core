@@ -12,12 +12,12 @@ from pathlib import Path
 from typing import IO, ClassVar
 
 import gi
-from clan_cli import vms
-from clan_cli.clan_uri import ClanURI
-from clan_cli.dirs import vm_state_dir
-from clan_cli.machines.machines import Machine
-from clan_cli.vms.inspect import inspect_vm
-from clan_cli.vms.qemu import QMPWrapper
+from clan_lib import vms
+from clan_lib.clan_uri import ClanURI
+from clan_lib.dirs import vm_state_dir
+from clan_lib.machines.machines import Machine
+from clan_lib.vms.inspect import inspect_vm
+from clan_lib.vms.qemu import QMPWrapper
 
 from clan_vm_manager.components.executor import MPProcess, spawn
 from clan_vm_manager.history import HistoryEntry

@@ -190,7 +190,7 @@
                         defaultText = lib.literalExpression "config.clan.core.facts.secretPathFunction secret";
                       };
                     }
-                    // lib.optionalAttrs (config.clan.core.facts.secretModule == "clan_cli.facts.secret_modules.sops") {
+                    // lib.optionalAttrs (config.clan.core.facts.secretModule == "clan_lib.facts.secret_modules.sops") {
                       groups = lib.mkOption {
                         type = lib.types.listOf lib.types.str;
                         default = config.clan.core.sops.defaultGroups;

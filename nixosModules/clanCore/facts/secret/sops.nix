@@ -40,7 +40,7 @@ in
       secret:
       config.sops.secrets.${"${config.clan.core.settings.machine.name}-${secret.config.name}"}.path
         or "/no-such-path";
-    clan.core.facts.secretModule = "clan_cli.facts.secret_modules.sops";
+    clan.core.facts.secretModule = "clan_lib.facts.secret_modules.sops";
     clan.core.facts.secretUploadDirectory = lib.mkDefault "/var/lib/sops-nix";
     sops.secrets = builtins.mapAttrs (name: _: {
       sopsFile = config.clan.core.settings.directory + "/sops/secrets/${name}/secret";

@@ -146,7 +146,7 @@
           clan-core-path = clanCoreWithVendoredDeps;
           templateDerivation = templateDerivation;
           pythonRuntime = pkgs.python3;
-          includedRuntimeDeps = lib.importJSON ./clan_cli/nix/allowed-packages.json;
+          includedRuntimeDeps = lib.importJSON ./clan_lib/nix/allowed-packages.json;
         };
         clan-cli-docs = pkgs.stdenv.mkDerivation {
           name = "clan-cli-docs";
@@ -195,7 +195,7 @@
       checks = self'.packages.clan-cli.tests // {
         inventory-classes-up-to-date = pkgs.stdenv.mkDerivation {
           name = "inventory-classes-up-to-date";
-          src = ./clan_cli/inventory;
+          src = ./clan_lib/inventory;
 
           env = {
             classFile = "classes.py";

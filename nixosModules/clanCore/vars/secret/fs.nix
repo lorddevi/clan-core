@@ -12,6 +12,6 @@
         else
           "/run/secrets/${file.config.generatorName}/${file.config.name}";
     };
-    secretModule = "clan_cli.vars.secret_modules.fs";
+    secretModule = "clan_lib.vars.secret_modules.fs";
   };
 }

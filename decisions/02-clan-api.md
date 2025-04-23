@@ -103,10 +103,10 @@ Any future commits should contribute to this goal.
 Some ideas what might be needed to change:
 
 - Having separate locations or packages for the library and the CLI.
-- Rename the `clan_cli` package to `clan` and move the `cli` frontend into a subfolder or a separate package.
+- Rename the `clan_lib` package to `clan` and move the `cli` frontend into a subfolder or a separate package.
 - Python Argparse or other cli related code should not exist in the `clan` python library.
 - `__init__.py` should be very minimal. Only init the business logic models and resources. Note that all `__init__.py` files all the way up in the module tree are always executed as part of the python module import logic and thus should be as small as possible.
-  i.e. `from clan_cli.vars.generators import ...` executes both `clan_cli/__init__.py` and `clan_cli/vars/__init__.py` if any of those exist.
+  i.e. `from clan_lib.vars.generators import ...` executes both `clan_lib/__init__.py` and `clan_lib/vars/__init__.py` if any of those exist.
 - `api` folder doesn't make sense since the python library `clan` is the api.
 - Logic needed for the webui that performs json serialization and deserialization will be some `json-adapter` folder or package.
 - Code for serializing dataclasses and typed dictionaries is needed for the persistence layer. (i.e. for read-write of inventory.json)

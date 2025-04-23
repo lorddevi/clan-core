@@ -1,6 +1,6 @@
 import logging
 
-from clan_cli.profiler import profile
+from clan_lib.profiler import profile
 
 log = logging.getLogger(__name__)
 
@@ -9,8 +9,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from clan_cli.api import API
-from clan_cli.custom_logger import setup_logging
+from clan_lib.api import API
+from clan_lib.custom_logger import setup_logging
 
 from clan_app.api.file_gtk import open_file
 from clan_app.deps.webview.webview import Size, SizeHint, Webview
@@ -26,10 +26,10 @@ class ClanAppOptions:
 def app_run(app_opts: ClanAppOptions) -> int:
     if app_opts.debug:
         setup_logging(logging.DEBUG, root_log_name=__name__.split(".")[0])
-        setup_logging(logging.DEBUG, root_log_name="clan_cli")
+        setup_logging(logging.DEBUG, root_log_name="clan_lib")
     else:
         setup_logging(logging.INFO, root_log_name=__name__.split(".")[0])
-        setup_logging(logging.INFO, root_log_name="clan_cli")
+        setup_logging(logging.INFO, root_log_name="clan_lib")
 
     log.debug("Debug mode enabled")
 

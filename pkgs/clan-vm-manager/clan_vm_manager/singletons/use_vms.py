@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import gi
-from clan_cli.clan_uri import ClanURI
-from clan_cli.flake import Flake
-from clan_cli.machines.machines import Machine
+from clan_lib.clan_uri import ClanURI
+from clan_lib.flake import Flake
+from clan_lib.machines.machines import Machine
 
 from clan_vm_manager import assets
 from clan_vm_manager.components.gkvstore import GKVStore

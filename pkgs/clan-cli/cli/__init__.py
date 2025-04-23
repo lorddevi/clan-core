@@ -6,14 +6,14 @@ from pathlib import Path
 from types import ModuleType
 
 # These imports are unused, but necessary for @API.register to run once.
-from clan_cli.api import admin, directory, disk, iwd, mdns_discovery, modules
-from clan_cli.arg_actions import AppendOptionAction
-from clan_cli.clan import show, update
+from clan_lib.api import admin, directory, disk, iwd, mdns_discovery, modules
+from clan_lib.arg_actions import AppendOptionAction
+from clan_lib.clan import show, update
 
 # API endpoints that are not used in the cli.
 __all__ = ["admin", "directory", "disk", "iwd", "mdns_discovery", "modules", "update"]
 
-from clan_cli import (
+from clan_lib import (
     backups,
     clan,
     secrets,
@@ -21,17 +21,17 @@ from clan_cli import (
     state,
     vms,
 )
-from clan_cli.custom_logger import setup_logging
-from clan_cli.dirs import get_clan_flake_toplevel_or_env
-from clan_cli.errors import ClanError
-from clan_cli.facts import cli as facts
-from clan_cli.flake import Flake
-from clan_cli.flash import cli as flash_cli
-from clan_cli.hyperlink import help_hyperlink
-from clan_cli.machines import cli as machines
-from clan_cli.profiler import profile
-from clan_cli.ssh import deploy_info as ssh_cli
-from clan_cli.vars import cli as vars_cli
+from clan_lib.custom_logger import setup_logging
+from clan_lib.dirs import get_clan_flake_toplevel_or_env
+from clan_lib.errors import ClanError
+from clan_lib.facts import cli as facts
+from clan_lib.flake import Flake
+from clan_lib.flash import cli as flash_cli
+from clan_lib.hyperlink import help_hyperlink
+from clan_lib.machines import cli as machines
+from clan_lib.profiler import profile
+from clan_lib.ssh import deploy_info as ssh_cli
+from clan_lib.vars import cli as vars_cli
 
 log = logging.getLogger(__name__)
 

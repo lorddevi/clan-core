@@ -34,7 +34,7 @@ in
             or "/no-such-path"
       );
     };
-    secretModule = "clan_cli.vars.secret_modules.sops";
+    secretModule = "clan_lib.vars.secret_modules.sops";
   };
 
   config.sops = lib.mkIf (config.clan.core.vars.settings.secretStore == "sops") {

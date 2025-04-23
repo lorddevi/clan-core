@@ -9,7 +9,7 @@ let
 in
 {
   config.clan.core.vars.settings = mkIf (config.clan.core.vars.settings.publicStore == "in_repo") {
-    publicModule = "clan_cli.vars.public_modules.in_repo";
+    publicModule = "clan_lib.vars.public_modules.in_repo";
     fileModule = file: {
       path = mkIf (file.config.secret == false) (
         if file.config.share then

@@ -38,7 +38,7 @@ nix \
     --print-build-logs '/home/qubasa/Projects/qubasas-clan#clanInternals.machines.x86_64-linux' \
     --apply builtins.attrNames \
     --json
-Caller: ~/Projects/clan-core/pkgs/clan-cli/clan_cli/machines/list.py:96::list_nixos_machines
+Caller: ~/Projects/clan-core/pkgs/clan-cli/clan_lib/machines/list.py:96::list_nixos_machines
 
 warning: Git tree '/home/qubasa/Projects/qubasas-clan' is dirty
 demo
@@ -61,7 +61,7 @@ If you need more details, you can expand the stack trace information that appear
 
 ## Analyzing Performance
 
-To understand what's causing slow performance, set the environment variable `export CLAN_CLI_PERF=1`. When you complete a clan command, you'll see a summary of various performance metrics, helping you identify what's taking up time.
+To understand what's causing slow performance, set the environment variable `export clan_lib_PERF=1`. When you complete a clan command, you'll see a summary of various performance metrics, helping you identify what's taking up time.
 
 
 

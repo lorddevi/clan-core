@@ -42,10 +42,10 @@ mkShell {
     export PATH="$PKG_ROOT/bin":"$PATH"
 
     # Needed for impure tests
-    ln -sfT ${clan-cli.nixpkgs} "$PKG_ROOT/clan_cli/nixpkgs"
+    ln -sfT ${clan-cli.nixpkgs} "$PKG_ROOT/clan_lib/nixpkgs"
 
     # Generate classes.py from inventory schema
     # This file is in .gitignore
-    ${self'.packages.classgen}/bin/classgen ${self'.legacyPackages.schemas.inventory-schema-abstract}/schema.json $PKG_ROOT/clan_cli/inventory/classes.py
+    ${self'.packages.classgen}/bin/classgen ${self'.legacyPackages.schemas.inventory-schema-abstract}/schema.json $PKG_ROOT/clan_lib/inventory/classes.py
   '';
 }

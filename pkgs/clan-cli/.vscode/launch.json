@@ -8,17 +8,24 @@
       "name": "Clan Webui",
       "type": "python",
       "request": "launch",
-      "module": "clan_cli.webui",
+      "module": "clan_lib.webui",
       "justMyCode": false,
-      "args": ["--reload", "--no-open", "--log-level", "debug"]
+      "args": [
+        "--reload",
+        "--no-open",
+        "--log-level",
+        "debug"
+      ]
     },
     {
       "name": "Clan Cli VMs",
       "type": "python",
       "request": "launch",
-      "module": "clan_cli",
+      "module": "clan_lib",
       "justMyCode": false,
-      "args": ["vms"]
+      "args": [
+        "vms"
+      ]
     }
   ]
 }

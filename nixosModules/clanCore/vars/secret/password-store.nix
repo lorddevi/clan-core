@@ -85,7 +85,7 @@ in
                   throw "unknown neededFor ${file.config.neededFor}";
 
             };
-          secretModule = "clan_cli.vars.secret_modules.password_store";
+          secretModule = "clan_lib.vars.secret_modules.password_store";
         };
     system.activationScripts =
       lib.mkIf ((config.clan.core.vars.settings.secretStore == "password-store") && !useSystemdActivation)

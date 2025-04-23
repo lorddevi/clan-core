@@ -2,7 +2,7 @@ import argparse
 import logging
 import sys
 
-from clan_cli.profiler import profile
+from clan_lib.profiler import profile
 
 log = logging.getLogger(__name__)
 

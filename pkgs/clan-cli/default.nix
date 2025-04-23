@@ -37,7 +37,7 @@ let
   # load nixpkgs runtime dependencies from a json file
   # This file represents an allow list at the same time that is checked by the run_cmd
   #   implementation in nix.py
-  allDependencies = lib.importJSON ./clan_cli/nix/allowed-packages.json;
+  allDependencies = lib.importJSON ./clan_lib/nix/allowed-packages.json;
   generateRuntimeDependenciesMap =
     deps:
     lib.filterAttrs (_: pkg: !pkg.meta.unsupported or false) (lib.genAttrs deps (name: pkgs.${name}));
@@ -55,8 +55,8 @@ let
   source = runCommand "clan-cli-source" { } ''
     cp -r ${./.} $out
     chmod -R +w $out
-    ln -sf ${nixpkgs'} $out/clan_cli/nixpkgs
-    cp -r ${../../templates} $out/clan_cli/templates
+    ln -sf ${nixpkgs'} $out/clan_lib/nixpkgs
+    cp -r ${../../templates} $out/clan_lib/templates
   '';
 
   # Create a custom nixpkgs for use within the project
@@ -152,7 +152,7 @@ pythonRuntime.pkgs.buildPythonApplication {
             # limit build cores to 16
             jobs="$((NIX_BUILD_CORES>16 ? 16 : NIX_BUILD_CORES))"
 
-            python -m pytest -m "not impure and not with_core" -n $jobs ./clan_cli/tests
+            python -m pytest -m "not impure and not with_core" -n $jobs ./clan_lib/tests
             touch $out
           '';
     }
@@ -199,7 +199,7 @@ pythonRuntime.pkgs.buildPythonApplication {
             # limit build cores to 16
             jobs="$((NIX_BUILD_CORES>16 ? 16 : NIX_BUILD_CORES))"
 
-            python -m pytest -m "not impure and with_core" ./clan_cli -n $jobs
+            python -m pytest -m "not impure and with_core" ./clan_lib -n $jobs
             touch $out
           '';
     };
@@ -213,7 +213,7 @@ pythonRuntime.pkgs.buildPythonApplication {
   passthru.testRuntimeDependenciesMap = testRuntimeDependenciesMap;
 
   postInstall = ''
-    cp -r ${nixpkgs'} $out/${pythonRuntime.sitePackages}/clan_cli/nixpkgs
+    cp -r ${nixpkgs'} $out/${pythonRuntime.sitePackages}/clan_lib/nixpkgs
     installShellCompletion --bash --name clan \
       <(${pythonRuntimeWithDeps.pkgs.argcomplete}/bin/register-python-argcomplete --shell bash clan)
     installShellCompletion --fish --name clan.fish \
