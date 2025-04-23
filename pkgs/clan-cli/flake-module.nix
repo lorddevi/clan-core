@@ -159,7 +159,7 @@
           ];
 
           installPhase = ''
-            python docs.py reference
+            python -m clan_cli.docs reference
             mkdir -p $out
             cp -r out/* $out
             ls -lah $out
