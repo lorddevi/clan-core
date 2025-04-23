@@ -444,17 +444,24 @@ class Flake:
             return NotImplemented
         return self.identifier == other.identifier
 
+    def __post_init__(self) -> None:
+        self.initialize_cache()
+
+    def initialize_cache(self) -> None:
+        # ...
+        self.invalidate_cache()
+
     @property
     def is_local(self) -> bool:
-        if self._is_local is None:
-            self.invalidate_cache()
+        # cannot be None, since a Flake class is always initialized with a cache
+        assert self._is_local is not None
         assert isinstance(self._is_local, bool)
         return self._is_local
 
     @property
     def path(self) -> Path:
-        if self._path is None:
-            self.invalidate_cache()
+        # cannot be None, since a Flake class is always initialized with a cache
+        assert self._path is not None
         assert isinstance(self._path, Path)
         return self._path
 
@@ -473,6 +480,9 @@ class Flake:
 
         This method is used to refresh the cache by reloading it from the flake.
         """
+
+        # https://nix.dev/manual/nix/2.25/command-ref/new-cli/nix3-flake-prefetch
+        # Copy the source-tree denoted by a flake reference into the Nix store
         cmd = [
             "flake",
             "prefetch",
@@ -490,12 +500,15 @@ class Flake:
         flake_metadata = json.loads(flake_prefetch.stdout)
         self.store_path = flake_metadata["storePath"]
         self.hash = flake_metadata["hash"]
+        # Always create a new cache
+        # We re-initialize the cache later
         self._cache = FlakeCache()
         assert self.hash is not None
         hashed_hash = sha1(self.hash.encode()).hexdigest()
         self.flake_cache_path = (
             Path(user_cache_dir()) / "clan" / "flakes-v2" / hashed_hash
         )
+        # Brings back the previous cache if it exists
         self.load_cache()
 
         if "original" not in flake_metadata:
