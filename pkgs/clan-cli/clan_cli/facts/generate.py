@@ -185,7 +185,7 @@ def _generate_facts_for_machine(
         )
     if machine_updated:
         # flush caches to make sure the new secrets are available in evaluation
-        machine.flush_caches()
+        machine.flake.invalidate_cache()
     return machine_updated
 
 

@@ -37,9 +37,6 @@ class Machine:
     def get_id(self) -> str:
         return f"{self.flake}#{self.name}"
 
-    def flush_caches(self) -> None:
-        self.flake.invalidate_cache()
-
     def __str__(self) -> str:
         return f"Machine(name={self.name}, flake={self.flake})"
 

@@ -143,7 +143,7 @@ def test_caching_works(flake: ClanFlake) -> None:
 #         }
 #     }
 #     flake.refresh()
-#     machine1.flush_caches()  # because flake.refresh() does not invalidate the cache but it writes into the directory
+#     machine1.flake.invalidate_cache()  # because flake.refresh() does not invalidate the cache but it writes into the directory
 #
 #     generate_vars([machine1])
 #     vpn_ip = (
