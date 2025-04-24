@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import tempfile
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ def nix_add_to_gcroots(nix_path: Path, dest: Path) -> None:
         run(cmd)
 
 
+@cache
 def nix_config() -> dict[str, Any]:
     cmd = nix_command(["config", "show", "--json"])
     proc = run_no_stdout(cmd)
@@ -103,59 +105,48 @@ def nix_metadata(flake_url: str | Path) -> dict[str, Any]:
     return data
 
 
-def nix_shell(packages: list[str], cmd: list[str]) -> list[str]:
-    # we cannot use nix-shell inside the nix sandbox
-    # in our tests we just make sure we have all the packages
-    if (
-        os.environ.get("IN_NIX_SANDBOX")
-        or os.environ.get("CLAN_NO_DYNAMIC_DEPS")
-        or len(packages) == 0
-    ):
-        return cmd
-    return [
-        *nix_command(["shell", "--inputs-from", f"{nixpkgs_flake()!s}"]),
-        *packages,
-        "-c",
-        *cmd,
-    ]
-
-
 # lazy loads list of allowed and static programs
-class Programs:
-    allowed_programs: list[str] | None = None
-    static_programs: list[str] | None = None
+class Packages:
+    allowed_packages: set[str] | None = None
+    static_packages: set[str] | None = None
 
     @classmethod
-    def is_allowed(cls: type["Programs"], program: str) -> bool:
-        if cls.allowed_programs is None:
-            with (Path(__file__).parent / "allowed-programs.json").open() as f:
-                cls.allowed_programs = json.load(f)
-        return program in cls.allowed_programs
+    def ensure_allowed(cls: type["Packages"], package: str) -> None:
+        if cls.allowed_packages is None:
+            with (Path(__file__).parent / "allowed-packages.json").open() as f:
+                cls.allowed_packages = allowed_packages = set(json.load(f))
+        else:
+            allowed_packages = cls.allowed_packages
+
+        if package not in allowed_packages:
+            msg = f"Package not allowed: '{package}', allowed packages are:\n{'\n'.join(allowed_packages)}"
+            raise ClanError(msg)
 
     @classmethod
-    def is_static(cls: type["Programs"], program: str) -> bool:
+    def is_provided(cls: type["Packages"], program: str) -> bool:
         """
-        Determines if a program is statically shipped with this clan distribution
+        Determines if a program is shipped with the clan package.
         """
-        if cls.static_programs is None:
-            cls.static_programs = os.environ.get("CLAN_STATIC_PROGRAMS", "").split(":")
-        return program in cls.static_programs
+        if cls.static_packages is None:
+            cls.static_packages = set(
+                os.environ.get("CLAN_PROVIDED_PACKAGES", "").split(":")
+            )
+        return program in cls.static_packages
 
 
-# Alternative implementation of nix_shell() to replace nix_shell() at some point
 #   Features:
-#     - allow list for programs (need to be specified in allowed-programs.json)
+#     - allow list for programs (need to be specified in allowed-packages.json)
 #     - be abe to compute a closure of all deps for testing
 #     - build clan distributions that ship some or all packages (eg. clan-cli-full)
-def run_cmd(programs: list[str], cmd: list[str]) -> list[str]:
-    for program in programs:
-        if not Programs.is_allowed(program):
-            msg = f"Program not allowed: {program}"
-            raise ClanError(msg)
+def nix_shell(packages: list[str], cmd: list[str]) -> list[str]:
+    for program in packages:
+        Packages.ensure_allowed(program)
     if os.environ.get("IN_NIX_SANDBOX"):
         return cmd
     missing_packages = [
-        f"nixpkgs#{program}" for program in programs if not Programs.is_static(program)
+        f"nixpkgs#{package}"
+        for package in packages
+        if not Packages.is_provided(package)
     ]
     if not missing_packages:
         return cmd

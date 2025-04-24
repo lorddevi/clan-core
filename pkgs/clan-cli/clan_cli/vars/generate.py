@@ -17,7 +17,7 @@ from clan_cli.completions import (
 from clan_cli.errors import ClanError
 from clan_cli.git import commit_files
 from clan_cli.machines.inventory import get_all_machines, get_selected_machines
-from clan_cli.nix import nix_shell, nix_test_store
+from clan_cli.nix import nix_config, nix_shell, nix_test_store
 from clan_cli.vars._types import StoreBase
 
 from .check import check_vars
@@ -86,8 +86,8 @@ def bubblewrap_cmd(generator: str, tmpdir: Path) -> list[str]:
     # fmt: off
     return nix_shell(
         [
-            "nixpkgs#bash",
-            "nixpkgs#bubblewrap",
+            "bash",
+            "bubblewrap",
         ],
         [
             "bwrap",
@@ -209,15 +209,19 @@ def execute_generator(
 
         final_script = generator.final_script()
 
-        if sys.platform == "linux" and bwrap.bubblewrap_works():
-            cmd = bubblewrap_cmd(str(final_script), tmpdir)
+        if sys.platform == "linux":
+            if bwrap.bubblewrap_works():
+                cmd = bubblewrap_cmd(str(final_script), tmpdir)
+            else:
+                if not no_sandbox:
+                    msg = (
+                        f"Cannot safely execute generator {generator.name}: Sandboxing is not available on this system\n"
+                        f"Re-run 'vars generate' with '--no-sandbox' to disable sandboxing"
+                    )
+                    raise ClanError(msg)
+                cmd = ["bash", "-c", str(final_script)]
         else:
-            if not no_sandbox:
-                msg = (
-                    f"Cannot safely execute generator {generator.name}: Sandboxing is not available on this system\n"
-                    f"Re-run with --no-sandbox to disable sandboxing"
-                )
-                raise ClanError(msg)
+            # TODO: implement sandboxing for macOS using sandbox-exec
             cmd = ["bash", "-c", str(final_script)]
         run(cmd, RunOpts(env=env))
         files_to_commit = []
@@ -262,8 +266,6 @@ def execute_generator(
         machine.flake_dir,
         f"Update vars via generator {generator.name} for machine {machine.name}",
     )
-    if len(files_to_commit) > 0:
-        machine.flush_caches()
 
 
 def _ask_prompts(
@@ -485,7 +487,6 @@ def generate_vars(
             was_regenerated |= generate_vars_for_machine(
                 machine, generator_name, regenerate, no_sandbox=no_sandbox
             )
-            machine.flush_caches()
         except Exception as exc:
             errors += [(machine, exc)]
         if len(errors) == 1:
@@ -511,7 +512,23 @@ def generate_command(args: argparse.Namespace) -> None:
         machines = get_all_machines(args.flake, args.option)
     else:
         machines = get_selected_machines(args.flake, args.option, args.machines)
-    generate_vars(machines, args.generator, args.regenerate, no_sandbox=args.no_sandbox)
+
+    # prefetch all vars
+    config = nix_config()
+    system = config["system"]
+    machine_names = [machine.name for machine in machines]
+    # test
+    args.flake.precache(
+        [
+            f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.clan.core.vars.generators.*.validationHash",
+            f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.system.clan.deployment.file",
+        ]
+    )
+    has_changed = generate_vars(
+        machines, args.generator, args.regenerate, no_sandbox=args.no_sandbox
+    )
+    if has_changed:
+        args.flake.invalidate_cache()
 
 
 def register_generate_parser(parser: argparse.ArgumentParser) -> None:

@@ -15,7 +15,7 @@ def start_virtiofsd(socket_path: Path) -> Iterator[None]:
     if shutil.which("newuidmap") is None:
         sandbox = "none"
     virtiofsd = nix_shell(
-        ["nixpkgs#virtiofsd"],
+        ["virtiofsd"],
         [
             "virtiofsd",
             "--socket-path",

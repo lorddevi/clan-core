@@ -1,4 +1,10 @@
-{ config, lib, ... }:
+{
+  _class,
+  options,
+  config,
+  lib,
+  ...
+}:
 {
   options.clan.core = {
     networking = {
@@ -19,7 +25,15 @@
             - root@example.com:2222?IdentityFile=/path/to/private/key&StrictHostKeyChecking=yes
         '';
         default =
-          if config.networking.domain != null then "root@${config.networking.fqdnOrHostName}" else null;
+          if
+            (
+              config.networking.domain != null
+              || options.networking.fqdn.highestPrio < (lib.mkOptionDefault { }).priority
+            )
+          then
+            "root@${config.networking.fqdn}"
+          else
+            null;
         defaultText = lib.literalExpression ''if config.networking.domain is not null then "root@''${config.networking.fqdnOrHostName}" else null'';
         type = lib.types.nullOr lib.types.str;
       };
@@ -96,23 +110,25 @@
       ]
     )
   ];
-  config = lib.mkIf config.clan.core.enableRecommendedDefaults {
-    # conflicts with systemd-resolved
-    networking.useHostResolvConf = false;
+  config = lib.optionalAttrs (_class == "nixos") (
+    lib.mkIf config.clan.core.enableRecommendedDefaults {
+      # conflicts with systemd-resolved
+      networking.useHostResolvConf = false;
 
-    # Allow PMTU / DHCP
-    networking.firewall.allowPing = true;
+      # Allow PMTU / DHCP
+      networking.firewall.allowPing = true;
 
-    # The notion of "online" is a broken concept
-    # https://github.com/systemd/systemd/blob/e1b45a756f71deac8c1aa9a008bd0dab47f64777/NEWS#L13
-    systemd.services.NetworkManager-wait-online.enable = false;
-    systemd.network.wait-online.enable = false;
+      # The notion of "online" is a broken concept
+      # https://github.com/systemd/systemd/blob/e1b45a756f71deac8c1aa9a008bd0dab47f64777/NEWS#L13
+      systemd.services.NetworkManager-wait-online.enable = false;
+      systemd.network.wait-online.enable = false;
 
-    systemd.network.networks."99-ethernet-default-dhcp".networkConfig.MulticastDNS = lib.mkDefault true;
-    systemd.network.networks."99-wireless-client-dhcp".networkConfig.MulticastDNS = lib.mkDefault true;
-    networking.firewall.allowedUDPPorts = [ 5353 ]; # Multicast DNS
+      systemd.network.networks."99-ethernet-default-dhcp".networkConfig.MulticastDNS = lib.mkDefault true;
+      systemd.network.networks."99-wireless-client-dhcp".networkConfig.MulticastDNS = lib.mkDefault true;
+      networking.firewall.allowedUDPPorts = [ 5353 ]; # Multicast DNS
 
-    # Use networkd instead of the pile of shell scripts
-    networking.useNetworkd = lib.mkDefault true;
-  };
+      # Use networkd instead of the pile of shell scripts
+      networking.useNetworkd = lib.mkDefault true;
+    }
+  );
 }

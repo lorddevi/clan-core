@@ -1,4 +1,3 @@
-# NixOS module
 {
   config,
   clan-core,
@@ -10,14 +9,12 @@
 let
   inherit (config)
     directory
-    machines
     pkgsForSystem
     specialArgs
+    inventory
     ;
 
-  inherit (config.clanInternals) inventory;
-
-  inherit (clan-core.lib.inventory) buildInventory;
+  inherit (clan-core.clanLib.inventory) buildInventory;
 
   supportedSystems = [
     "x86_64-linux"
@@ -46,134 +43,36 @@ let
   inventoryClass = (
     buildInventory {
       inherit inventory directory;
+      flakeInputs = config.self.inputs;
     }
   );
 
   moduleSystemConstructor = {
     # TODO: remove default system once we have a hardware-config mechanism
-    nixos =
-      {
-        system ? null,
-        name,
-        pkgs ? null,
-        extraConfig ? { },
-      }:
-      nixpkgs.lib.nixosSystem {
-        modules =
-          let
-            hwConfig = "${directory}/machines/${name}/hardware-configuration.nix";
-            diskoConfig = "${directory}/machines/${name}/disko.nix";
-          in
-          [
-            {
-              # Autoinclude configuration.nix and hardware-configuration.nix
-              imports = builtins.filter builtins.pathExists [
-                "${directory}/machines/${name}/configuration.nix"
-                hwConfig
-                diskoConfig
-              ];
-            }
-            clan-core.nixosModules.clanCore
-            extraConfig
-            (machines.${name} or { })
-            # Inherit the inventory assertions ?
-            # { inherit (mergedInventory) assertions; }
-            { imports = inventoryClass.machines.${name}.machineImports or [ ]; }
-
-            # Import the distribute services
-            { imports = config.clanInternals.distributedServices.allMachines.${name} or [ ]; }
-            (
-              {
-                # Settings
-                clan.core.settings = {
-                  inherit directory;
-                  inherit (config.inventory.meta) name icon;
-
-                  machine = {
-                    inherit name;
-                  };
-                };
-                # Inherited from clan wide settings
-                # TODO: remove these
-
-                networking.hostName = lib.mkDefault name;
-
-                # For vars we need to override the system so we run vars
-                # generators on the machine that runs `clan vars generate`. If a
-                # users is using the `pkgsForSystem`, we don't set
-                # nixpkgs.hostPlatform it would conflict with the `nixpkgs.pkgs`
-                # option.
-                nixpkgs.hostPlatform = lib.mkIf (system != null && (pkgsForSystem system) != null) (
-                  lib.mkForce system
-                );
-              }
-              // lib.optionalAttrs (pkgs != null) { nixpkgs.pkgs = lib.mkForce pkgs; }
-            )
-          ];
-
-        specialArgs = {
-          inherit clan-core;
-        } // specialArgs;
-      };
-
-    darwin =
-      {
-        system ? null,
-        name,
-        pkgs ? null,
-        extraConfig ? { },
-      }:
-      nix-darwin.lib.darwinSystem {
-        modules = [
-          {
-            imports = builtins.filter builtins.pathExists [
-              "${directory}/machines/${name}/configuration.nix"
-            ];
-          }
-          (
-            if !lib.hasAttrByPath [ "darwinModules" "clanCore" ] clan-core then
-              { }
-            else
-              throw "this should import clan-core.darwinModules.clanCore"
-          )
-          extraConfig
-          (machines.${name} or { })
-          # TODO: import inventory when it has support for defining `nix-darwin` modules
-          (
-            {
-              # TODO: set clan-core settings when clan-core has support for `nix-darwin`
-
-              networking.hostName = lib.mkDefault name;
-
-              # For vars we need to override the system so we run vars
-              # generators on the machine that runs `clan vars generate`. If a
-              # users is using the `pkgsForSystem`, we don't set
-              # nixpkgs.hostPlatform it would conflict with the `nixpkgs.pkgs`
-              # option.
-              nixpkgs.hostPlatform = lib.mkIf (system != null && (pkgsForSystem system) != null) (
-                lib.mkForce system
-              );
-            }
-            // lib.optionalAttrs (pkgs != null) { nixpkgs.pkgs = lib.mkForce pkgs; }
-          )
-        ];
-
-        specialArgs = {
-          inherit clan-core;
-        } // specialArgs;
-      };
+    nixos = nixpkgs.lib.nixosSystem;
+    darwin = nix-darwin.lib.darwinSystem;
   };
 
-  allMachines = inventory.machines or { } // machines;
+  allMachines = inventoryClass.machines; # <- inventory.machines <- clan.machines
 
-  machineClass = lib.mapAttrs (name: _: inventory.machineClass.${name} or "nixos") allMachines;
-
-  configurations = lib.mapAttrs (
-    name: _: moduleSystemConstructor.${machineClass.${name}} { inherit name; }
+  machineClasses = lib.mapAttrs (
+    name: _: inventory.machines.${name}.machineClass or "nixos"
   ) allMachines;
 
-  nixosConfigurations = lib.filterAttrs (name: _: machineClass.${name} == "nixos") configurations;
-  darwinConfigurations = lib.filterAttrs (name: _: machineClass.${name} == "darwin") configurations;
+  configurations = lib.mapAttrs (
+    name: _:
+    moduleSystemConstructor.${machineClasses.${name}} {
+      # ATTENTION!: Dont add any modules here.
+      # Add them to 'outputs.moduleForMachine.${name}' instead.
+      modules = [ (config.outputs.moduleForMachine.${name} or { }) ];
+      specialArgs = {
+        inherit clan-core;
+      } // specialArgs;
+    }
+  ) allMachines;
+
+  nixosConfigurations = lib.filterAttrs (name: _: machineClasses.${name} == "nixos") configurations;
+  darwinConfigurations = lib.filterAttrs (name: _: machineClasses.${name} == "darwin") configurations;
 
   # This instantiates NixOS for each system that we support:
   # configPerSystem = <system>.<machine>.nixosConfiguration
@@ -184,28 +83,17 @@ let
       lib.nameValuePair system (
         lib.mapAttrs (
           name: _:
-          moduleSystemConstructor.${machineClass.${name}} {
-            inherit name system;
-            pkgs = pkgsFor.${system};
+          moduleSystemConstructor.${machineClasses.${name}} {
+            modules = [
+              (config.outputs.moduleForMachine.${name} or { })
+              (lib.modules.importApply ./machineModules/overridePkgs.nix {
+                pkgs = pkgsFor.${system};
+              })
+            ];
+            specialArgs = {
+              inherit clan-core;
+            } // specialArgs;
           }
-        ) allMachines
-      )
-    ) supportedSystems
-  );
-
-  configsFuncPerSystem = builtins.listToAttrs (
-    builtins.map (
-      system:
-      lib.nameValuePair system (
-        lib.mapAttrs (
-          name: _: args:
-          moduleSystemConstructor.${machineClass.${name}} (
-            args
-            // {
-              inherit name system;
-              pkgs = pkgsFor.${system};
-            }
-          )
         ) allMachines
       )
     ) supportedSystems
@@ -222,6 +110,43 @@ let
 in
 {
   imports = [
+    {
+      options.outputs.moduleForMachine = lib.mkOption {
+        type = lib.types.attrsOf lib.types.deferredModule;
+      };
+      config.outputs.moduleForMachine = lib.mkMerge [
+        # Create some modules for each machine
+        # These can depend on the 'name' and
+        # everything that can be derived from the machine 'name'
+        # i.e. by looking up the corresponding information in the 'inventory' or 'clan' submodule
+        (lib.mapAttrs (
+          name: v:
+          (
+            { _class, ... }:
+            {
+              imports = [
+                (lib.modules.importApply ./machineModules/forName.nix {
+                  inherit (config.inventory) meta;
+                  inherit
+                    name
+                    directory
+                    ;
+                })
+                # Import the correct 'core' module
+                # We assume either:
+                # - nixosModules (_class = nixos)
+                # - darwinModules (_class = darwin)
+                (lib.optionalAttrs (clan-core ? "${_class}Modules") clan-core."${_class}Modules".clanCore)
+              ] ++ lib.optionals (_class == "nixos") (v.machineImports or [ ]);
+            }
+          )
+        ) inventoryClass.machines)
+
+        # The user can define some machine config here
+        # i.e. 'clan.machines.jon = ...'
+        config.machines
+      ];
+    }
     # Merge the inventory file
     {
       inventory = _: {
@@ -250,16 +175,32 @@ in
     ./computed-tags.nix
   ];
 
+  # Ready to use configurations
+  # These are only shallow wrapping the 'nixosModules' or 'darwinModules' with
+  # lib.nixosSystem
   inherit nixosConfigurations;
   inherit darwinConfigurations;
 
   clanInternals = {
-    moduleSchemas = clan-core.lib.modules.getModulesSchema config.inventory.modules;
-    inherit inventoryClass;
-    distributedServices = clan-core.clanLib.inventory.mapInstances {
-      inherit inventory;
-      flakeInputs = config.self.inputs;
+    # Expose reusable modules these can be imported or wrapped or instantiated
+    # - by the user
+    # - by some test frameworks
+    # IMPORTANT!: It is utterly important that we don't add any logic outside of these modules, as it would get tested.
+    nixosModules = lib.filterAttrs (
+      name: _: inventory.machines.${name}.machineClass or "nixos" == "nixos"
+    ) (config.outputs.moduleForMachine);
+    darwinModules = lib.filterAttrs (
+      name: _: inventory.machines.${name}.machineClass or "nixos" == "darwin"
+    ) (config.outputs.moduleForMachine);
+
+    moduleSchemas = clan-core.clanLib.modules.getModulesSchema {
+      modules = config.inventory.modules;
+      # TODO: make this function system agnostic
+      pkgs = nixpkgs.legacyPackages."x86_64-linux";
+      inherit clan-core;
     };
+    inherit inventoryClass;
+
     # TODO: unify this interface
     # We should have only clan.modules. (consistent with clan.templates)
     inherit (clan-core) clanModules clanLib;
@@ -268,7 +209,7 @@ in
     inherit inventoryFile;
     inventoryValuesPrios =
       # Temporary workaround
-      builtins.removeAttrs (clan-core.lib.values.getPrios { options = inventory.options; })
+      builtins.removeAttrs (clan-core.clanLib.values.getPrios { options = inventory.options; })
         # tags are freeformType which is not supported yet.
         [ "tags" ];
 
@@ -280,18 +221,11 @@ in
 
     # machine specifics
     machines = configsPerSystem;
-    machinesFunc = configsFuncPerSystem;
-    all-machines-json =
-      if !lib.hasAttrByPath [ "darwinModules" "clanCore" ] clan-core then
-        lib.mapAttrs (
-          system: configs:
-          nixpkgs.legacyPackages.${system}.writers.writeJSON "machines.json" (
-            lib.mapAttrs (_: m: m.config.system.clan.deployment.data) (
-              lib.filterAttrs (_n: v: v.class == "nixos") configs
-            )
-          )
-        ) configsPerSystem
-      else
-        throw "remove NixOS filter and support nix-darwin as well";
+    all-machines-json = lib.mapAttrs (
+      system: configs:
+      nixpkgs.legacyPackages.${system}.writers.writeJSON "machines.json" (
+        lib.mapAttrs (_: m: m.config.system.clan.deployment.data) configs
+      )
+    ) configsPerSystem;
   };
 }

@@ -1,5 +1,4 @@
 import argparse
-import importlib
 import json
 import logging
 import os
@@ -22,6 +21,8 @@ from clan_cli.machines.machines import Machine
 from clan_cli.nix import nix_shell
 from clan_cli.qemu.qga import QgaSession
 from clan_cli.qemu.qmp import QEMUMonitorProtocol
+from clan_cli.vars.generate import generate_vars
+from clan_cli.vars.upload import upload_secret_vars
 
 from .inspect import VmConfig, inspect_vm
 from .qemu import qemu_command
@@ -55,9 +56,7 @@ def build_vm(
         nix_options = []
     secrets_dir = get_secrets(machine, tmpdir)
 
-    public_facts_module = importlib.import_module(machine.public_facts_module)
-    public_facts_store = public_facts_module.FactStore(machine=machine)
-    public_facts = public_facts_store.get_all()
+    public_facts = machine.public_facts_store.get_all()
 
     nixos_config_file = machine.build_nix(
         "config.system.clan.vm.create",
@@ -81,12 +80,11 @@ def get_secrets(
     secrets_dir = tmpdir / "secrets"
     secrets_dir.mkdir(parents=True, exist_ok=True)
 
-    secret_facts_module = importlib.import_module(machine.secret_facts_module)
-    secret_facts_store = secret_facts_module.SecretStore(machine=machine)
-
     generate_facts([machine])
+    generate_vars([machine])
 
-    secret_facts_store.upload(secrets_dir)
+    machine.secret_facts_store.upload(secrets_dir)
+    upload_secret_vars(machine, secrets_dir)
     return secrets_dir
 
 
@@ -97,7 +95,7 @@ def prepare_disk(
 ) -> Path:
     disk_img = directory / file_name
     cmd = nix_shell(
-        ["nixpkgs#qemu"],
+        ["qemu"],
         [
             "qemu-img",
             "create",
@@ -280,11 +278,11 @@ def spawn_vm(
             interactive=stdin is None,
         )
 
-        packages = ["nixpkgs#qemu"]
+        packages = ["qemu"]
 
         extra_env = {}
         if vm.graphics and not vm.waypipe.enable:
-            packages.append("nixpkgs#virt-viewer")
+            packages.append("virt-viewer")
             remote_viewer_mimetypes = module_root() / "vms" / "mimetypes"
             extra_env["XDG_DATA_DIRS"] = (
                 f"{remote_viewer_mimetypes}:{os.environ.get('XDG_DATA_DIRS', '')}"

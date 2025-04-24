@@ -86,14 +86,8 @@
       # only adding clanCoreWithVendoredDeps to the nix store is not enough
       templateDerivation = pkgs.closureInfo {
         rootPaths =
-          builtins.attrValues (self.lib.select "clan.templates.clan.*.path" self)
-          ++ builtins.attrValues (self.lib.select "clan.templates.machine.*.path" self);
-
-        # FIXME: As the templates get modified in clanCoreWithVendoredDeps below, we need to add the modified version to the nix store too
-        # However it is not possible (or I don't know how) to add a nix path from a built derivation to the nix store
-        # rootPaths = [
-        #   clanCoreWithVendoredDeps.clan.templates.clan.minimal.path
-        # ];
+          builtins.attrValues (self.clanLib.select "clan.templates.clan.*.path" self)
+          ++ builtins.attrValues (self.clanLib.select "clan.templates.machine.*.path" self);
       };
 
       clanCoreWithVendoredDeps =
@@ -133,14 +127,12 @@
     in
     {
       devShells.clan-cli = pkgs.callPackage ./shell.nix {
-        inherit (self'.packages) clan-cli clan-cli-full;
+        inherit (self'.packages) clan-cli;
         inherit self';
       };
       packages = {
         clan-cli = pkgs.callPackage ./default.nix {
           inherit (inputs) nixpkgs;
-          inherit (self'.packages) classgen;
-          inherit (self'.legacyPackages.schemas) inventory-schema-abstract;
           templateDerivation = templateDerivation;
           pythonRuntime = pkgs.python3;
           clan-core-path = clanCoreWithVendoredDeps;
@@ -151,12 +143,10 @@
         };
         clan-cli-full = pkgs.callPackage ./default.nix {
           inherit (inputs) nixpkgs;
-          inherit (self'.packages) classgen;
-          inherit (self'.legacyPackages.schemas) inventory-schema-abstract;
           clan-core-path = clanCoreWithVendoredDeps;
           templateDerivation = templateDerivation;
           pythonRuntime = pkgs.python3;
-          includedRuntimeDeps = lib.importJSON ./clan_cli/nix/allowed-programs.json;
+          includedRuntimeDeps = lib.importJSON ./clan_cli/nix/allowed-packages.json;
         };
         clan-cli-docs = pkgs.stdenv.mkDerivation {
           name = "clan-cli-docs";
@@ -169,8 +159,6 @@
           ];
 
           installPhase = ''
-            ${self'.packages.classgen}/bin/classgen ${self'.legacyPackages.schemas.inventory-schema-abstract}/schema.json ./clan_cli/inventory/classes.py
-
             python docs.py reference
             mkdir -p $out
             cp -r out/* $out
@@ -188,7 +176,6 @@
           ];
 
           installPhase = ''
-            ${self'.packages.classgen}/bin/classgen ${self'.legacyPackages.schemas.inventory-schema-abstract}/schema.json ./clan_cli/inventory/classes.py
             mkdir -p $out
             # Retrieve python API Typescript types
             python api.py > $out/API.json

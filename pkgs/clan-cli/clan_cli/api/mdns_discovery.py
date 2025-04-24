@@ -90,7 +90,7 @@ def parse_avahi_output(output: str) -> DNSInfo:
 @API.register
 def show_mdns() -> DNSInfo:
     cmd = nix_shell(
-        ["nixpkgs#avahi"],
+        ["avahi"],
         [
             "avahi-browse",
             "--all",

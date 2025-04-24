@@ -140,9 +140,9 @@ def generate_machine_hardware_info(opts: HardwareGenerateOptions) -> HardwareCon
     if host.user != "root":
         config_command.insert(0, "sudo")
 
-    deps = ["nixpkgs#openssh"]
+    deps = ["openssh"]
     if opts.password:
-        deps += ["nixpkgs#sshpass"]
+        deps += ["sshpass"]
 
     cmd = nix_shell(
         deps,

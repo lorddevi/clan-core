@@ -66,7 +66,7 @@ def find_reachable_host(
 
 def qrcode_scan(picture_file: Path) -> str:
     cmd = nix_shell(
-        ["nixpkgs#zbar"],
+        ["zbar"],
         [
             "zbarimg",
             "--quiet",

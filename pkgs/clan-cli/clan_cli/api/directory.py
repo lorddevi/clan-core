@@ -127,7 +127,7 @@ def show_block_devices() -> Blockdevices:
     """
 
     cmd = nix_shell(
-        ["nixpkgs#util-linux"],
+        ["util-linux"],
         [
             "lsblk",
             "--json",

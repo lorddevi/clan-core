@@ -127,7 +127,7 @@ def check_machine_online(
     timeout = opts.timeout if opts and opts.timeout else 20
 
     cmd = nix_shell(
-        ["nixpkgs#util-linux", *(["nixpkgs#openssh"] if hostname else [])],
+        ["util-linux", *(["openssh"] if hostname else [])],
         [
             "ssh",
             *(["-i", f"{opts.keyfile}"] if opts and opts.keyfile else []),

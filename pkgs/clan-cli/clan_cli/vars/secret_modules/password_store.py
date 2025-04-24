@@ -49,7 +49,7 @@ class SecretStore(StoreBase):
         return Path(self.entry_prefix) / self.rel_dir(generator, name)
 
     def _run_pass(self, *args: str, options: RunOpts | None = None) -> CmdOut:
-        cmd = nix_shell(packages=["nixpkgs#pass"], cmd=[self._store_backend, *args])
+        cmd = nix_shell(packages=["pass"], cmd=[self._store_backend, *args])
         return run(cmd, options)
 
     def _set(
@@ -91,7 +91,7 @@ class SecretStore(StoreBase):
         hashes.append(
             run(
                 nix_shell(
-                    ["nixpkgs#git"],
+                    ["git"],
                     [
                         "git",
                         "-C",
@@ -119,7 +119,7 @@ class SecretStore(StoreBase):
                 hashes.append(
                     run(
                         nix_shell(
-                            ["nixpkgs#git"],
+                            ["git"],
                             [
                                 "git",
                                 "-C",

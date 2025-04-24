@@ -106,7 +106,7 @@ def test_generate_public_and_secret_vars(
     my_generator["files"]["my_value"]["secret"] = False
     my_generator["files"]["my_secret"]["secret"] = True
     my_generator["script"] = (
-        "echo -n public > $out/my_value; echo -n secret > $out/my_secret; echo -n non-default > $out/value_with_default"
+        'echo -n public > "$out"/my_value; echo -n secret > "$out"/my_secret; echo -n non-default > "$out"/value_with_default'
     )
 
     my_generator["files"]["value_with_default"]["secret"] = False
@@ -119,7 +119,7 @@ def test_generate_public_and_secret_vars(
     ]
     my_shared_generator["share"] = True
     my_shared_generator["files"]["my_shared_value"]["secret"] = False
-    my_shared_generator["script"] = "echo -n shared > $out/my_shared_value"
+    my_shared_generator["script"] = 'echo -n shared > "$out"/my_shared_value'
 
     dependent_generator = config["clan"]["core"]["vars"]["generators"][
         "dependent_generator"
@@ -128,7 +128,7 @@ def test_generate_public_and_secret_vars(
     dependent_generator["files"]["my_secret"]["secret"] = True
     dependent_generator["dependencies"] = ["my_shared_generator"]
     dependent_generator["script"] = (
-        "cat $in/my_shared_generator/my_shared_value > $out/my_secret"
+        'cat "$in"/my_shared_generator/my_shared_value > "$out"/my_secret'
     )
 
     flake.refresh()
@@ -247,13 +247,13 @@ def test_generate_secret_var_sops_with_default_group(
     first_generator["files"]["my_secret"]["secret"] = True
     first_generator["files"]["my_public"]["secret"] = False
     first_generator["script"] = (
-        "echo hello > $out/my_secret && echo hello > $out/my_public"
+        'echo hello > "$out"/my_secret && echo hello > "$out"/my_public'
     )
     second_generator = config["clan"]["core"]["vars"]["generators"]["second_generator"]
     second_generator["files"]["my_secret"]["secret"] = True
     second_generator["files"]["my_public"]["secret"] = False
     second_generator["script"] = (
-        "echo hello > $out/my_secret && echo hello > $out/my_public"
+        'echo hello > "$out"/my_secret && echo hello > "$out"/my_public'
     )
     flake.refresh()
     monkeypatch.chdir(flake.path)
@@ -335,7 +335,7 @@ def test_generated_shared_secret_sops(
     ]
     shared_generator["share"] = True
     shared_generator["files"]["my_shared_secret"]["secret"] = True
-    shared_generator["script"] = "echo hello > $out/my_shared_secret"
+    shared_generator["script"] = 'echo hello > "$out"/my_shared_secret'
     m2_config = flake.machines["machine2"]
     m2_config["nixpkgs"]["hostPlatform"] = "x86_64-linux"
     m2_config["clan"]["core"]["vars"]["generators"]["my_shared_generator"] = (
@@ -380,14 +380,14 @@ def test_generate_secret_var_password_store(
     # we still have the second one to test `delete_store`:
     my_generator = clan_vars["generators"]["my_generator"]
     my_generator["files"]["my_secret"]["secret"] = True
-    my_generator["script"] = "echo hello > $out/my_secret"
+    my_generator["script"] = 'echo hello > "$out"/my_secret'
     my_generator2 = clan_vars["generators"]["my_generator2"]
     my_generator2["files"]["my_secret2"]["secret"] = True
-    my_generator2["script"] = "echo world > $out/my_secret2"
+    my_generator2["script"] = 'echo world > "$out"/my_secret2'
     my_shared_generator = clan_vars["generators"]["my_shared_generator"]
     my_shared_generator["share"] = True
     my_shared_generator["files"]["my_shared_secret"]["secret"] = True
-    my_shared_generator["script"] = "echo hello > $out/my_shared_secret"
+    my_shared_generator["script"] = 'echo hello > "$out"/my_shared_secret'
     flake.refresh()
     monkeypatch.chdir(flake.path)
     gnupghome = flake.path / "gpg"
@@ -458,7 +458,7 @@ def test_generate_secret_for_multiple_machines(
     machine1_generator["files"]["my_secret"]["secret"] = True
     machine1_generator["files"]["my_value"]["secret"] = False
     machine1_generator["script"] = (
-        "echo machine1 > $out/my_secret && echo machine1 > $out/my_value"
+        'echo machine1 > "$out"/my_secret && echo machine1 > "$out"/my_value'
     )
     machine2_config = flake.machines["machine2"]
     # Test that we can generate secrets for other platforms
@@ -472,7 +472,7 @@ def test_generate_secret_for_multiple_machines(
     machine2_generator["files"]["my_secret"]["secret"] = True
     machine2_generator["files"]["my_value"]["secret"] = False
     machine2_generator["script"] = (
-        "echo machine2 > $out/my_secret && echo machine2 > $out/my_value"
+        'echo machine2 > "$out"/my_secret && echo machine2 > "$out"/my_value'
     )
     flake.refresh()
     monkeypatch.chdir(flake.path)
@@ -535,7 +535,7 @@ def test_prompt(
     my_generator["prompts"]["prompt_persist"]["persist"] = True
 
     my_generator["script"] = (
-        "cat $prompts/prompt1 > $out/line_value; cat $prompts/prompt2 > $out/multiline_value"
+        'cat "$prompts"/prompt1 > "$out"/line_value; cat "$prompts"/prompt2 > "$out"/multiline_value'
     )
     flake.refresh()
     monkeypatch.chdir(flake.path)
@@ -594,7 +594,7 @@ def test_multi_machine_shared_vars(
     shared_generator["files"]["my_secret"]["secret"] = True
     shared_generator["files"]["my_value"]["secret"] = False
     shared_generator["script"] = (
-        "echo $RANDOM > $out/my_value && echo $RANDOM > $out/my_secret"
+        'echo "$RANDOM" > "$out"/my_value && echo "$RANDOM" > "$out"/my_secret'
     )
     # machine 2 is equivalent to machine 1
     flake.machines["machine2"] = machine1_config
@@ -691,26 +691,27 @@ def test_stdout_of_generate(
     flake_with_sops: ClanFlake,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    flake = flake_with_sops
+    flake_ = flake_with_sops
 
-    config = flake.machines["my_machine"]
+    config = flake_.machines["my_machine"]
     config["nixpkgs"]["hostPlatform"] = "x86_64-linux"
     my_generator = config["clan"]["core"]["vars"]["generators"]["my_generator"]
     my_generator["files"]["my_value"]["secret"] = False
-    my_generator["script"] = "echo -n hello > $out/my_value"
+    my_generator["script"] = 'echo -n hello > "$out"/my_value'
     my_secret_generator = config["clan"]["core"]["vars"]["generators"][
         "my_secret_generator"
     ]
     my_secret_generator["files"]["my_secret"]["secret"] = True
-    my_secret_generator["script"] = "echo -n hello > $out/my_secret"
-    flake.refresh()
-    monkeypatch.chdir(flake.path)
+    my_secret_generator["script"] = 'echo -n hello > "$out"/my_secret'
+    flake_.refresh()
+    monkeypatch.chdir(flake_.path)
+    flake = Flake(str(flake_.path))
     from clan_cli.vars.generate import generate_vars_for_machine
 
     # with capture_output as output:
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine(
-            Machine(name="my_machine", flake=Flake(str(flake.path))),
+            Machine(name="my_machine", flake=flake),
             "my_generator",
             regenerate=False,
         )
@@ -720,10 +721,10 @@ def test_stdout_of_generate(
     assert "new: hello" in caplog.text
     caplog.clear()
 
-    set_var("my_machine", "my_generator/my_value", b"world", Flake(str(flake.path)))
+    set_var("my_machine", "my_generator/my_value", b"world", flake)
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine(
-            Machine(name="my_machine", flake=Flake(str(flake.path))),
+            Machine(name="my_machine", flake=flake),
             "my_generator",
             regenerate=True,
         )
@@ -734,7 +735,7 @@ def test_stdout_of_generate(
     # check the output when nothing gets regenerated
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine(
-            Machine(name="my_machine", flake=Flake(str(flake.path))),
+            Machine(name="my_machine", flake=flake),
             "my_generator",
             regenerate=True,
         )
@@ -743,7 +744,7 @@ def test_stdout_of_generate(
     caplog.clear()
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine(
-            Machine(name="my_machine", flake=Flake(str(flake.path))),
+            Machine(name="my_machine", flake=flake),
             "my_secret_generator",
             regenerate=False,
         )
@@ -758,7 +759,7 @@ def test_stdout_of_generate(
     )
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine(
-            Machine(name="my_machine", flake=Flake(str(flake.path))),
+            Machine(name="my_machine", flake=flake),
             "my_secret_generator",
             regenerate=True,
         )
@@ -782,28 +783,29 @@ def test_migration(
     my_service["public"]["my_value"] = {}
     my_service["secret"]["my_secret"] = {}
     my_service["generator"]["script"] = (
-        "echo -n hello > $facts/my_value && echo -n hello > $secrets/my_secret"
+        'echo -n hello > "$facts"/my_value && echo -n hello > "$secrets"/my_secret'
     )
     my_generator = config["clan"]["core"]["vars"]["generators"]["my_generator"]
     my_generator["files"]["my_value"]["secret"] = False
     my_generator["files"]["my_secret"]["secret"] = True
     my_generator["migrateFact"] = "my_service"
-    my_generator["script"] = "echo -n other > $out/my_value"
+    my_generator["script"] = 'echo -n other > "$out"/my_value'
 
     other_service = config["clan"]["core"]["facts"]["services"]["other_service"]
     other_service["secret"]["other_value"] = {}
-    other_service["generator"]["script"] = "echo -n hello > $secrets/other_value"
+    other_service["generator"]["script"] = 'echo -n hello > "$secrets"/other_value'
     other_generator = config["clan"]["core"]["vars"]["generators"]["other_generator"]
     # the var to migrate to is mistakenly marked as not secret (migration should fail)
     other_generator["files"]["other_value"]["secret"] = False
     other_generator["migrateFact"] = "my_service"
-    other_generator["script"] = "echo -n value-from-vars > $out/other_value"
+    other_generator["script"] = 'echo -n value-from-vars > "$out"/other_value'
 
     flake.refresh()
     monkeypatch.chdir(flake.path)
     cli.run(["facts", "generate", "--flake", str(flake.path), "my_machine"])
     with caplog.at_level(logging.INFO):
         cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
+
     assert "Migrated var my_generator/my_value" in caplog.text
     assert "Migrated secret var my_generator/my_secret" in caplog.text
     in_repo_store = in_repo.FactStore(
@@ -837,12 +839,12 @@ def test_fails_when_files_are_left_from_other_backend(
         "my_secret_generator"
     ]
     my_secret_generator["files"]["my_secret"]["secret"] = True
-    my_secret_generator["script"] = "echo hello > $out/my_secret"
+    my_secret_generator["script"] = 'echo hello > "$out"/my_secret'
     my_value_generator = config["clan"]["core"]["vars"]["generators"][
         "my_value_generator"
     ]
     my_value_generator["files"]["my_value"]["secret"] = False
-    my_value_generator["script"] = "echo hello > $out/my_value"
+    my_value_generator["script"] = 'echo hello > "$out"/my_value'
     flake.refresh()
     monkeypatch.chdir(flake.path)
     for generator in ["my_secret_generator", "my_value_generator"]:
@@ -902,7 +904,7 @@ def test_invalidation(
     config["nixpkgs"]["hostPlatform"] = "x86_64-linux"
     my_generator = config["clan"]["core"]["vars"]["generators"]["my_generator"]
     my_generator["files"]["my_value"]["secret"] = False
-    my_generator["script"] = "echo -n $RANDOM > $out/my_value"
+    my_generator["script"] = 'echo -n "$RANDOM" > "$out"/my_value'
     flake.refresh()
     monkeypatch.chdir(flake.path)
     cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
@@ -940,26 +942,31 @@ def test_dynamic_invalidation(
 ) -> None:
     gen_prefix = "config.clan.core.vars.generators"
 
-    machine = Machine(name="my_machine", flake=Flake(str(flake.path)))
+    clan_flake = Flake(str(flake.path))
+    machine = Machine(name="my_machine", flake=clan_flake)
 
     config = flake.machines[machine.name]
     config["nixpkgs"]["hostPlatform"] = "x86_64-linux"
 
     my_generator = config["clan"]["core"]["vars"]["generators"]["my_generator"]
     my_generator["files"]["my_value"]["secret"] = False
-    my_generator["script"] = "echo -n $RANDOM > $out/my_value"
+    my_generator["script"] = 'echo -n "$RANDOM" > "$out"/my_value'
 
     dependent_generator = config["clan"]["core"]["vars"]["generators"][
         "dependent_generator"
     ]
     dependent_generator["files"]["my_value"]["secret"] = False
     dependent_generator["dependencies"] = ["my_generator"]
-    dependent_generator["script"] = "echo -n $RANDOM > $out/my_value"
+    dependent_generator["script"] = 'echo -n "$RANDOM" > "$out"/my_value'
 
     flake.refresh()
 
     # this is an abuse
     custom_nix = flake.path / "machines" / machine.name / "hardware-configuration.nix"
+    # Set the validation such that we have a ValidationHash
+    # The validationHash changes every time, if the my_generator.files.my_value.value changes
+    # So every time we re-generate, the dependent_generator should also re-generate.
+    # This however is the case anyways. So i dont understand why we have validationHash here.
     custom_nix.write_text(
         """
         { config, ... }: let
@@ -971,27 +978,34 @@ def test_dynamic_invalidation(
     )
 
     flake.refresh()
-    machine.flush_caches()
+    clan_flake.invalidate_cache()
     monkeypatch.chdir(flake.path)
 
     # before generating, dependent generator validation should be empty; see bogus hardware-configuration.nix above
     # we have to avoid `*.files.value` in this initial select because the generators haven't been run yet
+    # Generators 0: The initial generators before any 'vars generate'
     generators_0 = machine.eval_nix(f"{gen_prefix}.*.{{validationHash}}")
     assert generators_0["dependent_generator"]["validationHash"] is None
 
     # generate both my_generator and (the dependent) dependent_generator
     cli.run(["vars", "generate", "--flake", str(flake.path), machine.name])
-    machine.flush_caches()
+    clan_flake.invalidate_cache()
 
     # after generating once, dependent generator validation should be set
+    # Generators_1: The generators after the first 'vars generate'
     generators_1 = machine.eval_nix(gen_prefix)
     assert generators_1["dependent_generator"]["validationHash"] is not None
 
-    # after generating once, neither generator should want to run again because `clan vars generate` should have re-evaluated the dependent generator's validationHash after executing the parent generator but before executing the dependent generator
+    # @tangential: after generating once, neither generator should want to run again because `clan vars generate` should have re-evaluated the dependent generator's validationHash after executing the parent generator but before executing the dependent generator
     # this ensures that validation can depend on parent generators while still only requiring a single pass
+    #
+    # @hsjobeki: The above sentence is incorrect we don't re-evaluate in between generator runs.
+    # Otherwise we would need to evaluate all machines N-times. Resulting in M*N evaluations each beeing very expensive.
+    # Machine evaluation is highly expensive .
+    # The generator will thus run again, and produce a different result in the second run.
     cli.run(["vars", "generate", "--flake", str(flake.path), machine.name])
-    machine.flush_caches()
-
+    clan_flake.invalidate_cache()
+    # Generators_2: The generators after the second 'vars generate'
     generators_2 = machine.eval_nix(gen_prefix)
     assert (
         generators_1["dependent_generator"]["validationHash"]
@@ -1001,7 +1015,10 @@ def test_dynamic_invalidation(
         generators_1["my_generator"]["files"]["my_value"]["value"]
         == generators_2["my_generator"]["files"]["my_value"]["value"]
     )
+    # The generator value will change on the second run. Because the validationHash changes after the generation.
+    # Previously: it changed during generation because we would re-evaluate the flake N-times after each generator was settled.
+    # Due to performance reasons, we cannot do this anymore
     assert (
         generators_1["dependent_generator"]["files"]["my_value"]["value"]
-        == generators_2["dependent_generator"]["files"]["my_value"]["value"]
+        != generators_2["dependent_generator"]["files"]["my_value"]["value"]
     )

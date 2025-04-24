@@ -28,6 +28,7 @@ let
     }:
     let
       evaled = lib.evalModules {
+        class = "nixos";
         modules = [
           (baseModule { inherit pkgs; })
           {
@@ -74,7 +75,7 @@ let
           roles =
             if builtins.elem "inventory" frontmatter.features or [ ] then
               assert lib.isPath module;
-              clan-core.lib.modules.getRoles "Documentation: inventory.modules" allModules moduleName
+              clan-core.clanLib.modules.getRoles "Documentation: inventory.modules" allModules moduleName
             else
               [ ];
         in
@@ -83,6 +84,7 @@ let
             name = role;
             value =
               (lib.evalModules {
+                class = "nixos";
                 modules = [
                   (baseModule { inherit pkgs; })
                   clan-core.nixosModules.clanCore

@@ -19,7 +19,7 @@ class SecretStore(SecretStoreBase):
     ) -> Path | None:
         subprocess.run(
             nix_shell(
-                ["nixpkgs#pass"],
+                ["pass"],
                 ["pass", "insert", "-m", f"machines/{self.machine.name}/{name}"],
             ),
             input=value,
@@ -30,7 +30,7 @@ class SecretStore(SecretStoreBase):
     def get(self, service: str, name: str) -> bytes:
         return subprocess.run(
             nix_shell(
-                ["nixpkgs#pass"],
+                ["pass"],
                 ["pass", "show", f"machines/{self.machine.name}/{name}"],
             ),
             check=True,
@@ -52,7 +52,7 @@ class SecretStore(SecretStoreBase):
         hashes.append(
             subprocess.run(
                 nix_shell(
-                    ["nixpkgs#git"],
+                    ["git"],
                     [
                         "git",
                         "-C",
@@ -72,7 +72,7 @@ class SecretStore(SecretStoreBase):
                 hashes.append(
                     subprocess.run(
                         nix_shell(
-                            ["nixpkgs#git"],
+                            ["git"],
                             [
                                 "git",
                                 "-C",

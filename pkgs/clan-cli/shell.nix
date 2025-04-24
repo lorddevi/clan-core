@@ -2,7 +2,6 @@
   lib,
   nix-unit,
   clan-cli,
-  clan-cli-full,
   mkShell,
   ruff,
   self',
@@ -25,8 +24,8 @@ mkShell {
 
   inputsFrom = [ self'.devShells.default ];
 
-  CLAN_STATIC_PROGRAMS = lib.concatStringsSep ":" (
-    lib.attrNames clan-cli-full.passthru.runtimeDependenciesMap
+  CLAN_PROVIDED_PACKAGES = lib.concatStringsSep ":" (
+    lib.attrNames clan-cli.passthru.runtimeDependenciesMap
   );
 
   shellHook = ''

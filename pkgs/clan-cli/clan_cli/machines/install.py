@@ -145,24 +145,19 @@ def install_machine(opts: InstallOptions) -> None:
             # nix copy does not support tor socks proxy
             # cmd.append("--ssh-option")
             # cmd.append("ProxyCommand=nc -x 127.0.0.1:9050 -X 5 %h %p")
-            run(
-                nix_shell(
-                    [
-                        "nixpkgs#nixos-anywhere",
-                        "nixpkgs#tor",
-                    ],
-                    ["torify", *cmd],
-                ),
-                RunOpts(log=Log.BOTH, prefix=machine.name, needs_user_terminal=True),
+            cmd = nix_shell(
+                [
+                    "nixos-anywhere",
+                    "tor",
+                ],
+                ["torify", *cmd],
             )
         else:
-            run(
-                nix_shell(
-                    ["nixpkgs#nixos-anywhere"],
-                    cmd,
-                ),
-                RunOpts(log=Log.BOTH, prefix=machine.name, needs_user_terminal=True),
+            cmd = nix_shell(
+                ["nixos-anywhere"],
+                cmd,
             )
+        run(cmd, RunOpts(log=Log.BOTH, prefix=machine.name, needs_user_terminal=True))
 
 
 def install_command(args: argparse.Namespace) -> None:
@@ -171,8 +166,11 @@ def install_command(args: argparse.Namespace) -> None:
         machine = Machine(name=args.machine, flake=args.flake, nix_options=args.option)
         use_tor = False
 
+        if machine._class_ == "darwin":
+            msg = "Installing macOS machines is not yet supported"
+            raise ClanError(msg)
+
         if args.flake is None:
-            #
             msg = "Could not find clan flake toplevel directory"
             raise ClanError(msg)
 

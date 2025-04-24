@@ -5,13 +5,14 @@ import re
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
+from clan_cli.cmd import Log, RunOpts, run_no_stdout
 from clan_cli.errors import ClanCmdError, ClanError
 from clan_cli.facts import public_modules as facts_public_modules
 from clan_cli.facts import secret_modules as facts_secret_modules
 from clan_cli.flake import Flake
-from clan_cli.nix import nix_config, nix_test_store
+from clan_cli.nix import nix_config, nix_eval, nix_test_store
 from clan_cli.ssh.host import Host
 from clan_cli.ssh.host_key import HostKeyCheck
 from clan_cli.ssh.parse import parse_deployment_address
@@ -37,7 +38,7 @@ class Machine:
         return f"{self.flake}#{self.name}"
 
     def flush_caches(self) -> None:
-        self.flake.prefetch()
+        self.flake.invalidate_cache()
 
     def __str__(self) -> str:
         return f"Machine(name={self.name}, flake={self.flake})"
@@ -62,7 +63,7 @@ class Machine:
     def _class_(self) -> str:
         try:
             return self.flake.select(
-                f"clanInternals.inventory.machineClass.{self.name}"
+                f"clanInternals.inventory.machines.{self.name}.machineClass"
             )
         except ClanCmdError as e:
             if re.search(f"error: attribute '{self.name}' missing", e.cmd.stderr):
@@ -93,50 +94,24 @@ class Machine:
             )
         return val
 
-    @property
-    def secret_facts_module(
-        self,
-    ) -> Literal[
-        "clan_cli.facts.secret_modules.sops",
-        "clan_cli.facts.secret_modules.vm",
-        "clan_cli.facts.secret_modules.password_store",
-    ]:
-        return self.deployment["facts"]["secretModule"]
-
-    @property
-    def public_facts_module(
-        self,
-    ) -> Literal[
-        "clan_cli.facts.public_modules.in_repo", "clan_cli.facts.public_modules.vm"
-    ]:
-        return self.deployment["facts"]["publicModule"]
-
     @cached_property
     def secret_facts_store(self) -> facts_secret_modules.SecretStoreBase:
-        module = importlib.import_module(self.secret_facts_module)
+        module = importlib.import_module(self.deployment["facts"]["secretModule"])
         return module.SecretStore(machine=self)
 
     @cached_property
     def public_facts_store(self) -> facts_public_modules.FactStoreBase:
-        module = importlib.import_module(self.public_facts_module)
+        module = importlib.import_module(self.deployment["facts"]["publicModule"])
         return module.FactStore(machine=self)
-
-    @property
-    def secret_vars_module(self) -> str:
-        return self.deployment["vars"]["secretModule"]
-
-    @property
-    def public_vars_module(self) -> str:
-        return self.deployment["vars"]["publicModule"]
 
     @cached_property
     def secret_vars_store(self) -> StoreBase:
-        module = importlib.import_module(self.secret_vars_module)
+        module = importlib.import_module(self.deployment["vars"]["secretModule"])
         return module.SecretStore(machine=self)
 
     @cached_property
     def public_vars_store(self) -> StoreBase:
-        module = importlib.import_module(self.public_vars_module)
+        module = importlib.import_module(self.deployment["vars"]["publicModule"])
         return module.FactStore(machine=self)
 
     @property
@@ -196,9 +171,29 @@ class Machine:
             meta={"machine": self, "target_host": self.target_host},
         )
 
+    @cached_property
+    def deploy_as_root(self) -> bool:
+        if self._class_ == "nixos":
+            return True
+
+        # Currently nix-darwin HEAD requires you to deploy as a non-root user
+        # however there is a soon to be merged PR that requires deployment
+        # as root to match NixOS: https://github.com/nix-darwin/nix-darwin/pull/1341
+        return json.loads(
+            run_no_stdout(
+                nix_eval(
+                    [
+                        f"{self.flake}#darwinConfigurations.{self.name}.options.system",
+                        "--apply",
+                        "system: system ? primaryUser",
+                    ]
+                ),
+                RunOpts(log=Log.NONE),
+            ).stdout.strip()
+        )
+
     def nix(
         self,
-        method: Literal["eval", "build"],
         attr: str,
         nix_options: list[str] | None = None,
     ) -> Any:
@@ -235,7 +230,7 @@ class Machine:
         if nix_options is None:
             nix_options = []
 
-        return self.nix("eval", attr, nix_options)
+        return self.nix(attr, nix_options)
 
     def build_nix(
         self,
@@ -254,7 +249,7 @@ class Machine:
         if nix_options is None:
             nix_options = []
 
-        output = self.nix("build", attr, nix_options)
+        output = self.nix(attr, nix_options)
         output = Path(output)
         if tmp_store := nix_test_store():
             output = tmp_store.joinpath(*output.parts[1:])

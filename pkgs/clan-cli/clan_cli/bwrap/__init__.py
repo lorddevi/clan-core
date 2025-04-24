@@ -15,8 +15,8 @@ def _bubblewrap_works() -> bool:
     # fmt: off
     cmd = nix_shell(
         [
-            "nixpkgs#bash",
-            "nixpkgs#bubblewrap",
+            "bash",
+            "bubblewrap",
         ],
         [
             "bwrap",

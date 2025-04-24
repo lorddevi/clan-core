@@ -1,4 +1,5 @@
 {
+  _class,
   lib,
   config,
   pkgs,
@@ -9,18 +10,22 @@ let
   submodule =
     module:
     submoduleWith {
+      class = _class;
       specialArgs.pkgs = pkgs;
       modules = [ module ];
     };
 in
 {
-  imports = [
-    ./public/in_repo.nix
-    ./secret/fs.nix
-    ./secret/password-store.nix
-    ./secret/sops
-    ./secret/vm.nix
-  ];
+  imports =
+    [
+      ./public/in_repo.nix
+      ./secret/fs.nix
+      ./secret/sops
+      ./secret/vm.nix
+    ]
+    ++ lib.optionals (_class == "nixos") [
+      ./secret/password-store.nix
+    ];
   options.clan.core.vars = lib.mkOption {
     description = ''
       Generated Variables
@@ -35,35 +40,7 @@ in
   };
 
   config.system.clan.deployment.data = {
-    vars = {
-      generators = lib.flip lib.mapAttrs config.clan.core.vars.generators (
-        _name: generator: {
-          inherit (generator)
-            name
-            dependencies
-            validationHash
-            migrateFact
-            share
-            prompts
-            ;
-
-          files = lib.flip lib.mapAttrs generator.files (
-            _name: file: {
-              inherit (file)
-                name
-                owner
-                group
-                mode
-                deploy
-                secret
-                neededFor
-                ;
-            }
-          );
-        }
-      );
-      inherit (config.clan.core.vars.settings) secretModule publicModule;
-    };
+    vars = config.clan.core.vars._serialized;
     inherit (config.clan.core.networking) targetHost buildHost;
     inherit (config.clan.core.deployment) requireExplicitUpdate;
   };

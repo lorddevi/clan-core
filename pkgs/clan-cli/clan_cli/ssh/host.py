@@ -38,13 +38,15 @@ class Host:
     def __post_init__(self) -> None:
         if not self.command_prefix:
             self.command_prefix = self.host
+        if not self.user:
+            self.user = "root"
 
     def __str__(self) -> str:
         return self.target
 
     @property
     def target(self) -> str:
-        return f"{self.user or 'root'}@{self.host}"
+        return f"{self.user}@{self.host}"
 
     @classmethod
     def from_host(cls, host: "Host") -> "Host":
@@ -186,7 +188,7 @@ class Host:
         packages = []
         password_args = []
         if password:
-            packages.append("nixpkgs#sshpass")
+            packages.append("sshpass")
             password_args = [
                 "sshpass",
                 "-p",
@@ -205,7 +207,7 @@ class Host:
             ssh_opts.extend(["-i", self.key])
 
         if tor_socks:
-            packages.append("nixpkgs#netcat")
+            packages.append("netcat")
             ssh_opts.append("-o")
             ssh_opts.append("ProxyCommand=nc -x 127.0.0.1:9050 -X 5 %h %p")
 

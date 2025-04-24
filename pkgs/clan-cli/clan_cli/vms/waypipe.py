@@ -30,7 +30,7 @@ def start_waypipe(cid: int | None, title_prefix: str) -> Iterator[None]:
         yield
         return
     waypipe = nix_shell(
-        ["nixpkgs#waypipe"],
+        ["waypipe"],
         [
             "waypipe",
             "--vsock",

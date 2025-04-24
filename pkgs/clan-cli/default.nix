@@ -12,8 +12,6 @@
   clan-core-path,
   nixpkgs,
   includedRuntimeDeps,
-  inventory-schema-abstract,
-  classgen,
   pythonRuntime,
   templateDerivation,
 }:
@@ -39,7 +37,7 @@ let
   # load nixpkgs runtime dependencies from a json file
   # This file represents an allow list at the same time that is checked by the run_cmd
   #   implementation in nix.py
-  allDependencies = lib.importJSON ./clan_cli/nix/allowed-programs.json;
+  allDependencies = lib.importJSON ./clan_cli/nix/allowed-packages.json;
   generateRuntimeDependenciesMap =
     deps:
     lib.filterAttrs (_: pkg: !pkg.meta.unsupported or false) (lib.genAttrs deps (name: pkgs.${name}));
@@ -59,18 +57,14 @@ let
     chmod -R +w $out
     ln -sf ${nixpkgs'} $out/clan_cli/nixpkgs
     cp -r ${../../templates} $out/clan_cli/templates
-
-    ${classgen}/bin/classgen ${inventory-schema-abstract}/schema.json $out/clan_cli/inventory/classes.py
   '';
 
   # Create a custom nixpkgs for use within the project
   nixpkgs' =
     runCommand "nixpkgs"
       {
-        nativeBuildInputs = [
-          # old nix version doesn't support --flake flag
-          (if lib.versionAtLeast nix.version "2.24" then nix else nixVersions.latest)
-        ];
+        # Not all versions have `nix flake update --flake` option
+        nativeBuildInputs = [ nixVersions.stable ];
       }
       ''
         mkdir $out
@@ -113,7 +107,7 @@ pythonRuntime.pkgs.buildPythonApplication {
     clan-core-path
 
     "--set"
-    "CLAN_STATIC_PROGRAMS"
+    "CLAN_PROVIDED_PACKAGES"
     (lib.concatStringsSep ":" (lib.attrNames bundledRuntimeDependenciesMap))
   ];
 
@@ -141,7 +135,6 @@ pythonRuntime.pkgs.buildPythonApplication {
                 templateDerivation
               ];
             };
-
           }
           ''
             set -u -o pipefail
@@ -171,14 +164,7 @@ pythonRuntime.pkgs.buildPythonApplication {
             buildInputs = [
               pkgs.bash
               pkgs.coreutils
-              # looks like Nix 2.26 fixes the profile creation race condition we were running into on Nix 2.24
-              # Switch this back to `pkgs.nix` when `pkgs.nix` is Nix 2.26+
-              (
-                assert
-                  lib.versionOlder pkgs.nix.version "2.26"
-                  && lib.versionAtLeast pkgs.nixVersions.latest.version "2.26";
-                pkgs.nixVersions.latest
-              )
+              pkgs.nix
             ];
             closureInfo = pkgs.closureInfo {
               rootPaths = [
@@ -188,6 +174,7 @@ pythonRuntime.pkgs.buildPythonApplication {
                 pkgs.jq.dev
                 pkgs.stdenv
                 pkgs.stdenvNoCC
+                pkgs.shellcheck-minimal
               ];
             };
           }
@@ -212,7 +199,7 @@ pythonRuntime.pkgs.buildPythonApplication {
             # limit build cores to 16
             jobs="$((NIX_BUILD_CORES>16 ? 16 : NIX_BUILD_CORES))"
 
-            python -m pytest -m "not impure and with_core" ./clan_cli/tests -n $jobs
+            python -m pytest -m "not impure and with_core" ./clan_cli -n $jobs
             touch $out
           '';
     };
