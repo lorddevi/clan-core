@@ -230,9 +230,9 @@ in
                       default = "root";
                     };
                     mode = lib.mkOption {
-                      type = lib.types.strMatching "^[0-7]{3}$";
-                      description = "The unix file mode of the file. Must be a 3-digit octal number.";
-                      default = "400";
+                      type = lib.types.strMatching "^[0-7]{4}$";
+                      description = "The unix file mode of the file. Must be a 4-digit octal number.";
+                      default = "0400";
                     };
                     value =
                       lib.mkOption {
