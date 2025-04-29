@@ -1,17 +1,18 @@
+import vars_interface
+
 from typing import Any
 
 from . import (
     config,
-    interface,
 )
 
 
-class MachineSecrets(interface.MachineSecrets):
+class MachineSecrets(vars_interface.MachineSecrets):
     def __init__(
         self,
         cfg: config.Config,
         machine: str,
-        generators_by_name: dict[str, interface.VarGenerator],
+        generators_by_name: dict[str, vars_interface.VarGenerator],
     ) -> None:
         self.cfg = cfg
         self.machine = machine
@@ -22,7 +23,7 @@ class MachineSecrets(interface.MachineSecrets):
         cls,
         settings: dict[str, Any],
         machine: str,
-        generators_by_name: dict[str, interface.VarGenerator],
+        generators_by_name: dict[str, vars_interface.VarGenerator],
     ) -> "MachineSecrets":
         return cls(config.from_dict(settings), machine, generators_by_name)
 

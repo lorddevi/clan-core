@@ -1,12 +1,15 @@
-# This module is meant to be part of some other package
-# shared by clan and the ADR-7 plugins.
-#
-# We might define some exceptions here too.
-
 import abc
 import dataclasses
 import enum
 from typing import Any, NamedTuple
+
+__all__ = (
+    "MachineSecrets",
+    "UpdateStatus",
+    "Var",
+    "VarGenerator",
+    "VarKey",
+)
 
 
 @dataclasses.dataclass(frozen=True)

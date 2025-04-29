@@ -44,7 +44,7 @@ in
             or "/no-such-path"
       );
     };
-    adr-7.secretStore.pythonModule = "sops_vars.plugin";
+    adr-7.secretStore.pythonModule = "vars_sops.plugin";
     secretModule = "clan_cli.vars.secret_modules.adr_7";
   };
 

@@ -16,11 +16,15 @@
   pythonRuntime,
   setupNixInNix,
   templateDerivation,
+  vars-interface,
+  vars-sops,
 }:
 let
   pyDeps = ps: [
     ps.argcomplete # Enables shell completions
-    ps.click
+
+    vars-interface
+    vars-sops
   ];
   devDeps = ps: [
     ps.ipython

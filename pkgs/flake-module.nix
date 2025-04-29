@@ -11,6 +11,8 @@
     ./clan-core-flake/flake-module.nix
     ./clan-app/flake-module.nix
     ./testing/flake-module.nix
+    ./vars-interface/flake-module.nix
+    ./vars-sops/flake-module.nix
   ];
 
   perSystem =
