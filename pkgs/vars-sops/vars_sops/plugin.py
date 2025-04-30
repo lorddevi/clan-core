@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import vars_interface
 
 from typing import Any
@@ -7,7 +9,7 @@ from . import (
 )
 
 
-class MachineSecrets(vars_interface.MachineSecrets):
+class Backend(vars_interface.Backend):
     def __init__(
         self,
         cfg: config.Config,
@@ -24,7 +26,7 @@ class MachineSecrets(vars_interface.MachineSecrets):
         settings: dict[str, Any],
         machine: str,
         generators_by_name: dict[str, vars_interface.VarGenerator],
-    ) -> "MachineSecrets":
+    ) -> vars_interface.Backend:
         return cls(config.from_dict(settings), machine, generators_by_name)
 
     @property

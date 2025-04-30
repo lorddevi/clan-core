@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 import abc
 import dataclasses
 import enum
 from typing import Any, NamedTuple
 
 __all__ = (
-    "MachineSecrets",
+    "Backend",
     "UpdateStatus",
     "Var",
     "VarGenerator",
@@ -42,7 +44,7 @@ class UpdateStatus(enum.Enum):
     NO_CHANGES = enum.auto()
 
 
-class MachineSecrets(abc.ABC):
+class Backend(abc.ABC):
     @classmethod
     @abc.abstractmethod
     def configure(
@@ -50,7 +52,7 @@ class MachineSecrets(abc.ABC):
         settings: dict[str, Any],
         machine: str,
         generators_by_name: dict[str, VarGenerator],
-    ) -> "MachineSecrets":
+    ) -> Backend:
         pass
 
     @property

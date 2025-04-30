@@ -19,7 +19,7 @@ class SecretStore(StoreBase):  # Adapter/proxy to the ADR-7 store interface
         self.machine = machine
 
         adr_7_config = machine.deployment["vars"]["adr-7"]["secretStore"]
-        plugin = importlib.import_module(adr_7_config["pythonModule"]).MachineSecrets
+        plugin = importlib.import_module(adr_7_config["pythonModule"]).Backend
         generators_by_name: dict[str, vars_interface.VarGenerator] = {}
         for generator in machine.vars_generators():
             files_by_name: dict[str, vars_interface.Var] = {}
@@ -39,7 +39,7 @@ class SecretStore(StoreBase):  # Adapter/proxy to the ADR-7 store interface
                 files=files_by_name,
                 share=generator.share,
             )
-        self._adr_7_impl: vars_interface.MachineSecrets = plugin.configure(
+        self._adr_7_impl: vars_interface.Backend = plugin.configure(
             adr_7_config["settings"],
             machine.name,
             generators_by_name,
