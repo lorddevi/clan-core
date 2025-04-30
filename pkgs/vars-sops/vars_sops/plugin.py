@@ -32,3 +32,22 @@ class Backend(vars_interface.Backend):
     @property
     def backend_name(self) -> str:
         return "sops-vars"
+
+    def exists(self, var_key: vars_interface.VarKey) -> bool:
+        return False
+
+    def get(self, var_key: vars_interface.VarKey) -> bytes:
+        return b""
+
+    def set(
+        self,
+        var_key: vars_interface.VarKey,
+        value: bytes,
+    ) -> vars_interface.UpdateStatus:
+        return vars_interface.UpdateStatus.NO_CHANGES
+
+    def delete(self, var_key: vars_interface.VarKey) -> None:
+        return None
+
+    def delete_all(self) -> None:
+        return None

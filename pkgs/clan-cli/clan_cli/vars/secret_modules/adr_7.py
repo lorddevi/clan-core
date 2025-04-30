@@ -58,10 +58,10 @@ class SecretStore(StoreBase):  # Adapter/proxy to the ADR-7 store interface
         var: Var,
         value: bytes,
     ) -> Path | None:
-        pass
+        self._adr_7_impl.set(vars_interface.VarKey(generator.name, var.name), value)
 
     def exists(self, generator: Generator, name: str) -> bool:
-        return self._adr_7_impl.exist(vars_interface.VarKey(generator.name, name))
+        return self._adr_7_impl.exists(vars_interface.VarKey(generator.name, name))
 
     @property
     def is_secret_store(self) -> bool:
@@ -82,7 +82,7 @@ class SecretStore(StoreBase):  # Adapter/proxy to the ADR-7 store interface
         return None
 
     def delete(self, generator: Generator, name: str) -> Iterable[Path]:
-        self._adr_7_impl.delete(vars_interface.VarKey(generator, name))
+        self._adr_7_impl.delete(vars_interface.VarKey(generator.name, name))
         return []
 
     def delete_store(self) -> Iterable[Path]:
