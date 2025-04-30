@@ -29,25 +29,61 @@ Clan implements it in its Python CLI by:
 1. A CRUD interface (`StoreBase`), used to implement secret storage, and upload (*vars backend*);
 1. A NixOS module for each *vars backend* implementation.
 
-The two main vars backend in Clan are `sops-nix` and `pass`.
+The two main vars backends in Clan are `sops-nix` and `pass`. In its current implementation, `StoreBase` is an interface in principle only: it currently has a lot of implementation dependant code, which needs to be cleaned up.
+
+A vars backend may need some configuration data defined as a NixOS configuration. For example, the `pass` backend exposes [an option] to select which pass implementation to use (PGP or AGE based). Likewise, the `sops-nix` backend could benefit from the ability to set the path where the sops files hierarchy actually resides, this would allow people to keep their sops-vars outside of their clan repository. This important to avoid leaking metadata such as the name of your users. A generic approach to configure vars backends would be useful.
+
+[an option]: https://git.clan.lol/clan/clan-core/src/commit/2ea4bd059cf0efa347be88975698fca6552c74d8/nixosModules/clanCore/vars/settings-opts.nix#L18-L27
 
 ## Decision
 
-TBD:
+To strongly decouple vars backends from Clan, I propose that we move the CRUD interface (`StoreBase`) in an independent package. Implementations of the CRUD interface ("vars backends") would depend on the interface package, and clan could depend on both the interface, and vars backends.
 
-- Explain new ADR-7 vars settings interface;
-- Explain new ADR-7 StoreBase interface;
-- Explain new ADR-7 related python packages in clan-core;
-- Detail migration and deprecation paths.
+To implement this ADR incrementally, I propose that we introduce an "adr-7" namespace within the existing vars interface, and an "adr-7" vars backend for the existing `StoreBase` interface. This "adr-7" vars backend acts as a proxy to the new implementations. Namespacing allows us to have the new and old implementation coexist. When the new implementation is ready we can set a deprecation policy, for both the old implementation and the "adr-7" namespace scaffolding.
+
+### Changes to the vars settings interface
+
+Nesting and grouping is introduced to `settings` in the vars Nix interface:
+
+- The `secretStore` option becomes an attrset that regroups:
+ - The enum to select a backend implementation;
+ - The import path for the python module backend implementation;
+ - A new `settings`[^settings] [RFC 42] style submodule that allows vars backends to be configured generically;
+- The `passBackend` option is removed, now that it can be passed through `secretStore.settings`;
+- A symmetrical approach is taken for `publicStore`.
+
+### Changes to the `StoreBase` interface
+
+The `StoreBase` interface is moved into a package called `vars-interface`, and renamed to `Backend` (`vars_interface.Backend`).
+
+The `Backend` interface is accompanied by the classes `Var` and `VarGenerator`, which are like the `Var` and `Generator` classes in `clan_cli` except they only define the required data fields for a `Backend` implementation. The pair of strings generator name and var name, are consolidated into a named tuple `VarKey`, this makes the methods signatures of the `Backend` interface more readable.
+
+Notes:
+
+- I am still undecided on some names, e.g. `vars_interface` → `ivars`, then we could have `ivars.Backend`, `ivars.Var`, `ivars.Key`, `ivars.Generator`;
+- I haven't looked at the upload part too much yet.
 
 ## Consequences
 
-TBD:
+The sops module, and all its reverse dependencies, are removed from the `clan-cli`. `clan secrets` is removed from `clan-cli`.
 
-- addressing tech debt;
-- modularization within the monorepo
-- gives us an extension point;
-- Hopefully helps other implement vars in other projects than clan, the upstream Nix PR can progress based on how vars can be used and implemented;
+A clear, dependency free, interface gives us an extension point, making it actually possible to implement vars backends outside of clan.
+
+This ADR accelerates the implementation of ADR-2, and what we could call "modularization within the monorepo": modules like `custom_logger`, `flake`, or the `nix` package, all which are currently in `clan-cli` could be shared with `vars-sops` if they are moved to their own package.
+
+A better interface, modularization, the removal of `clan secrets` addresses current tech debt.
+
+During development, the split of the vars code into multiple packages means that if you are working on `clan-cli` and make changes to `vars-interface` or `vars-sops`, then you will need to reload your development shell.
+
+This decoupling could also serve as an example to help progress the upstream Nix PR ([Nixpkgs#370444]), based on how vars can be used and implemented.
+
+## Unknowns & Questions
+
+- The support for AGE plugins tightened the coupling of the Sops code with clan-cli, e.g. a `flake_dir` argument was added to `sops_run`. This creates additional work.
+- Is the new Nix vars settings interface proposed in this ADR fit for support of AGE plugins?
+- Why is `clan_lib` packaged with `clan_cli`? That seems to defeat the purpose of having CLI-independent code.
+- What it is the current process to move pieces of `clan_cli` to `clan_lib`? I am trying to understand how we can coordinate on that.
+- Some functions in the sops module are registered in the API, how are they used?
 
 ## History
 
@@ -117,4 +153,12 @@ I wish this iteration can help continue the upstream conversation on `vars`.
 - Committed WIP;
 - Rewrote ADR context section.
 
+### As of 2025-04-30
+
+- Refine context;
+- Convert TBDs in *Decision* and *Consequences* into actual text;
+- Added *Unknowns & Questions* sections;
+- Updated implementation WIP.
+
 [^me]: @kalessin:cybre.space
+[^settings]: Yes, that is some settings within some settings…
