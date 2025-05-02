@@ -45,6 +45,7 @@
           templateDerivation = templateDerivation;
           pythonRuntime = pkgs.python3;
           clan-core-path = clanCoreWithVendoredDeps;
+          vm-spawner = self'.packages.vm-spawner;
           includedRuntimeDeps = [
             "age"
             "git"
@@ -54,6 +55,7 @@
           inherit (inputs) nixpkgs nix-select;
           clan-core-path = clanCoreWithVendoredDeps;
           templateDerivation = templateDerivation;
+          vm-spawner = self'.packages.vm-spawner;
           pythonRuntime = pkgs.python3;
           includedRuntimeDeps = lib.importJSON ./clan_cli/nix/allowed-packages.json;
         };

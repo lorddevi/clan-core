@@ -11,7 +11,7 @@ in
     ./devshell/flake-module.nix
     ./flash/flake-module.nix
     ./impure/flake-module.nix
-    ./installation/flake-module.nix
+    ./installation-over-api/flake-module.nix
     ./morph/flake-module.nix
     ./nixos-documentation/flake-module.nix
     ./sanity-checks/dont-depend-on-repo-root.nix

@@ -11,10 +11,10 @@ from clan_lib.api.disk import MachineDiskMatter
 from clan_lib.api.modules import parse_frontmatter
 from clan_lib.api.serde import dataclass_to_dict
 
-from clan_cli.cmd import RunOpts, run_no_stdout
+from clan_cli.cmd import RunOpts, run
 from clan_cli.completions import add_dynamic_completer, complete_tags
 from clan_cli.dirs import specific_machine_dir
-from clan_cli.errors import ClanCmdError, ClanError
+from clan_cli.errors import ClanError
 from clan_cli.inventory import (
     Machine,
     load_inventory_eval,
@@ -92,7 +92,7 @@ def list_nixos_machines(flake_url: str | Path) -> list[str]:
         ]
     )
 
-    proc = run_no_stdout(cmd)
+    proc = run(cmd)
 
     try:
         res = proc.stdout.strip()
@@ -145,14 +145,12 @@ def check_machine_online(
             "&> /dev/null",
         ],
     )
-    try:
-        proc = run_no_stdout(cmd, RunOpts(needs_user_terminal=True))
-        if proc.returncode != 0:
-            return "Offline"
-    except ClanCmdError:
+
+    proc = run(cmd, RunOpts(needs_user_terminal=True, check=False))
+    if proc.returncode != 0:
         return "Offline"
-    else:
-        return "Online"
+
+    return "Online"
 
 
 def list_command(args: argparse.Namespace) -> None:

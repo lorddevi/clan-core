@@ -10,18 +10,21 @@
 
 mkShell {
   name = "clan-cli";
-  buildInputs = [
-    (clan-cli.pythonRuntime.withPackages (
-      ps:
-      with ps;
-      [
-        mypy
-      ]
-      ++ (clan-cli.devshellPyDeps ps)
-    ))
-    ruff
-    nix-unit
-  ] ++ clan-cli.runtimeDependencies;
+  buildInputs =
+    [
+      (clan-cli.pythonRuntime.withPackages (
+        ps:
+        with ps;
+        [
+          mypy
+        ]
+        ++ (clan-cli.devshellPyDeps ps)
+      ))
+      ruff
+      nix-unit
+    ]
+    ++ clan-cli.runtimeDependencies
+    ++ clan-cli.testRuntimeDependencies;
 
   inputsFrom = [ self'.devShells.default ];
 

@@ -7,9 +7,6 @@
 			"path": "../clan-cli/clan_cli"
 		},
 		{
-			"path": "../clan-cli/tests"
-		},
-		{
 			"path": "../../nixosModules"
 		},
 		{
@@ -20,6 +17,12 @@
 		},
 		{
 			"path": "../webview-lib"
+		},
+		{
+			"path": "../vm-spawner"
+		},
+		{
+			"path": "../clan-cli/clan_lib"
 		}
 	],
 	"settings": {
