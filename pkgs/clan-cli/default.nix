@@ -14,6 +14,7 @@
   nix-select,
   includedRuntimeDeps,
   pythonRuntime,
+  vm-spawner,
   templateDerivation,
 }:
 let
@@ -31,6 +32,7 @@ let
       ps.pytest-subprocess
       ps.pytest-xdist
       ps.pytest-timeout
+      (pythonRuntime.pkgs.toPythonModule vm-spawner)
     ]
     ++ (pyDeps ps);
   pythonRuntimeWithDeps = pythonRuntime.withPackages (ps: pyDeps ps);
@@ -43,7 +45,8 @@ let
     deps:
     lib.filterAttrs (_: pkg: !pkg.meta.unsupported or false) (lib.genAttrs deps (name: pkgs.${name}));
   testRuntimeDependenciesMap = generateRuntimeDependenciesMap allDependencies;
-  testRuntimeDependencies = lib.attrValues testRuntimeDependenciesMap;
+  testRuntimeDependencies =
+    (lib.attrValues testRuntimeDependenciesMap) ++ vm-spawner.propagatedBuildInputs;
   bundledRuntimeDependenciesMap = generateRuntimeDependenciesMap includedRuntimeDeps;
   bundledRuntimeDependencies = lib.attrValues bundledRuntimeDependenciesMap;
 
