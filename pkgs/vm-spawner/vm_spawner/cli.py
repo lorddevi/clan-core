@@ -59,7 +59,7 @@ def create_parser() -> argparse.ArgumentParser:
         "--provider",
         help="Cloud provider to use",
         choices=[p.value for p in Provider],
-        default=Provider.KVM.value,
+        default=Provider.Hetzner.value,
     )
     create_parser.add_argument(
         "--ssh-pubkey",
@@ -77,7 +77,7 @@ def create_parser() -> argparse.ArgumentParser:
     destroy_parser.add_argument(
         "--provider",
         choices=[p.value for p in Provider],
-        default=Provider.KVM.value,
+        default=Provider.Hetzner.value,
     )
     destroy_parser.add_argument(
         "--force", action="store_true", help="Delete local data even if remote fails"
@@ -91,7 +91,7 @@ def create_parser() -> argparse.ArgumentParser:
         "--provider",
         help="Cloud provider to use",
         choices=[p.value for p in Provider],
-        default=Provider.KVM.value,
+        default=Provider.Hetzner.value,
     )
 
     ssh_parser = subparsers.add_parser("ssh", help="SSH into a machine", aliases=["s"])
@@ -101,7 +101,7 @@ def create_parser() -> argparse.ArgumentParser:
         "--provider",
         help="Cloud provider to use",
         choices=[p.value for p in Provider],
-        default=Provider.KVM.value,
+        default=Provider.Hetzner.value,
     )
 
     return parser

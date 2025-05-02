@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "vm_spawner"
 description = "A cloud vm spawner"
 dynamic = ["version"]
-scripts = { vms = "vm_spawner:main" }
+scripts = { cvm = "vm_spawner:main", kvm = "vm_spawner.kvm.__main__:main" }
 license = {text = "MIT"}
 
 

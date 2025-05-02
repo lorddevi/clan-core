@@ -6,7 +6,6 @@ from typing import TypedDict
 
 class Provider(Enum):
     Hetzner = "hetzner"
-    KVM = "kvm"
 
     @staticmethod
     def from_str(label: str) -> "Provider":

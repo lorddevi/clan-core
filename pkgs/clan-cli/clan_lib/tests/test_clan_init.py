@@ -57,7 +57,11 @@ def reset_terminal() -> None:
 
 # TODO: We shouldn't need this wrapper, but the API is not coherent
 def create_machine_wrap(
-    clan_dir: Flake, user_name: str, machine_name: str, host_ip: str
+    clan_dir: Flake,
+    user_name: str,
+    machine_name: str,
+    host_ip: str,
+    jump_host: str,
 ) -> None:
     host = Host(user=user_name, host=host_ip)
 
@@ -65,11 +69,17 @@ def create_machine_wrap(
         name=machine_name, deploy=MachineDeploy(targetHost=host.target)
     )
 
-    create_machine(ClanCreateOptions(clan_dir, inv_machine, target_host=host.target))
+    create_machine(
+        ClanCreateOptions(
+            clan_dir, inv_machine, target_host=f"{host.target}?ProxyJump={jump_host}"
+        )
+    )
 
 
 def check_machine_online_wrap(
-    clan_dir_flake: Flake, machine: Machine, private_key: Path
+    clan_dir_flake: Flake,
+    machine: Machine,
+    private_key: Path,
 ) -> None:
     for _ in range(60):
         result = check_machine_online(
@@ -240,29 +250,26 @@ def test_clan_init_api(vms: VmSpawner) -> None:
     # ===== CREATE MACHINE/s ======
     clan_dir_flake = Flake(str(clan_dir))
     machines: list[Machine] = []
-    for tr_machine in tmachines:
-        """Set up a single machine in the inventory."""
-        host_ip = (
-            f"[{tr_machine['ipv6']}]"
-            if tr_machine["ipv6"] is not None
-            else tr_machine["ipv4"]
-        )
-        assert host_ip is not None
 
-        create_machine_wrap(
-            clan_dir_flake,
-            user_name="root",
-            machine_name=tr_machine["name"],
-            host_ip=host_ip,
-        )
+    assert vms.vm is not None
+    """Set up a single machine in the inventory."""
+    host_ip = vms.vm.ip
 
-        machine = Machine(
-            name=tr_machine["name"],
-            flake=clan_dir_flake,
-            host_key_check=HostKeyCheck.NONE,
-            private_key=vms.config.ssh_keys[0].private,
-        )
-        machines.append(machine)
+    create_machine_wrap(
+        clan_dir_flake,
+        user_name="root",
+        machine_name=vms.vm.name,
+        host_ip=host_ip,
+        jump_host="kvm@clan.lol",
+    )
+
+    machine = Machine(
+        name=vms.vm.name,
+        flake=clan_dir_flake,
+        host_key_check=HostKeyCheck.NONE,
+        private_key=vms.config.ssh_keys[0].private,
+    )
+    machines.append(machine)
     assert len(machines) == 1
     assert machines[0].name == "milo"
 

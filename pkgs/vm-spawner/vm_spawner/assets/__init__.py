@@ -3,9 +3,12 @@ from pathlib import Path
 from vm_spawner.data import Provider
 
 
-def get_cloud_asset(provider: Provider, asset_name: str) -> Path:
+def get_cloud_asset(provider: Provider | str, asset_name: str) -> Path:
     curr = Path(__file__).parent
-    asset = curr / provider.value / asset_name
+    if isinstance(provider, str):
+        asset = curr / provider / asset_name
+    else:
+        asset = curr / provider.value / asset_name
     if not asset.exists():
         msg = f"{asset} does not exist"
         raise ValueError(msg)

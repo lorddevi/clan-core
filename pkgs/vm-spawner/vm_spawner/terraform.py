@@ -226,8 +226,6 @@ def tr_create(
                 ssh_pubkeys,
                 machines,
             )
-        case Provider.KVM:
-            pass
         case _:
             msg = f"Provider {provider} not implemented yet"
             raise NotImplementedError(msg)
