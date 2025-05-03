@@ -14,6 +14,7 @@ def upload(
     file_group: str = "kvm",
     dir_mode: int = 0o700,
     file_mode: int = 0o400,
+    ssh_key: Path | None = None,
 ) -> None:
     # Check the depth of the remote destination path to prevent accidental deletion
     # of important directories like /home/user when uploading a directory,
@@ -103,6 +104,11 @@ def upload(
                 "StrictHostKeyChecking=no",
                 "-o",
                 "UserKnownHostsFile=/dev/null",
+            ]
+            if ssh_key:
+                cmd_2 += ["-i", str(ssh_key)]
+
+            cmd_2 += [
                 host,
                 "--",
                 f"bash -c {quote(cmd)}",

@@ -5,6 +5,8 @@
 import logging
 import shlex  # For safer command printing if needed later
 import subprocess
+from dataclasses import dataclass
+from pathlib import Path
 
 # Configure logging
 logging.basicConfig(
@@ -50,7 +52,23 @@ class RemoteCommandError(RuntimeError):
         return f"{super().__str__()}\n{details}"
 
 
-def run_remote_command(host: str, command: list[str], timeout: int = 60) -> str:
+@dataclass
+class RemoteCommandResult:
+    """Class to hold the result of a remote command execution."""
+
+    stdout: str
+    stderr: str
+    returncode: int
+
+
+def run_remote_command(
+    host: str,
+    command: list[str],
+    *,
+    timeout: int = 60,
+    check: bool = True,
+    ssh_key: Path | None = None,
+) -> RemoteCommandResult:
     """
     Runs a command on the remote host via SSH.
 
@@ -67,6 +85,15 @@ def run_remote_command(host: str, command: list[str], timeout: int = 60) -> str:
         "StrictHostKeyChecking=no",
         "-o",
         "UserKnownHostsFile=/dev/null",
+    ]
+
+    if ssh_key:
+        ssh_cmd += [
+            "-i",
+            str(ssh_key),  # Use the provided SSH key
+        ]
+
+    ssh_cmd += [
         "-T",  # Disable pseudo-terminal allocation
         host,
         "--",
@@ -75,7 +102,7 @@ def run_remote_command(host: str, command: list[str], timeout: int = 60) -> str:
     log.info(f"Executing remote command via SSH: {' '.join(map(shlex.quote, ssh_cmd))}")
     try:
         result = subprocess.run(
-            ssh_cmd, check=True, capture_output=True, text=True, timeout=timeout
+            ssh_cmd, check=check, capture_output=True, text=True, timeout=timeout
         )
         log.info("Remote command stdout:\n%s", result.stdout)
         if result.stderr:
@@ -89,7 +116,11 @@ def run_remote_command(host: str, command: list[str], timeout: int = 60) -> str:
             if filtered_stderr.strip():
                 log.warning("Remote command stderr:\n%s", filtered_stderr)
         log.info("Remote command successful.")
-        return result.stdout.strip()
+        return RemoteCommandResult(
+            stdout=result.stdout.strip(),
+            stderr=result.stderr.strip(),
+            returncode=result.returncode,
+        )
     except subprocess.CalledProcessError as e:
         msg = f"Remote command failed with exit code {e.returncode}"
         raise RemoteCommandError(

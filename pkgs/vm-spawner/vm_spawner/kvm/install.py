@@ -44,6 +44,7 @@ def install_domain_with_virt_install(
     network_config_path: Path,
     remote_user_host: str,
     remote_tmp_dir: Path,
+    ssh_key: Path | None,
     libvirt_system_uri: str = "qemu:///system",
     extra_virt_install_args: list[str] | None = None,
 ) -> None:
@@ -89,11 +90,16 @@ def install_domain_with_virt_install(
         log.info(
             f"Uploading {user_data_path} to {remote_user_host}:{remote_user_data_path}..."
         )
-        upload(remote_user_host, user_data_path, remote_user_data_path)
+        upload(remote_user_host, user_data_path, remote_user_data_path, ssh_key=ssh_key)
         log.info(
             f"Uploading {network_config_path} to {remote_user_host}:{remote_network_config_path}..."
         )
-        upload(remote_user_host, network_config_path, remote_network_config_path)
+        upload(
+            remote_user_host,
+            network_config_path,
+            remote_network_config_path,
+            ssh_key=ssh_key,
+        )
     except Exception as upload_e:  # Catch specific upload errors if possible
         log.error(f"Failed to upload cloud-init files: {upload_e}", exc_info=True)
         msg = "Failed to upload cloud-init files"
@@ -151,6 +157,7 @@ def install_domain_with_virt_install(
             host=remote_user_host,  # This is slightly redundant with ssh_prefix, refactor if needed
             command=full_cmd,  # Pass only the command part
             timeout=timeout_seconds,
+            ssh_key=ssh_key,
         )
         # run_remote_command already logs stdout/stderr, just log success here
         log.info(f"Domain '{name}' installed successfully via virt-install.")

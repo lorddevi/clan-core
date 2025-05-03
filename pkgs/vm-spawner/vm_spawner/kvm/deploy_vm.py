@@ -2,7 +2,6 @@
 
 # ruff: noqa: TRY301 TRY300
 import logging
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -58,7 +57,7 @@ class VMConfig:
     ip: str
 
 
-def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
+def deploy_vm(cfg: DeployVMConfig, ssh_key: Path | None) -> VMConfig:
     """
     Business logic for deploying a VM based on the configuration.
 
@@ -80,7 +79,12 @@ def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
         # 2. Get/Create Storage Pool
         # get_or_create_pool raises exceptions on failure
         storage_pool = get_or_create_pool(
-            conn, cfg.remote_user_host, cfg.pool_name, cfg.pool_type, cfg.pool_path
+            conn,
+            cfg.remote_user_host,
+            cfg.pool_name,
+            cfg.pool_type,
+            cfg.pool_path,
+            ssh_key,
         )
 
         # 3. Ensure Base Image Volume exists in Pool (Download locally, then upload if needed)
@@ -95,6 +99,7 @@ def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
             cfg.base_image_format,
             cfg.base_image_url,
             cfg.base_image_checksum,
+            ssh_key,
         )
 
         # 4. Create Linked Clone Disk on Remote Host
@@ -105,6 +110,7 @@ def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
             remote_host=cfg.remote_user_host,
             base_volume=base_volume,
             clone_img_name=cfg.domain_name,  # Use VM name for the clone image filename
+            ssh_key=ssh_key,
         )
         # We need the volume name (filename) for virt-install, not the full path
         cloned_volume_name = cloned_disk_path.name
@@ -128,6 +134,7 @@ def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
             network_config_path=cfg.network_config,
             remote_user_host=cfg.remote_user_host,
             remote_tmp_dir=cfg.remote_tmp_dir,
+            ssh_key=ssh_key,
             libvirt_system_uri=cfg.libvirt_remote_uri,
             extra_virt_install_args=cfg.virt_install_extra_args,
         )
@@ -178,14 +185,15 @@ def deploy_vm(cfg: DeployVMConfig) -> VMConfig:
                 )
 
 
-def create_remote_tmp_dir(remote_user_host: str) -> Path:
+def create_remote_tmp_dir(remote_user_host: str, ssh_key: Path | None) -> Path:
     """Creates a temporary directory on the remote host."""
     log.info(f"Creating temporary directory on {remote_user_host}...")
     # run_remote_command raises RemoteCommandError on failure
     remote_tmp_path_str = run_remote_command(
         remote_user_host,
         ["mktemp", "-d", "/tmp/vm_spawner.XXXXXXXX"],
-    )
+        ssh_key=ssh_key,
+    ).stdout
     log.info(f"Remote temporary directory created: {remote_tmp_path_str}")
     return Path(remote_tmp_path_str)
 
@@ -193,7 +201,7 @@ def create_remote_tmp_dir(remote_user_host: str) -> Path:
 from vm_spawner.assets import get_cloud_asset
 
 
-def deploy_vm_auto(host: str) -> VMConfig:
+def deploy_vm_auto(host: str, ssh_key: Path | None) -> VMConfig:
     """High-level function to deploy a VM with default settings."""
     vm_name = f"ubuntu-{uuid4()}"
     log.info(f"Starting automatic deployment for new VM: {vm_name}")
@@ -215,17 +223,22 @@ def deploy_vm_auto(host: str) -> VMConfig:
         remote_tmp_dir: Path | None = None
         try:
             # Create remote temp dir *before* deploy_vm call
-            remote_tmp_dir = create_remote_tmp_dir(host)
+            remote_tmp_dir = create_remote_tmp_dir(host, ssh_key)
+
+            if ssh_key:
+                # Use SSH URI for remote connection
+                libvirt_uri = f"qemu+ssh://{host}/system?keyfile={ssh_key}"
+            else:
+                libvirt_uri = f"qemu+ssh://{host}/system"
 
             cfg = DeployVMConfig(
                 remote_user_host=host,
-                libvirt_uri=f"qemu+ssh://{host}/system",
+                libvirt_uri=libvirt_uri,
                 remote_tmp_dir=remote_tmp_dir,
                 libvirt_remote_uri="qemu:///system",  # URI for virt-install *on* the remote host
                 pool_name="ubuntu_pool_py",
                 pool_type="dir",
                 pool_path=Path("/var/lib/libvirt/images/ubuntu-pool-py"),
-                # Using Noble image
                 base_image_url="https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img",
                 base_image_checksum="a8e8b39f8c76d51cdf1544b71d5096b0df22a2ef3576d8cbfcbf7351df10602e",
                 base_image_vol_name="ubuntu-24.04-minimal-cloudimg-amd64.qcow2",  # Base image name in pool
@@ -242,7 +255,7 @@ def deploy_vm_auto(host: str) -> VMConfig:
                 virt_install_extra_args=None,
             )
             # deploy_vm raises exceptions on failure
-            vm_config = deploy_vm(cfg)
+            vm_config = deploy_vm(cfg, ssh_key)
             log.info(f"Automatic deployment successful for {vm_name} ({vm_config.ip})")
             return vm_config
 
@@ -251,25 +264,13 @@ def deploy_vm_auto(host: str) -> VMConfig:
             if remote_tmp_dir:
                 log.info(f"Cleaning up remote temporary directory: {remote_tmp_dir}")
                 try:
-                    # Use check=False, don't let cleanup failure hide primary error
-                    subprocess.run(
-                        [
-                            "ssh",
-                            "-o",
-                            "StrictHostKeyChecking=no",
-                            "-o",
-                            "UserKnownHostsFile=/dev/null",
-                            host,
-                            "--",
-                            "rm",
-                            "-rf",
-                            str(remote_tmp_dir),
-                        ],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                        timeout=30,
+                    run_remote_command(
+                        host,
+                        ["rm", "-rf", str(remote_tmp_dir)],
+                        ssh_key=ssh_key,
+                        check=False,  # Don't raise on cleanup failure
                     )
+
                 except Exception as cleanup_e:
                     log.warning(
                         f"Failed to cleanup remote temporary directory {remote_tmp_dir}: {cleanup_e}",

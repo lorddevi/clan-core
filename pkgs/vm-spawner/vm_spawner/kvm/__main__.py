@@ -5,6 +5,7 @@ import argparse
 import logging
 import sys
 import traceback
+from pathlib import Path
 
 import libvirt
 
@@ -38,9 +39,12 @@ def parse_arguments() -> argparse.Namespace:
     )
 
     # --- Create Subcommand ---
-    subparsers.add_parser("create", help="Create a new VM", aliases=["c"])
-    # Add any create-specific arguments here if needed later
-    # e.g., create_parser.add_argument("--vm-name", ...)
+    crreate_parser = subparsers.add_parser(
+        "create", help="Create a new VM", aliases=["c"]
+    )
+    crreate_parser.add_argument(
+        "--ssh-key", type=Path, help="SSH key for remote access.", metavar="SSH_KEY"
+    )
 
     # --- Destroy Subcommand ---
     destroy_parser = subparsers.add_parser(
@@ -53,6 +57,10 @@ def parse_arguments() -> argparse.Namespace:
         help="Name of the VM to destroy.",
         metavar="VM_NAME",
     )
+    destroy_parser.add_argument(
+        "--ssh-key", type=Path, help="SSH key for remote access.", metavar="SSH_KEY"
+    )
+
 
     args = parser.parse_args()
     return args
@@ -64,7 +72,7 @@ def main() -> None:
     exit_code = 0
     try:
         if args.subcommand == "create" or args.subcommand == "c":
-            vm_info = deploy_vm_auto(host=args.remote_user_host)
+            vm_info = deploy_vm_auto(host=args.remote_user_host, ssh_key=args.ssh_key)
             print("\n--- Success ---")
             print(f"VM Deployed: {vm_info.name}")
             print(f"IP Address:  {vm_info.ip}")
@@ -73,7 +81,7 @@ def main() -> None:
             print(f"ssh -J {args.remote_user_host} root@{vm_info.ip}")
             print("Password is: root:terraform")
         elif args.subcommand == "destroy" or args.subcommand == "d":
-            delete_vm(host=args.remote_user_host, domain_name=args.name)
+            delete_vm(host=args.remote_user_host, domain_name=args.name, ssh_key=args.ssh_key)
             print("\n--- Success ---")
             print(
                 f"VM '{args.name}' deletion process completed on {args.remote_user_host}."

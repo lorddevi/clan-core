@@ -6,7 +6,7 @@ import logging
 import sys
 import time
 import xml.etree.ElementTree as ET
-
+from pathlib import Path
 from .connect import connect_libvirt
 
 # Assume libvirt is available
@@ -26,7 +26,7 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
-def delete_vm(host: str, domain_name: str) -> None:
+def delete_vm(host: str, domain_name: str, ssh_key: Path | None = None) -> None:
     """
     Connects to libvirt, deletes the specified domain (VM), and attempts
     to delete its associated storage volumes (disks identified in XML).
@@ -42,7 +42,11 @@ def delete_vm(host: str, domain_name: str) -> None:
                               but may not cause a raise if undefine succeeds.
         RuntimeError: For other unexpected errors during the process.
     """
-    libvirt_uri = f"qemu+ssh://{host}/system"
+    if ssh_key:
+        # Use SSH URI for remote connection
+        libvirt_uri = f"qemu+ssh://{host}/system?keyfile={ssh_key}"
+    else:
+        libvirt_uri = f"qemu+ssh://{host}/system"
     conn: libvirt.virConnect | None = None
     dom: libvirt.virDomain | None = None
     disk_paths: list[str] = []

@@ -31,13 +31,13 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
-def get_group_id(host: str) -> str:
+def get_group_id(host: str, ssh_key: Path | None) -> str:
     """Gets the group ID of the default group ('kvm') on the remote host."""
     log.info(f"Getting gid for default group on {host}...")
     # run_remote_command will raise RemoteCommandError if 'id -g' fails
-    group_id = run_remote_command(host, ["id", "-g"])
+    group_id = run_remote_command(host, ["id", "-g"], ssh_key=ssh_key)
     log.info(f"Found group ID: {group_id}")
-    return group_id
+    return group_id.stdout
 
 
 def get_or_create_pool(
@@ -46,6 +46,7 @@ def get_or_create_pool(
     name: str,
     pool_type: str,
     target_path: Path,
+    ssh_key: Path | None,
 ) -> libvirt.virStoragePool:
     """
     Gets an existing storage pool or creates a new one using libvirt-python.
@@ -71,7 +72,7 @@ def get_or_create_pool(
         if e.get_error_code() == libvirt.VIR_ERR_NO_STORAGE_POOL:
             log.info(f"Storage pool '{name}' not found. Creating...")
             # Get group ID *before* attempting creation
-            group_id = get_group_id(host)
+            group_id = get_group_id(host, ssh_key)
 
             pool_xml_desc = f"""
             <pool type='{pool_type}'>
@@ -148,6 +149,7 @@ def ensure_volume_from_file(
     fmt: str,
     base_image_url: str,  # URL to download if source_file doesn't exist/is invalid
     base_image_checksum: str | None,
+    ssh_key: Path | None,
 ) -> libvirt.virStorageVol:
     """
     Ensures a volume exists in the pool, creating/uploading it from a local file if needed.
@@ -201,7 +203,7 @@ def ensure_volume_from_file(
     try:
         file_size_bytes = source_file.stat().st_size
         log.info(f"Source file size: {file_size_bytes} bytes")
-        group_id = get_group_id(host)  # Get group ID for permissions
+        group_id = get_group_id(host, ssh_key)  # Get group ID for permissions
 
         # Define volume metadata
         vol_xml_desc = f"""
@@ -326,6 +328,7 @@ def create_linked_clone_disk(
     remote_host: str,
     base_volume: libvirt.virStorageVol,  # Changed to Vol object
     clone_img_name: str,  # Name for the new clone image file (e.g., vm_name)
+    ssh_key: Path | None,  # Path to the SSH key for remote access
 ) -> Path:
     """
     Creates a linked clone (qcow2 overlay) on the remote host using qemu-img.
@@ -359,21 +362,11 @@ def create_linked_clone_disk(
             f"Checking if remote clone disk exists: {' '.join(map(shlex.quote, check_disk_cmd))}"
         )
         try:
-            # Run with check=False, we only care about return code
-            check_result = subprocess.run(
-                [
-                    "ssh",
-                    "-o",
-                    "StrictHostKeyChecking=no",
-                    "-o",
-                    "UserKnownHostsFile=/dev/null",
-                    "-T",
-                    remote_host,
-                    "--",
-                    *check_disk_cmd,
-                ],
-                capture_output=True,
-                text=True,
+            check_result = run_remote_command(
+                remote_host,
+                check_disk_cmd,
+                check=False,  # Don't raise on non-zero exit code
+                ssh_key=ssh_key,
                 timeout=30,
             )
             if check_result.returncode == 0:
@@ -414,7 +407,7 @@ def create_linked_clone_disk(
         ]
         # run_remote_command will raise RemoteCommandError on failure
         run_remote_command(
-            remote_host, qemu_img_cmd, timeout=120
+            remote_host, qemu_img_cmd, timeout=120, ssh_key=ssh_key
         )  # Increased timeout for image creation
 
         log.info(f"Linked clone disk created successfully at {remote_dst}.")
