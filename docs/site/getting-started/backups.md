@@ -200,7 +200,43 @@ inventory.services = {
         local-nas.target-ip = "192.168.7.2";
 
         # External target
-        backblaze-s3.externalTarget = "s3:https://xxx.backblazeb2.com/my-bucket";
+        backblaze-s3.externalTarget.connectionString = "s3:https://xxx.backblazeb2.com/my-bucket";
+      };
+    };
+  };
+};
+```
+
+#### rclone backend configuration
+
+You can use the rclone settings to tell restic to automatically start an rclone server that then
+can be used to transmit the data.
+
+```nix
+inventory.services = {
+  restic.clan-backup = {
+    roles.server.machines = [ "myserver1" ];
+    roles.server.config.directory = "/var/lib/restic";
+
+    roles.client.machines = [
+      "myclient1"
+      "myclient2"
+    ];
+
+    roles.client.config = {
+      destinations = {
+
+        # Local target
+        local-nas.target = "myserver";
+        local-nas.target-ip = "192.168.7.2";
+
+        # External target for hetzner storage box
+        hetzner-storage-box.externalTarget.connectionString = "rclone:u415891.your-storagebox.de";
+        hetzner-storage-box.externalTarget.rclone = {
+          host = "u415891.your-storagebox.de";
+          user = "u415891";
+          port = "23";
+        };
       };
     };
   };
