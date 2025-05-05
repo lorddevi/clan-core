@@ -104,6 +104,9 @@
             extraPythonPackages = (self'.packages.clan-app.devshellPyDeps pkgs.python3Packages);
             extraPythonPaths = [ "../clan-cli" ];
           };
+          "vm-spawner" = {
+            directory = "pkgs/vm-spawner";
+          };
         }
         // (
           if pkgs.stdenv.isLinux then
