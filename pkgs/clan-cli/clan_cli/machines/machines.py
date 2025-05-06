@@ -147,9 +147,8 @@ class Machine:
     def flake_dir(self) -> Path:
         return self.flake.path
 
-    @contextmanager
-    def target_host(self) -> Iterator[Host]:
-        yield parse_deployment_address(
+    def target_host(self) -> Host:
+        return parse_deployment_address(
             self.name,
             self.target_host_address,
             self.host_key_check,
@@ -157,19 +156,16 @@ class Machine:
             meta={"machine": self},
         )
 
-    @contextmanager
-    def build_host(self) -> Iterator[Host | None]:
+    def build_host(self) -> Host | None:
         """
         The host where the machine is built and deployed from.
         Can be the same as the target host.
         """
         build_host = self.override_build_host or self.deployment.get("buildHost")
         if build_host is None:
-            with self.target_host() as target_host:
-                yield target_host
-            return
+            return None
         # enable ssh agent forwarding to allow the build host to access the target host
-        yield parse_deployment_address(
+        return parse_deployment_address(
             self.name,
             build_host,
             self.host_key_check,
