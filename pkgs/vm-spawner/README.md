@@ -4,7 +4,6 @@ This tool is for enabling a better manual debugging process.
 We have two commands:
 
 `cvm` -> Which creates a VM on a cloud company, right now only Hetzner is supported
-`kvm` -> Which uses libvirt and ssh to spawn self hosted VMs
 
 
 ## cvm Examples
