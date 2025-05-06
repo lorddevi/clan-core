@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from clan_lib.api import API
 
 from clan_cli.async_run import AsyncContext, AsyncOpts, AsyncRuntime, is_async_cancelled
-from clan_cli.cmd import MsgColor, RunOpts, run
+from clan_cli.cmd import Log, MsgColor, RunOpts, run
 from clan_cli.colors import AnsiColor
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -182,7 +182,10 @@ def deploy_machine(machine: Machine) -> None:
         env = host.nix_ssh_env(None)
         ret = host.run(
             switch_cmd,
-            RunOpts(check=False, msg_color=MsgColor(stderr=AnsiColor.DEFAULT)),
+            RunOpts(
+                check=False, msg_color=MsgColor(stderr=AnsiColor.DEFAULT),
+                log=Log.BOTH,
+            ),
             extra_env=env,
             become_root=become_root,
         )
