@@ -186,6 +186,7 @@ def deploy_machine(machine: Machine) -> None:
                 check=False, msg_color=MsgColor(stderr=AnsiColor.DEFAULT),
                 log=Log.BOTH,
             ),
+            tty=True,
             extra_env=env,
             become_root=become_root,
         )
