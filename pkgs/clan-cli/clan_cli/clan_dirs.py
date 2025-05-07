@@ -3,6 +3,7 @@ import urllib
 from pathlib import Path
 
 from clan_cli.flake import Flake
+from clan_cli.machines.machines import Machine
 
 from .dirs import user_data_dir, user_gcroot_dir
 
@@ -39,5 +40,5 @@ def machines_dir(flake: Flake) -> Path:
     return Path(store_path) / "machines"
 
 
-def specific_machine_dir(flake: Flake, machine: str) -> Path:
-    return machines_dir(flake) / machine
+def specific_machine_dir(machine: Machine) -> Path:
+    return machines_dir(machine.flake) / machine.name
