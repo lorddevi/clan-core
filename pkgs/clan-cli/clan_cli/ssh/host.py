@@ -17,6 +17,7 @@ from clan_cli.colors import AnsiColor
 from clan_cli.errors import ClanError
 from clan_cli.nix import nix_shell
 from clan_cli.ssh.host_key import HostKeyCheck
+from clan_cli.machines.machines import Machine
 
 cmdlog = logging.getLogger(__name__)
 
@@ -257,15 +258,16 @@ class Host:
         subprocess.run(self.ssh_cmd())
 
 
-def is_ssh_reachable(host: Host) -> bool:
-    with socket.socket(
-        socket.AF_INET6 if ":" in host.host else socket.AF_INET, socket.SOCK_STREAM
-    ) as sock:
-        sock.settimeout(2)
-        try:
-            sock.connect((host.host, host.port or 22))
-            sock.close()
-        except OSError:
-            return False
-        else:
-            return True
+def is_ssh_reachable(machine: Machine) -> bool:
+    with machine.target_host() as host:
+        with socket.socket(
+            socket.AF_INET6 if ":" in host.host else socket.AF_INET, socket.SOCK_STREAM
+        ) as sock:
+            sock.settimeout(2)
+            try:
+                sock.connect((host.host, host.port or 22))
+                sock.close()
+            except OSError:
+                return False
+            else:
+                return True
