@@ -10,14 +10,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from shlex import quote
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from clan_cli.cmd import CmdOut, RunOpts, run
 from clan_cli.colors import AnsiColor
 from clan_cli.errors import ClanError
 from clan_cli.nix import nix_shell
 from clan_cli.ssh.host_key import HostKeyCheck
-from clan_cli.machines.machines import Machine
+
+if TYPE_CHECKING:
+    from clan_cli.machines.machines import Machine
 
 cmdlog = logging.getLogger(__name__)
 
@@ -258,16 +260,15 @@ class Host:
         subprocess.run(self.ssh_cmd())
 
 
-def is_ssh_reachable(machine: Machine) -> bool:
-    with machine.target_host() as host:
-        with socket.socket(
-            socket.AF_INET6 if ":" in host.host else socket.AF_INET, socket.SOCK_STREAM
-        ) as sock:
-            sock.settimeout(2)
-            try:
-                sock.connect((host.host, host.port or 22))
-                sock.close()
-            except OSError:
-                return False
-            else:
-                return True
+def is_ssh_reachable(machine: "Machine") -> bool:
+    with machine.target_host() as host, socket.socket(
+        socket.AF_INET6 if ":" in host.host else socket.AF_INET, socket.SOCK_STREAM
+    ) as sock:
+        sock.settimeout(2)
+        try:
+            sock.connect((host.host, host.port or 22))
+            sock.close()
+        except OSError:
+            return False
+        else:
+            return True
