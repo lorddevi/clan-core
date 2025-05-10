@@ -120,23 +120,6 @@ def handle_io(
             break
 
         #
-        # Process stdout
-        #
-        ret = handle_fd(process.stdout, readlist)
-
-        # If Log.STDOUT is set, log the stdout output
-        if ret and log in [Log.STDOUT, Log.BOTH]:
-            lines = ret.decode("utf-8", "replace").rstrip("\n").rstrip().split("\n")
-            for line in lines:
-                cmdlog.info(line, extra=stdout_extra)
-
-        # If stdout file is set, stream the stdout output
-        if ret and stdout:
-            stdout.write(ret)
-            stdout.flush()
-        stdout_buf += ret
-
-        #
         # Process stderr
         #
         ret = handle_fd(process.stderr, readlist)
@@ -152,6 +135,23 @@ def handle_io(
             stderr.write(ret)
             stderr.flush()
         stderr_buf += ret
+
+        #
+        # Process stdout
+        #
+        ret = handle_fd(process.stdout, readlist)
+
+        # If Log.STDOUT is set, log the stdout output
+        if ret and log in [Log.STDOUT, Log.BOTH]:
+            lines = ret.decode("utf-8", "replace").rstrip("\n").rstrip().split("\n")
+            for line in lines:
+                cmdlog.info(line, extra=stdout_extra)
+
+        # If stdout file is set, stream the stdout output
+        if ret and stdout:
+            stdout.write(ret)
+            stdout.flush()
+        stdout_buf += ret
 
         #
         # Process stdin
