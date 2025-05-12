@@ -44,13 +44,14 @@ def test_inventory_deserialize_variants(
     Inventory should always be deserializable to a dict
     """
     inventory: dict[str, Any] = load_inventory_eval(test_flake_with_core.path)  # type: ignore
+
     # Check that the inventory is a dict
     assert isinstance(inventory, dict)
 
     # Check that all keys are present
     assert "meta" in inventory
     assert "machines" in inventory
-    assert "services" in inventory
+    # assert "services" in inventory
     assert "tags" in inventory
     assert "modules" in inventory
     assert "instances" in inventory

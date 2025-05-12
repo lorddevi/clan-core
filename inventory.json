@@ -10,7 +10,7 @@
       "machineClass": "darwin"
     }
   },
-  "services": {
+  "legacyServices": {
     "zerotier": {
       "one": {
         "roles": {

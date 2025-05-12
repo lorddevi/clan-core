@@ -94,7 +94,13 @@ in
 {
   imports = [
     ./assertions.nix
-    (lib.mkRemovedOptionModule [ "services" ] "Was removed. Use `inventory.legacyServices` instead.")
+    (lib.doRename {
+      from = [ "services" ];
+      to = [ "legacyServices" ];
+      use = lib.warn "The `inventory.services` attribute is deprecated. Please use `inventory.legacyServices` instead.";
+      warn = false;
+      visible = false;
+    })
   ];
   options = {
     _legacyModules = lib.mkOption {
