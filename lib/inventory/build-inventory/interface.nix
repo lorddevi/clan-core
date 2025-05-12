@@ -180,6 +180,9 @@ in
           ./meta-interface.nix
         ];
       };
+      description = ''
+        Meta information about the clan.
+      '';
     };
     tags = lib.mkOption {
       default = { };
@@ -540,6 +543,11 @@ in
               };
               options.roles = lib.mkOption {
                 default = { };
+                description = ''
+                  Mapping of roles
+
+                  Each role can be used to configure the membership of machines
+                '';
                 type = types.attrsOf (
                   types.submodule {
                     options.machines = lib.mkOption {

@@ -153,11 +153,21 @@ in
       type = types.lazyAttrsOf types.raw;
       default = { };
     };
+    # TOOD: expose this
+    outputs.moduleForMachine = lib.mkOption {
+      type = lib.types.attrsOf lib.types.deferredModule;
+      description = ''
+        Modules for each machine. Depending on the machine class these might be either NixOS or Darwin.
+      '';
+      internal = true;
+      visible = false;
+    };
 
     # flake.clanInternals
     clanInternals = lib.mkOption {
       # Hide from documentation. Exposes internals to the cli.
       visible = false;
+      internal = true;
       # ClanInternals
       type = types.submodule {
         freeformType = types.attrsOf types.raw;

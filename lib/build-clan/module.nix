@@ -115,9 +115,6 @@ in
 {
   imports = [
     {
-      options.outputs.moduleForMachine = lib.mkOption {
-        type = lib.types.attrsOf lib.types.deferredModule;
-      };
       config.outputs.moduleForMachine = lib.mkMerge [
         # Create some modules for each machine
         # These can depend on the 'name' and

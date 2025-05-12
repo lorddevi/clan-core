@@ -20,7 +20,14 @@ let
         or (throw "Output: clanInternals.${name} not found. Check: ${config.file}")
     );
     topLevel = {
-      options = lib.genAttrs publicAttrs.topLevel (_: lib.mkOption { });
+      options = lib.genAttrs publicAttrs.topLevel (
+        _:
+        lib.mkOption {
+          description = "Top level options";
+          visible = false;
+          internal = true;
+        }
+      );
       config = lib.genAttrs publicAttrs.topLevel (
         name: config.clan.${name} or (throw "Output: clan.${name} not found. See: ${config.file}")
       );
@@ -30,6 +37,11 @@ in
 {
   options.clan = lib.mkOption {
     default = { };
+    description = ''
+      Clan configuration
+
+      To learn what clan is visit: https://docs.clan.lol/
+    '';
     type = types.submoduleWith {
       specialArgs = {
         inherit clan-core self;
