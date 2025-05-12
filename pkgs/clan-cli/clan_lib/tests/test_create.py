@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class InventoryWrapper:
-    services: dict[str, Any]
+    legacyServices: dict[str, Any]  # noqa: N815
 
 
 @dataclass
@@ -57,7 +57,7 @@ def create_base_inventory(ssh_keys_pairs: list[SSHKeyPair]) -> InventoryWrapper:
         ssh_keys.append(InvSSHKeyEntry(f"user_{num}", ssh_key.public.read_text()))
 
     """Create the base inventory structure."""
-    inventory: dict[str, Any] = {
+    legacy_services: dict[str, Any] = {
         "sshd": {
             "someid": {
                 "roles": {
@@ -93,7 +93,7 @@ def create_base_inventory(ssh_keys_pairs: list[SSHKeyPair]) -> InventoryWrapper:
         },
     }
 
-    return InventoryWrapper(services=inventory)
+    return InventoryWrapper(legacyServices=legacy_services)
 
 
 # TODO: We need a way to calculate the narHash of the current clan-core
@@ -209,7 +209,9 @@ def test_clan_create_api(
 
     # ===== CREATE BASE INVENTORY ======
     inventory = create_base_inventory(ssh_keys)
-    patch_inventory_with(Flake(str(dest_clan_dir)), "services", inventory.services)
+    patch_inventory_with(
+        Flake(str(dest_clan_dir)), "legacyServices", inventory.legacyServices
+    )
 
     # Invalidate cache because of new inventory
     clan_dir_flake.invalidate_cache()

@@ -20,7 +20,7 @@ clanLib.test.makeTestClan {
         inventory = {
           machines.peer1 = { };
           machines.admin1 = { };
-          services = {
+          legacyServices = {
             legacy-module.default = {
               roles.peer.machines = [ "peer1" ];
               roles.admin.machines = [ "admin1" ];

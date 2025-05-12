@@ -58,7 +58,7 @@ clanModules/borgbackup
             custom-module = ./modules/my_module;
         };
         # 2. Use the module in the inventory
-        inventory.services = {
+        inventory.legacyServices = {
             custom-module.instance_1 = {
                 roles.default.machines = [ "machineA" ];
             };
@@ -176,7 +176,7 @@ The following shows how to add options to your module.
 
     ```nix title="flake.nix"
     buildClan {
-        inventory.services = {
+        inventory.legacyServices = {
             custom-module.instance_1 = {
                 roles.default.machines = [ "machineA" ];
                 roles.default.config = {

@@ -33,7 +33,7 @@ clanLib.test.makeTestClan {
         directory = ./.;
         inventory = {
           machines = lib.genAttrs machines (_: { });
-          services = {
+          legacyServices = {
             mumble.default = {
               roles.server.machines = machines;
             };

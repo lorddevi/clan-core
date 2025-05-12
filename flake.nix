@@ -55,6 +55,26 @@
       {
         clan = {
           meta.name = "clan-core";
+
+          # can use clanModules
+          # inventory.legacyServices = {
+          #   "zerotier"."home" = {
+          #     roles.peer.machines = [ "home-server" ];
+          #   };
+          # };
+
+          # # can use clan.service modules
+          # inventory.instances = {
+          #   "home-server" = {
+
+          #     #
+          #     roles.peer.machines."home-server" = { };
+
+          #     roles.peer.tags."all" = {  };
+          #     # roles.peer.tags = [ "all" ];
+          #   };
+          # };
+
         };
 
         systems = import systems;

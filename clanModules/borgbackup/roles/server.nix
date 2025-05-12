@@ -8,7 +8,7 @@ let
   #
   # Type: { ${instanceName} :: { roles :: Roles } }
   #   Roles :: { ${role_name} :: { machines :: [string] } }
-  instances = config.clan.inventory.services.borgbackup or { };
+  instances = config.clan.inventory.legacyServices.borgbackup or { };
 
   allClients = lib.foldlAttrs (
     acc: _instanceName: instanceConfig:

@@ -49,7 +49,7 @@ Each service can still be customized and configured according to the modules opt
     ```{.nix hl_lines="6-7"}
     buildClan {
         inventory = {
-            services = {
+            legacyServices = {
                 borgbackup.instance_1 = {
                     # Machines can be added here.
                     roles.client.machines = [ "jon" ];
@@ -80,7 +80,7 @@ It is possible to add services to multiple machines via tags as shown
                 };
                 # ...
             };
-            services = {
+            legacyServices = {
                 borgbackup.instance_1 = {
                     roles.client.tags = [ "backup" ];
                     roles.server.machines = [ "backup_server" ];
@@ -108,7 +108,7 @@ It is possible to add services to multiple machines via tags as shown
                 "backup_server" = {};
                 "backup_backup_server" = {}
             };
-            services = {
+            legacyServices = {
                 borgbackup.instance_1 = {
                     roles.client.machines = [ "jon" ];
                     roles.server.machines = [ "backup_server" ];

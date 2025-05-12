@@ -34,7 +34,6 @@ from .classes import (
     MachineDeploy,
     # General classes
     Meta,
-    Service,
 )
 
 # Re export classes here
@@ -44,7 +43,6 @@ __all__ = [
     "Machine",
     "MachineDeploy",
     "Meta",
-    "Service",
     "dataclass_to_dict",
     "from_dict",
 ]

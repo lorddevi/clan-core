@@ -17,7 +17,7 @@ in
           machines = {
             A = { };
           };
-          services = {
+          legacyServices = {
             legacyModule = { };
           };
           modules = {
@@ -59,7 +59,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               roles.server.machines = [ "backup_server" ];
               roles.client.machines = [
@@ -118,7 +118,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               roles.client.tags = [ "backup" ];
             };
@@ -159,7 +159,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               roles.client.machines = [ "machine_1" ];
               roles.server.machines = [ "machine_1" ];
@@ -186,7 +186,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             fanatasy.instance_1 = {
               roles.default.machines = [ "machine_1" ];
             };
@@ -213,7 +213,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               roles.roleXYZ.machines = [ "machine_1" ];
             };
@@ -241,7 +241,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               roles.client.machines = [ "machine_1" ];
               roles.client.tags = [ "tagXYZ" ];
@@ -270,7 +270,7 @@ in
         directory = ./.;
         inventory = {
           modules = clan-core.clanModules;
-          services = {
+          legacyServices = {
             borgbackup.instance_1 = {
               enabled = false;
               roles.client.machines = [ "machine_1" ];

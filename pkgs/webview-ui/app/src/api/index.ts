@@ -15,11 +15,11 @@ export type ApiEnvelope<T> =
     }
   | Error;
 
-export type Services = NonNullable<Inventory["services"]>;
-export type ServiceNames = keyof Services;
-export type ClanService<T extends ServiceNames> = Services[T];
+export type LegacyServices = NonNullable<Inventory["legacyServices"]>;
+export type ServiceNames = keyof LegacyServices;
+export type ClanService<T extends ServiceNames> = LegacyServices[T];
 export type ClanServiceInstance<T extends ServiceNames> = NonNullable<
-  Services[T]
+  LegacyServices[T]
 >[string];
 
 export type SuccessQuery<T extends OperationNames> = Extract<

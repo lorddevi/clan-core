@@ -5,7 +5,7 @@
     fileSystems."/".device = "/dev/null";
     boot.loader.grub.device = "/dev/null";
   };
-  clan.inventory.services = {
+  clan.inventory.legacyServices = {
     borgbackup.test-backup = {
       roles.client.machines = [ "test-backup" ];
       roles.server.machines = [ "test-backup" ];

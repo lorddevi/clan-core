@@ -10,7 +10,7 @@ It exposes the `extraModules` functionality of the inventory, without any added 
 ## Usage:
 
 ```nix
-inventory.services = {
+inventory.legacyServices = {
   importer.base = {
     roles.default.tags = [ "all" ];
     roles.default.extraModules = [ "modules/base.nix" ];

@@ -26,12 +26,10 @@ class Meta(TypedDict):
     description: NotRequired[str]
     icon: NotRequired[str]
 
-Service = dict[str, Any]
-
 
 class Inventory(TypedDict):
+    legacyServices: NotRequired[dict[str, Any]]
     machines: NotRequired[dict[str, Machine]]
     meta: NotRequired[Meta]
     modules: NotRequired[dict[str, Any]]
-    services: NotRequired[dict[str, Service]]
     tags: NotRequired[dict[str, Any]]

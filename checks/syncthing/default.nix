@@ -21,7 +21,7 @@ clanLib.test.makeTestClan {
             "peer1"
             "peer2"
           ] (_: { });
-          services = {
+          legacyServices = {
             syncthing.default = {
               roles.peer.machines = [
                 "peer1"

@@ -1,4 +1,4 @@
-from clan_cli.inventory.classes import Inventory, Machine, Meta, Service
+from clan_cli.inventory.classes import Inventory, Machine, Meta
 
 
 def test_make_meta_minimal() -> None:
@@ -30,12 +30,5 @@ def test_make_inventory_minimal() -> None:
 def test_make_machine_minimal() -> None:
     # Empty is valid
     res = Machine({})
-
-    assert res == {}
-
-
-def test_make_service_minimal() -> None:
-    # Empty is valid
-    res = Service({})
 
     assert res == {}

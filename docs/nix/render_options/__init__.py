@@ -357,7 +357,7 @@ For more information, see the [inventory guide](../../manual/inventory.md).
 
         ```nix
         clan-core.lib.buildClan {
-            inventory.services = {
+            inventory.legacyServices = {
                 admin.me = {
                     roles.default.machines = [ "jon" ];
                     config.allowedkeys = [ "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQD..." ];

@@ -27,7 +27,7 @@ The *user* defines
 
 ```nix
 {
-  inventory.services = {
+  inventory.legacyServices = {
     # anything inside an instance is instance specific
     networking."instance1" = {
       roles.client.tags = [ "all" ];
@@ -50,7 +50,7 @@ The *module author* defines:
 # networking/roles/client.nix
 { config, ... }:
 let
-  instances = config.clan.inventory.services.networking or { };
+  instances = config.clan.inventory.legacyServices.networking or { };
 
   serviceConfig = config.clan.networking;
 in {
@@ -68,7 +68,7 @@ Problems with the current way of writing clanModules:
    Example:
    ```nix
    inventory = {
-      services = {
+      legacyServices = {
         network.c-base = {
           instanceConfig.ips = {
             mors = "172.139.0.2";
@@ -192,7 +192,7 @@ zerotier/default.nix
   #
   # instances :: { instanceName :: { roleName :: { machines :: [ string ]; }}}
   # Resolved roles
-  # Same type as currently in `clan.inventory.services.<ServiceName>.<InstanceName>.roles`
+  # Same type as currently in `clan.inventory.legacyServices.<ServiceName>.<InstanceName>.roles`
   #
   # The exact arguments will be specified and documented along with the actual implementation.
   perMachine = {machine, instances, ... }: {

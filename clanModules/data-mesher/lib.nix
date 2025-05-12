@@ -3,9 +3,9 @@ lib: {
   machines =
     config:
     let
-      instanceNames = builtins.attrNames config.clan.inventory.services.data-mesher;
+      instanceNames = builtins.attrNames config.clan.inventory.legacyServices.data-mesher;
       instanceName = builtins.head instanceNames;
-      dataMesherInstances = config.clan.inventory.services.data-mesher.${instanceName};
+      dataMesherInstances = config.clan.inventory.legacyServices.data-mesher.${instanceName};
 
       uniqueStrings = list: builtins.attrNames (builtins.groupBy lib.id list);
     in

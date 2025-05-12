@@ -5,9 +5,9 @@
   ...
 }:
 let
-  instanceNames = builtins.attrNames config.clan.inventory.services.zerotier;
+  instanceNames = builtins.attrNames config.clan.inventory.legacyServices.zerotier;
   instanceName = builtins.head instanceNames;
-  zeroTierInstance = config.clan.inventory.services.zerotier.${instanceName};
+  zeroTierInstance = config.clan.inventory.legacyServices.zerotier.${instanceName};
   roles = zeroTierInstance.roles;
   controllerMachine = builtins.head roles.controller.machines;
   networkIdPath = "${config.clan.core.settings.directory}/vars/per-machine/${controllerMachine}/zerotier/zerotier-network-id/value";

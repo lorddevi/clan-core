@@ -34,7 +34,7 @@ let
   };
 in
 {
-  options.clan.inventory.services = lib.mkOption {
+  options.clan.inventory.legacyServices = lib.mkOption {
     default = { };
     description = ''
       Configuration for each inventory service.

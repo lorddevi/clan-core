@@ -83,7 +83,7 @@ def service_roles_to_schema(
         },
     }
 
-    services["properties"][service_name] = {
+    legacy_services["properties"][service_name] = {
         "type": "object",
         "additionalProperties": {
             "type": "object",
@@ -126,13 +126,13 @@ if __name__ == "__main__":
     with Path.open(INVENTORY_SCHEMA_PATH) as f:
         inventory_schema = json.load(f)
 
-    services = inventory_schema["properties"]["services"]
-    original_service_props = services["additionalProperties"]["additionalProperties"][
-        "properties"
-    ].copy()
+    legacy_services = inventory_schema["properties"]["legacyServices"]
+    original_service_props = legacy_services["additionalProperties"][
+        "additionalProperties"
+    ]["properties"].copy()
     # Init the outer services schema
     # Properties (service names) will be filled in the next step
-    services = {
+    legacy_services = {
         "type": "object",
         "properties": {
             # Service names
@@ -144,15 +144,15 @@ if __name__ == "__main__":
         # Add the roles schemas to the service schema
         roles = list(roles_schemas.keys())
         if roles:
-            services = service_roles_to_schema(
-                services,
+            legacy_services = service_roles_to_schema(
+                legacy_services,
                 module_name,
                 roles,
                 roles_schemas,
                 original_service_props,
             )
 
-    inventory_schema["properties"]["services"] = services
+    inventory_schema["properties"]["legacyServices"] = legacy_services
 
     outpath = Path(OUT)
     with (outpath / "schema.json").open("w") as f:

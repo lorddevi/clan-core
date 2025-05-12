@@ -74,7 +74,7 @@ def test_add_module_to_inventory(
 
         inventory: Inventory = {}
 
-        inventory["services"] = {
+        inventory["legacyServices"] = {
             "borgbackup": {
                 "borg1": {
                     "meta": {"name": "borg1"},

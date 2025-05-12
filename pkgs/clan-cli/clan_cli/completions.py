@@ -337,7 +337,7 @@ def complete_tags(
                 run(
                     nix_eval(
                         flags=[
-                            f"{flake}#clanInternals.inventory.services",
+                            f"{flake}#clanInternals.inventory.legacyServices",
                         ],
                     ),
                 ).stdout.strip()

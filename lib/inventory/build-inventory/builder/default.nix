@@ -33,7 +33,7 @@ let
           in
           if tagMembers == [ ] then
             lib.warn ''
-              inventory.services.${serviceName}.${instanceName}: - ${roleName} tags: no machine with tag '${tag}' found.
+              inventory.legacyServices.${serviceName}.${instanceName}: - ${roleName} tags: no machine with tag '${tag}' found.
               Available tags: ${builtins.toJSON (lib.unique availableTags)}
             '' [ ]
           else
@@ -115,7 +115,7 @@ let
         ++ [
           {
             imports = roleModules ++ extraModules;
-            clan.inventory.services.${serviceName}.${instanceName} = {
+            clan.inventory.legacyServices.${serviceName}.${instanceName} = {
               roles = resolvedRoles;
               # TODO: Add inverseRoles to the service config if needed
               # inherit inverseRoles;
@@ -201,7 +201,7 @@ in
               };
             }
           )
-        ) (config.inventory.services or { });
+        ) (config.inventory.legacyServices or { });
 
         compiledMachine = compileMachine {
           inherit

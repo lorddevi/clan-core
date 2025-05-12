@@ -50,8 +50,6 @@ export const CreateClan = () => {
         template_name: template,
         initial: {
           meta,
-          services: {},
-          machines: {},
         },
       },
     });

@@ -94,6 +94,7 @@ in
 {
   imports = [
     ./assertions.nix
+    (lib.mkRemovedOptionModule [ "services" ] "Was removed. Use `inventory.legacyServices` instead.")
   ];
   options = {
     _legacyModules = lib.mkOption {
@@ -117,7 +118,7 @@ in
       description = ''
         A mapping of module names to their path.
 
-        Each module can be referenced by its `attributeName` in the `inventory.services` attribute set.
+        Each module can be referenced by its `attributeName` in the `inventory.legacyServices` attribute set.
 
         !!! Important
             Each module MUST fulfill the following requirements to be usable with the inventory:
@@ -136,7 +137,7 @@ in
                   custom-module = ./modules/my_module;
                 };
                 # 2. Use the module in the inventory
-                inventory.services = {
+                inventory.legacyServices = {
                   custom-module.instance_1 = {
                       roles.default.machines = [ "machineA" ];
                   };
@@ -325,7 +326,7 @@ in
                     description = ''
                       List of tags for the machine.
 
-                      The machine can be referenced by its tags in `inventory.services`
+                      The machine can be referenced by its tags in `inventory.legacyServices`
 
                       ???+ Example
                           ```nix
@@ -432,7 +433,7 @@ in
           lib.warn "Inventory.instances and related features are still under development. Please use with care." v;
     };
 
-    services = lib.mkOption {
+    legacyServices = lib.mkOption {
       description = ''
         Services of the inventory.
 
@@ -450,7 +451,7 @@ in
 
         !!! Note
             Services MUST be added to machines via `roles` exclusively.
-            See [`roles.<rolename>.machines`](#inventory.services.roles.machines) or [`roles.<rolename>.tags`](#inventory.services.roles.tags) for more information.
+            See [`roles.<rolename>.machines`](#inventory.legacyServices.roles.machines) or [`roles.<rolename>.tags`](#inventory.legacyServices.roles.tags) for more information.
       '';
       default = { };
       type = types.attrsOf (
@@ -532,7 +533,7 @@ in
                       description = ''
                         Additional configuration of the specific machine.
 
-                        See how [`service.<name>.<name>.config`](#inventory.services.config) works in general for further information.
+                        See how [`service.<name>.<name>.config`](#inventory.legacyServices.config) works in general for further information.
                       '';
                     };
                   }
@@ -571,7 +572,7 @@ in
                       description = ''
                         Additional configuration of the specific role.
 
-                        See how [`service.<name>.<name>.config`](#inventory.services.config) works in general for further information.
+                        See how [`service.<name>.<name>.config`](#inventory.legacyServices.config) works in general for further information.
                       '';
                     };
                     options.extraModules = extraModulesOption;

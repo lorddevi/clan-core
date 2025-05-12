@@ -22,7 +22,7 @@ clanLib.test.makeTestClan {
         directory = ./.;
         inventory = {
           machines = lib.genAttrs machines (_: { });
-          services = {
+          legacyServices = {
             data-mesher.default = {
               roles.peer.machines = [ "peer" ];
               roles.admin.machines = [ "admin" ];

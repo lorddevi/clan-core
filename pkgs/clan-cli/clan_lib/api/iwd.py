@@ -35,7 +35,7 @@ class NetworkConfig:
 #         ),
 #     )
 
-#     inventory.services.iwd[_instance_name] = instance
+#     inventory.legacyServices.iwd[_instance_name] = instance
 
 #     save_inventory(
 #         inventory,

@@ -4,7 +4,7 @@ import {
   callApi,
   ClanServiceInstance,
   ServiceNames,
-  Services,
+  LegacyServices,
 } from ".";
 import { Schema as Inventory } from "@/api/Inventory";
 
@@ -24,12 +24,12 @@ export async function get_inventory(client: QueryClient, base_path: string) {
   return data;
 }
 
-export const generate_instance_name = <T extends keyof Services>(
+export const generate_instance_name = <T extends keyof LegacyServices>(
   machine_name: string,
   service_name: T,
 ) => [machine_name, service_name, 1].filter(Boolean).join("_");
 
-export const get_first_instance_name = async <T extends keyof Services>(
+export const get_first_instance_name = async <T extends keyof LegacyServices>(
   client: QueryClient,
   base_path: string,
   service_name: T,
@@ -51,12 +51,12 @@ async function get_service<T extends ServiceNames>(
   const r = await get_inventory(client, base_path);
   if (r.status === "success") {
     const service = r.data.services?.[service_name];
-    return service as Services[T];
+    return service as LegacyServices[T];
   }
   return null;
 }
 
-export async function get_single_service<T extends keyof Services>(
+export async function get_single_service<T extends keyof LegacyServices>(
   client: QueryClient,
   base_path: string,
   service_name: T,
@@ -70,7 +70,7 @@ export async function get_single_service<T extends keyof Services>(
   if (!instance_key) {
     throw new Error("No instance found");
   }
-  const service: Services[T] | null = await get_service(
+  const service: LegacyServices[T] | null = await get_service(
     client,
     base_path,
     service_name,
@@ -82,7 +82,7 @@ export async function get_single_service<T extends keyof Services>(
   throw new Error("No service found");
 }
 
-export async function set_single_service<T extends keyof Services>(
+export async function set_single_service<T extends keyof LegacyServices>(
   client: QueryClient,
   base_path: string,
   machine_name: string,
@@ -95,10 +95,11 @@ export async function set_single_service<T extends keyof Services>(
   const r = await get_inventory(client, base_path);
   if (r.status === "success") {
     const inventory = r.data;
-    inventory.services = inventory.services || {};
-    inventory.services[service_name] = inventory.services[service_name] || {};
+    inventory.legacyServices = inventory.legacyServices || {};
+    inventory.legacyServices[service_name] =
+      inventory.legacyServices[service_name] || {};
 
-    inventory.services[service_name][instance_key] = service_config;
+    inventory.legacyServices[service_name][instance_key] = service_config;
     console.log("saving inventory", inventory);
     return callApi("set_inventory", {
       // @ts-expect-error: This doesn't check

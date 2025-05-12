@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
-  instanceNames = builtins.attrNames config.clan.inventory.services.syncthing;
+  instanceNames = builtins.attrNames config.clan.inventory.legacyServices.syncthing;
   instanceName = builtins.head instanceNames;
-  instance = config.clan.inventory.services.syncthing.${instanceName};
+  instance = config.clan.inventory.legacyServices.syncthing.${instanceName};
   introducer = builtins.head instance.roles.introducer.machines;
 
   introducerId = "${config.clan.core.settings.directory}/vars/per-machine/${introducer}/syncthing/id/value";
