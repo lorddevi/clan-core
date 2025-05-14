@@ -1,9 +1,4 @@
 import { callApi, SuccessData } from "@/src/api";
-import { activeURI } from "@/src/App";
-import { Button } from "@/src/components/button";
-import Icon from "@/src/components/icon";
-import { TextInput } from "@/src/Form/fields/TextInput";
-
 import {
   createForm,
   FieldValues,
@@ -11,9 +6,15 @@ import {
   getValues,
   setValue,
 } from "@modular-forms/solid";
-import { useParams } from "@solidjs/router";
-import { createQuery } from "@tanstack/solid-query";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { createQuery, useQueryClient } from "@tanstack/solid-query";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+
+import { activeURI } from "@/src/App";
+import { Button } from "@/src/components/button";
+import Icon from "@/src/components/icon";
+import { TextInput } from "@/src/Form/fields/TextInput";
+import Accordion from "@/src/components/accordion";
 import toast from "solid-toast";
 import { MachineAvatar } from "./avatar";
 import { Header } from "@/src/layout/header";
@@ -26,13 +27,17 @@ import { DiskStep, DiskValues } from "./install/disk-step";
 import { SummaryStep } from "./install/summary-step";
 import cx from "classnames";
 import { VarsStep, VarsValues } from "./install/vars-step";
-
+import Fieldset from "@/src/Form/fieldset";
+import {
+  FileSelectorField,
+  type FileDialogOptions,
+} from "@/src/components/fileSelect";
 type MachineFormInterface = MachineData & {
   sshKey?: File;
   disk?: string;
 };
 
-type MachineData = SuccessData<"get_inventory_machine_details">;
+type MachineData = SuccessData<"get_machine_details">;
 
 const steps: Record<StepIdx, string> = {
   "1": "Hardware detection",
@@ -48,6 +53,7 @@ export interface AllStepsValues extends FieldValues {
   "2": DiskValues;
   "3": VarsValues;
   "4": NonNullable<unknown>;
+  sshKey?: File;
 }
 
 const LoadingBar = () => (
@@ -72,7 +78,6 @@ function sleep(ms: number) {
 }
 interface InstallMachineProps {
   name?: string;
-  targetHost?: string | null;
   machine: MachineData;
 }
 const InstallMachine = (props: InstallMachineProps) => {
@@ -98,13 +103,10 @@ const InstallMachine = (props: InstallMachineProps) => {
     if (!curr_uri) {
       return;
     }
-    if (!props.name || !props.targetHost) {
+    if (!props.name) {
       return;
     }
 
-    const loading_toast = toast.loading(
-      "Installing machine. Grab coffee (15min)...",
-    );
     setIsInstalling(true);
 
     // props.machine.disk_
@@ -115,22 +117,14 @@ const InstallMachine = (props: InstallMachineProps) => {
     if (shouldRunDisk) {
       setProgressText("Setting up disk ... (1/5)");
       const disk_response = await callApi("set_machine_disk_schema", {
-        base_path: curr_uri,
-        machine_name: props.name,
+        machine: {
+          flake: { identifier: curr_uri },
+          name: props.name,
+        },
         placeholders: diskValues.placeholders,
         schema_name: diskValues.schema,
         force: true,
       });
-
-      if (disk_response.status === "error") {
-        toast.error(
-          `Failed to set disk schema: ${disk_response.errors[0].message}`,
-        );
-        setProgressText(
-          "Failed to set disk schema. \n" + disk_response.errors[0].message,
-        );
-        return;
-      }
     }
 
     setProgressText("Installing machine ... (2/5)");
@@ -143,6 +137,7 @@ const InstallMachine = (props: InstallMachineProps) => {
             identifier: curr_uri,
           },
           override_target_host: target,
+          private_key: values.sshKey?.name,
         },
         password: "",
       },
@@ -160,24 +155,6 @@ const InstallMachine = (props: InstallMachineProps) => {
     await sleep(10 * 1000);
 
     const installResponse = await installPromise;
-
-    toast.dismiss(loading_toast);
-
-    if (installResponse.status === "error") {
-      toast.error("Failed to install machine");
-      setIsDone(true);
-      setProgressText(
-        "Failed to install machine. \n" + installResponse.errors[0].message,
-      );
-    }
-
-    if (installResponse.status === "success") {
-      toast.success("Machine installed successfully");
-      setIsDone(true);
-      setProgressText(
-        "Machine installed successfully. Please unplug the usb stick and reboot the system.",
-      );
-    }
   };
 
   const [step, setStep] = createSignal<StepIdx>("1");
@@ -242,7 +219,7 @@ const InstallMachine = (props: InstallMachineProps) => {
                 <div class="flex flex-col items-center gap-3 fg-def-1">
                   <Typography
                     classList={{
-                      [cx("bg-inv-4 fg-inv-1")]: idx == step(),
+                      [cx("bg-inv-4 fg-inv-1")]: idx === step(),
                       [cx("bg-def-4 fg-def-1")]: idx < step(),
                     }}
                     color="inherit"
@@ -288,7 +265,7 @@ const InstallMachine = (props: InstallMachineProps) => {
                 }}
                 initial={
                   getValue(formStore, "1") || {
-                    target: props.targetHost || "",
+                    target: props.machine.machine.deploy?.targetHost || "",
                     report: false,
                   }
                 }
@@ -316,21 +293,7 @@ const InstallMachine = (props: InstallMachineProps) => {
               />
             </Match>
             <Match when={step() === "3"}>
-              <VarsStep
-                // @ts-expect-error: This cannot be undefined in this context.
-                machine_id={props.name}
-                // @ts-expect-error: This cannot be undefined in this context.
-                dir={activeURI()}
-                footer={<Footer />}
-                handleNext={(data) => {
-                  // const prev = getValue(formStore, "2");
-                  // setValue(formStore, "2", { ...prev, ...data });
-                  handleNext();
-                }}
-                initial={{
-                  ...getValue(formStore, "3"),
-                }}
-              />
+              <div>TODO: vars</div>
             </Match>
             <Match when={step() === "4"}>
               <SummaryStep
@@ -416,6 +379,10 @@ const MachineForm = (props: MachineDetailsProps) => {
 
   const [installModalOpen, setInstallModalOpen] = createSignal(false);
 
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+
   const handleSubmit = async (values: MachineFormInterface) => {
     console.log("submitting", values);
 
@@ -425,7 +392,9 @@ const MachineForm = (props: MachineDetailsProps) => {
     }
 
     const machine_response = await callApi("set_machine", {
-      flake_url: curr_uri,
+      flake: {
+        identifier: curr_uri,
+      },
       machine_name: props.initialData.machine.name || "My machine",
       machine: {
         ...values.machine,
@@ -435,19 +404,46 @@ const MachineForm = (props: MachineDetailsProps) => {
         ),
       },
     });
-    if (machine_response.status === "error") {
-      toast.error(
-        `Failed to set machine: ${machine_response.errors[0].message}`,
-      );
-    }
-    if (machine_response.status === "success") {
-      toast.success("Machine set successfully");
-    }
+    queryClient.invalidateQueries({
+      queryKey: [activeURI(), "machine", machineName(), "get_machine_details"],
+    });
 
     return null;
   };
 
+  const generatorsQuery = createQuery(() => ({
+    queryKey: [activeURI(), machineName(), "generators"],
+    queryFn: async () => {
+      const machine_name = machineName();
+      const base_dir = activeURI();
+      if (!machine_name || !base_dir) {
+        return [];
+      }
+      const result = await callApi("get_generators_closure", {
+        base_dir: base_dir,
+        machine_name: machine_name,
+      });
+      if (result.status === "error") throw new Error("Failed to fetch data");
+      return result.data;
+    },
+  }));
+
+  const handleUpdateButton = async () => {
+    await generatorsQuery.refetch();
+
+    if (generatorsQuery.data?.length !== 0) {
+      navigate(`/machines/${machineName()}/vars`);
+    } else {
+      handleUpdate();
+    }
+  };
+
+  const [isUpdating, setIsUpdating] = createSignal(false);
+
   const handleUpdate = async () => {
+    if (isUpdating()) {
+      return;
+    }
     const curr_uri = activeURI();
     if (!curr_uri) {
       return;
@@ -460,106 +456,93 @@ const MachineForm = (props: MachineDetailsProps) => {
 
     const target = targetHost();
 
-    const loading_toast = toast.loading("Updating machine...");
-    const r = await callApi("update_machines", {
-      base_path: curr_uri,
-      machines: [
-        {
-          name: machine,
-          deploy: {
-            targetHost: target,
-          },
+    setIsUpdating(true);
+    const r = await callApi("deploy_machine", {
+      machine: {
+        name: machine,
+        flake: {
+          identifier: curr_uri,
         },
-      ],
+        override_target_host: target,
+      },
     });
-    toast.dismiss(loading_toast);
-
-    if (r.status === "error") {
-      toast.error("Failed to update machine");
-    }
-    if (r.status === "success") {
-      toast.success("Machine updated successfully");
-    }
   };
+
+  createEffect(() => {
+    const action = searchParams.action;
+    if (action === "update") {
+      setSearchParams({ action: undefined });
+      handleUpdate();
+    }
+  });
+
   return (
     <>
-      <div class="flex flex-col gap-6 p-4">
-        <span class="mb-2 flex w-full justify-center">
-          <MachineAvatar name={machineName()} />
-        </span>
-        <Form onSubmit={handleSubmit} class="flex flex-col gap-6">
-          <Field name="machine.name">
-            {(field, props) => (
-              <TextInput
-                inputProps={props}
-                label="Name"
-                value={field.value ?? ""}
-                error={field.error}
-                class="col-span-2"
-                required
-              />
-            )}
-          </Field>
-          <Field name="machine.tags" type="string[]">
-            {(field, props) => (
-              <>
-                <FieldLayout
-                  label={<InputLabel>Tags</InputLabel>}
-                  field={
-                    <span class="col-span-10">
-                      <For each={field.value}>
-                        {(tag) => (
-                          <span class="mx-2 w-fit rounded-full px-3 py-1 bg-inv-4 fg-inv-1">
-                            {tag}
-                          </span>
-                        )}
-                      </For>
-                    </span>
-                  }
-                />
-              </>
-            )}
-          </Field>
-          <Field name="machine.description">
-            {(field, props) => (
-              <TextInput
-                inputProps={props}
-                label="Description"
-                value={field.value ?? ""}
-                error={field.error}
-                class="col-span-2"
-                required
-              />
-            )}
-          </Field>
-          <Field name="hw_config">
-            {(field, props) => (
-              <FieldLayout
-                label={<InputLabel>Hardware Configuration</InputLabel>}
-                field={<span>{field.value || "None"}</span>}
-              />
-            )}
-          </Field>
-          <Field name="disk_schema.schema_name">
-            {(field, props) => (
-              <>
-                <FieldLayout
-                  label={<InputLabel>Disk schema</InputLabel>}
-                  field={<span>{field.value || "None"}</span>}
-                />
-              </>
-            )}
-          </Field>
-
-          <div class="  col-span-full" tabindex="0">
-            <input type="checkbox" />
-            <div class="  px-0 text-xl ">Connection Settings</div>
-            <div class="">
-              <Field name="machine.deploy.targetHost">
+      <div class="flex flex-col gap-6">
+        <div class="sticky top-0 flex items-center justify-end gap-2 border-b border-secondary-100 bg-secondary-50 px-4 py-2">
+          <div class="flex items-center gap-3">
+            <div class="w-fit" data-tip="Machine must be online">
+              {/* <Button
+                class="w-full"
+                size="s"
+                // disabled={!online()}
+                onClick={() => {
+                  setInstallModalOpen(true);
+                }}
+                endIcon={<Icon icon="Flash" />}
+              >
+                Install
+              </Button> */}
+            </div>
+            {/* <Typography hierarchy="label" size="default">
+              Installs the system for the first time. Used to bootstrap the
+              remote device.
+            </Typography> */}
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="button-group flex">
+              <Button
+                variant="light"
+                class="w-full"
+                size="s"
+                onClick={() => {
+                  setInstallModalOpen(true);
+                }}
+                endIcon={<Icon size={14} icon="Flash" />}
+              >
+                Install
+              </Button>
+              <Button
+                variant="light"
+                class="w-full"
+                size="s"
+                onClick={() => handleUpdateButton()}
+                endIcon={<Icon size={12} icon="Update" />}
+              >
+                Update
+              </Button>
+            </div>
+            <div class=" w-fit" data-tip="Machine must be online"></div>
+            {/* <Typography hierarchy="label" size="default">
+              Update the system if changes should be synced after the
+              installation process.
+            </Typography> */}
+          </div>
+        </div>
+        <div class="p-4">
+          <span class="mb-2 flex w-full justify-center">
+            <MachineAvatar name={machineName()} />
+          </span>
+          <Form
+            onSubmit={handleSubmit}
+            class="mx-auto flex w-full max-w-2xl flex-col gap-y-6"
+          >
+            <Fieldset legend="General">
+              <Field name="machine.name">
                 {(field, props) => (
                   <TextInput
                     inputProps={props}
-                    label="Target Host"
+                    label="Name"
                     value={field.value ?? ""}
                     error={field.error}
                     class="col-span-2"
@@ -567,73 +550,119 @@ const MachineForm = (props: MachineDetailsProps) => {
                   />
                 )}
               </Field>
-            </div>
-          </div>
+              <Field name="machine.description">
+                {(field, props) => (
+                  <TextInput
+                    inputProps={props}
+                    label="Description"
+                    value={field.value ?? ""}
+                    error={field.error}
+                    class="col-span-2"
+                  />
+                )}
+              </Field>
+              <Field name="machine.tags" type="string[]">
+                {(field, props) => (
+                  <div class="flex items-center gap-4">
+                    <Typography hierarchy="label" size="default" weight="bold">
+                      Tags{" "}
+                    </Typography>
+                    <For each={field.value}>
+                      {(tag) => (
+                        <span class="mx-2 w-fit rounded-full px-3 py-0.5 bg-inv-4 fg-inv-1">
+                          <Typography
+                            hierarchy="label"
+                            size="s"
+                            inverted={true}
+                          >
+                            {tag}
+                          </Typography>
+                        </span>
+                      )}
+                    </For>
+                  </div>
+                )}
+              </Field>
+            </Fieldset>
 
-          {
-            <div class=" col-span-full justify-end">
-              <Button
-                type="submit"
-                disabled={formStore.submitting || !formStore.dirty}
-              >
-                Save
-              </Button>
-            </div>
-          }
-        </Form>
-      </div>
+            <Fieldset legend="Hardware">
+              <Field name="hw_config">
+                {(field, props) => (
+                  <FieldLayout
+                    label={<InputLabel>Hardware Configuration</InputLabel>}
+                    field={<span>{field.value || "None"}</span>}
+                  />
+                )}
+              </Field>
+              <hr />
+              <Field name="disk_schema.schema_name">
+                {(field, props) => (
+                  <>
+                    <FieldLayout
+                      label={<InputLabel>Disk schema</InputLabel>}
+                      field={<span>{field.value || "None"}</span>}
+                    />
+                  </>
+                )}
+              </Field>
+            </Fieldset>
 
-      <div class="">
-        <div class=""></div>
+            <Accordion title="Connection Settings">
+              <Fieldset>
+                <Field name="machine.deploy.targetHost">
+                  {(field, props) => (
+                    <TextInput
+                      inputProps={props}
+                      label="Target Host"
+                      value={field.value ?? ""}
+                      error={field.error}
+                      class="col-span-2"
+                      required
+                    />
+                  )}
+                </Field>
+                <FileSelectorField
+                  Field={Field}
+                  of={Array<File>}
+                  multiple={true}
+                  name="sshKeys" // Corresponds to FlashFormValues.sshKeys
+                  label="SSH Private Key"
+                  description="Provide your SSH private key for secure, passwordless connections."
+                  fileDialogOptions={
+                    {
+                      title: "Select SSH Keys",
+                      initial_folder: "~/.ssh",
+                    } as FileDialogOptions
+                  }
+                  // You could add custom validation via modular-forms 'validate' prop on CustomFileField if needed
+                  // e.g. validate={[required("At least one SSH key is required.")]}
+                  // This would require CustomFileField to accept and pass `validate` to its internal `Field`.
+                />
+              </Fieldset>
+            </Accordion>
 
-        <span class="text-xl text-primary-800">Actions</span>
-        <div class="my-4 flex flex-col gap-6">
-          <span class="max-w-md">
-            Installs the system for the first time. Used to bootstrap the remote
-            device.
-          </span>
-          <div class=" w-fit" data-tip="Machine must be online">
-            <Button
-              class="w-full"
-              // disabled={!online()}
-              onClick={() => {
-                setInstallModalOpen(true);
-              }}
-              endIcon={<Icon icon="Flash" />}
-            >
-              Install
-            </Button>
-          </div>
-
-          <Modal
-            title={`Install machine`}
-            open={installModalOpen()}
-            handleClose={() => setInstallModalOpen(false)}
-            class="min-w-[600px]"
-          >
-            <InstallMachine
-              name={machineName()}
-              targetHost={getValue(formStore, "machine.deploy.targetHost")}
-              machine={props.initialData}
-            />
-          </Modal>
-
-          <span class="max-w-md">
-            Update the system if changes should be synced after the installation
-            process.
-          </span>
-          <div class=" w-fit" data-tip="Machine must be online">
-            <Button
-              class="w-full"
-              // disabled={!online()}
-              onClick={() => handleUpdate()}
-              endIcon={<Icon icon="Update" />}
-            >
-              Update
-            </Button>
-          </div>
+            {
+              <footer class="flex justify-end gap-y-3 border-t border-secondary-200 pt-5">
+                <Button
+                  type="submit"
+                  disabled={formStore.submitting || !formStore.dirty}
+                >
+                  Update edits
+                </Button>
+              </footer>
+            }
+          </Form>
         </div>
       </div>
+
+      <Modal
+        title={`Install machine`}
+        open={installModalOpen()}
+        handleClose={() => setInstallModalOpen(false)}
+        class="min-w-[600px]"
+      >
+        <InstallMachine name={machineName()} machine={props.initialData} />
+      </Modal>
     </>
   );
 };
@@ -641,18 +670,17 @@ const MachineForm = (props: MachineDetailsProps) => {
 export const MachineDetails = () => {
   const params = useParams();
   const genericQuery = createQuery(() => ({
-    queryKey: [
-      activeURI(),
-      "machine",
-      params.id,
-      "get_inventory_machine_details",
-    ],
+    queryKey: [activeURI(), "machine", params.id, "get_machine_details"],
     queryFn: async () => {
       const curr = activeURI();
       if (curr) {
-        const result = await callApi("get_inventory_machine_details", {
-          flake_url: curr,
-          machine_name: params.id,
+        const result = await callApi("get_machine_details", {
+          machine: {
+            flake: {
+              identifier: curr,
+            },
+            name: params.id,
+          },
         });
         if (result.status === "error") throw new Error("Failed to fetch data");
         return result.data;

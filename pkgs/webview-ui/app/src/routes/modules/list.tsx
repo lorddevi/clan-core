@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import cx from "classnames";
 import Icon from "@/src/components/icon";
 
-export type ModuleInfo = SuccessData<"list_modules">[string];
+export type ModuleInfo = SuccessData<"list_modules">["localModules"][string];
 
 interface CategoryProps {
   categories: string[];
@@ -20,26 +20,32 @@ interface CategoryProps {
 const Categories = (props: CategoryProps) => {
   return (
     <span class="inline-flex h-full align-middle">
+      <Typography hierarchy="label" size="default" class="w-16" tag="div">
+        Categories:
+      </Typography>
       {props.categories.map((category) => (
-        <span class="text-sm font-normal">{category}</span>
+        <Typography hierarchy="label" size="default">
+          {category}
+        </Typography>
       ))}
     </span>
   );
 };
 
 interface RolesProps {
-  roles: string[];
+  roles: Record<string, null>;
 }
 const Roles = (props: RolesProps) => {
   return (
-    <div class="flex flex-wrap items-center gap-2">
-      <span>
-        <Typography hierarchy="body" size="xs">
-          Service
+    <div class="inline-flex h-full align-middle">
+      <Typography hierarchy="label" size="default" class="w-16" tag="div">
+        Type:
+      </Typography>
+
+      {Object.keys(props.roles).map((role) => (
+        <Typography hierarchy="label" size="default">
+          {role}
         </Typography>
-      </span>
-      {props.roles.map((role) => (
-        <span class="">{role}</span>
       ))}
     </div>
   );
@@ -48,6 +54,7 @@ const Roles = (props: RolesProps) => {
 const ModuleItem = (props: {
   name: string;
   info: ModuleInfo;
+  source: string;
   class?: string;
 }) => {
   const { name, info } = props;
@@ -56,47 +63,47 @@ const ModuleItem = (props: {
   return (
     <div
       class={cx(
-        "col-span-1 flex flex-col gap-3 border-b border-secondary-200 pb-4",
+        "col-span-1 flex flex-col border-b border-secondary-200 pb-4 gap-2",
         props.class,
       )}
     >
-      {/* <div class="stat-figure text-primary-800">
-        <div class="join">
-          <Menu popoverid={`menu-${props.name}`} label={<Icon icon={"More"} />}>
-            <ul class="z-[1] w-52 p-2 shadow">
-              <li>
-                <a
-                  onClick={() => {
-                    navigate(`/modules/details/${name}`);
-                  }}
-                >
-                  Configure
-                </a>
-              </li>
-            </ul>
-          </Menu>
-        </div>
-      </div> */}
-
-      <header class="flex flex-col gap-4">
-        <A href={`/modules/details/${name}`}>
-          <div class="">
-            <div class="flex flex-col">
-              <Categories categories={info.categories} />
-              <Typography hierarchy="title" size="m" weight="medium">
-                {name}
-              </Typography>
+      <header class="flex flex-row items-center justify-between">
+        <div class="flex flex-col gap-0">
+          <A href={`/modules/details/${props.source}/${info.manifest.name}`}>
+            <div class="">
+              <div class="flex flex-col">
+                {/* <Categories categories={info.categories} /> */}
+                <Typography hierarchy="title" size="m" weight="medium">
+                  {info.manifest.name}
+                </Typography>
+              </div>
             </div>
-          </div>
-        </A>
+          </A>
 
-        <div class="w-full">
-          <Typography hierarchy="body" size="xs">
-            {info.description}
-          </Typography>
+          <div class="w-full">
+            <Typography hierarchy="body" size="xs">
+              {info.manifest.description}
+            </Typography>
+          </div>
         </div>
+        <Menu popoverid={`menu-${props.name}`} label={<Icon icon={"More"} />}>
+          <ul class="z-[1] w-52 bg-slate-100 p-2 shadow">
+            <li>
+              <a
+                onClick={() => {
+                  navigate(`/modules/details/${name}`);
+                }}
+              >
+                Configure
+              </a>
+            </li>
+          </ul>
+        </Menu>
       </header>
-      <Roles roles={info.roles || []} />
+      <Roles roles={info.roles || {}} />
+      <div class="w-full">
+        <Categories categories={info.manifest.categories} />
+      </div>
     </div>
   );
 };
@@ -121,7 +128,7 @@ export const ModuleList = () => {
   return (
     <>
       <Header
-        title="Modules"
+        title="App Store"
         toolbar={
           <>
             <Button
@@ -146,38 +153,54 @@ export const ModuleList = () => {
                 startIcon={<Icon icon="Grid" />}
               />
             </div>
-            <span class="" data-tip="New Machine">
-              <Button
-                size="s"
-                variant="light"
-                startIcon={<Icon size={14} icon="CaretUp" />}
-              >
-                Import Module
-              </Button>
-            </span>
           </>
         }
       />
       <Switch fallback="Error">
         <Match when={modulesQuery.isFetching}>Loading....</Match>
         <Match when={modulesQuery.data}>
-          <div
-            class="grid gap-6 p-6"
-            classList={{
-              "grid-cols-1": view() === "list",
-              "grid-cols-2": view() === "grid",
-            }}
-          >
-            <For each={modulesQuery.data}>
-              {([k, v]) => (
-                <ModuleItem
-                  info={v}
-                  name={k}
-                  class={view() == "grid" ? cx("max-w-md") : ""}
-                />
-              )}
-            </For>
-          </div>
+          {(modules) => (
+            <div
+              class="grid gap-6 p-6"
+              classList={{
+                "grid-cols-1": view() === "list",
+                "grid-cols-2": view() === "grid",
+              }}
+            >
+              <For each={Object.entries(modules().modulesPerSource)}>
+                {([sourceName, v]) => (
+                  <>
+                    <div>
+                      <Typography size="default" hierarchy="label">
+                        {sourceName}
+                      </Typography>
+                    </div>
+                    <For each={Object.entries(v)}>
+                      {([moduleName, moduleInfo]) => (
+                        <ModuleItem
+                          source={sourceName}
+                          info={moduleInfo}
+                          name={moduleName}
+                          class={view() == "grid" ? cx("max-w-md") : ""}
+                        />
+                      )}
+                    </For>
+                  </>
+                )}
+              </For>
+              <div>{"localModules"}</div>
+              <For each={Object.entries(modules().localModules)}>
+                {([moduleName, moduleInfo]) => (
+                  <ModuleItem
+                    source={"localModules"}
+                    info={moduleInfo}
+                    name={moduleName}
+                    class={view() == "grid" ? cx("max-w-md") : ""}
+                  />
+                )}
+              </For>
+            </div>
+          )}
         </Match>
       </Switch>
     </>

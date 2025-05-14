@@ -37,8 +37,12 @@ export const DiskStep = (props: StepProps<DiskValues>) => {
     queryKey: [props.dir, props.machine_id, "disk_schemas"],
     queryFn: async () => {
       const result = await callApi("get_disk_schemas", {
-        base_path: props.dir,
-        machine_name: props.machine_id,
+        machine: {
+          flake: {
+            identifier: props.dir,
+          },
+          name: props.machine_id,
+        },
       });
       if (result.status === "error") throw new Error("Failed to fetch data");
       return result.data;

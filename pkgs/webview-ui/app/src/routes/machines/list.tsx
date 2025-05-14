@@ -9,7 +9,7 @@ import {
 import { activeURI } from "@/src/App";
 import { callApi, OperationResponse } from "@/src/api";
 import toast from "solid-toast";
-import { MachineListItem } from "@/src/components/MachineListItem";
+import { MachineListItem } from "@/src/components/machine-list-item";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { useNavigate } from "@solidjs/router";
 import { Button } from "@/src/components/button";
@@ -18,7 +18,7 @@ import { Header } from "@/src/layout/header";
 import { makePersisted } from "@solid-primitives/storage";
 
 type MachinesModel = Extract<
-  OperationResponse<"list_inventory_machines">,
+  OperationResponse<"list_machines">,
   { status: "success" }
 >["data"];
 
@@ -32,17 +32,19 @@ export const MachineListView: Component = () => {
   const [filter, setFilter] = createSignal<Filter>({ tags: [] });
 
   const inventoryQuery = createQuery<MachinesModel>(() => ({
-    queryKey: [activeURI(), "list_inventory_machines"],
+    queryKey: [activeURI(), "list_machines"],
     placeholderData: {},
     enabled: !!activeURI(),
     queryFn: async () => {
       const uri = activeURI();
       if (uri) {
-        const response = await callApi("list_inventory_machines", {
-          flake_url: uri,
+        const response = await callApi("list_machines", {
+          flake: {
+            identifier: uri,
+          },
         });
         if (response.status === "error") {
-          toast.error("Failed to fetch data");
+          console.error("Failed to fetch data");
         } else {
           return response.data;
         }
@@ -66,7 +68,7 @@ export const MachineListView: Component = () => {
     });
   const navigate = useNavigate();
 
-  const [view, setView] = makePersisted(createSignal<"list" | "grid">("list"), {
+  const [view, setView] = makePersisted(createSignal<"list" | "grid">("grid"), {
     name: "machines_view",
     storage: localStorage,
   });
@@ -112,16 +114,6 @@ export const MachineListView: Component = () => {
       />
       <div>
         <div class="my-1 flex w-full gap-2 p-2">
-          <div class="flex w-full justify-end px-4 py-1">
-            <div class="flex">
-              <Button
-                // onClick={() => navigate("create")}
-                size="s"
-                variant="light"
-                startIcon={<Icon icon="Filter" />}
-              ></Button>
-            </div>
-          </div>
           <For each={filter().tags.sort()}>
             {(tag) => (
               <button
@@ -142,21 +134,38 @@ export const MachineListView: Component = () => {
             )}
           </For>
         </div>
-        {/* </Show> */}
         <Switch>
           <Match when={inventoryQuery.isLoading}>
             {/* Loading skeleton */}
-            <div>
-              <div class="  m-2 shadow-lg">
-                <figure class="pl-2">
-                  <div class=" size-12"></div>
-                </figure>
-                <div class="">
-                  <h2 class="">
-                    <div class=" h-12 w-80"></div>
-                  </h2>
-                  <div class=" h-8 w-72"></div>
+            <div class="grid grid-cols-4"></div>
+            <div class="machine-item-loader">
+              <div class="machine-item-loader__thumb-wrapper">
+                <div class="machine-item-loader__thumb">
+                  <div class="machine-item-loader__loader" />
                 </div>
+              </div>
+              <div class="machine-item-loader__headline">
+                <div class="machine-item-loader__loader" />
+              </div>
+            </div>
+            <div class="machine-item-loader">
+              <div class="machine-item-loader__thumb-wrapper">
+                <div class="machine-item-loader__thumb">
+                  <div class="machine-item-loader__loader" />
+                </div>
+              </div>
+              <div class="machine-item-loader__headline">
+                <div class="machine-item-loader__loader" />
+              </div>
+            </div>
+            <div class="machine-item-loader">
+              <div class="machine-item-loader__thumb-wrapper">
+                <div class="machine-item-loader__thumb">
+                  <div class="machine-item-loader__loader" />
+                </div>
+              </div>
+              <div class="machine-item-loader__headline">
+                <div class="machine-item-loader__loader" />
               </div>
             </div>
           </Match>
@@ -178,10 +187,10 @@ export const MachineListView: Component = () => {
           </Match>
           <Match when={!inventoryQuery.isLoading}>
             <div
-              class="my-4 flex flex-wrap gap-6 px-3 py-2"
+              class="my-4 grid gap-6 p-6"
               classList={{
-                "flex-col": view() === "list",
-                "": view() === "grid",
+                "grid-cols-1": view() === "list",
+                "grid-cols-4": view() === "grid",
               }}
             >
               <For each={inventoryMachines()}>

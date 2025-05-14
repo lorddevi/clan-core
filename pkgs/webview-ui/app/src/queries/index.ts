@@ -11,27 +11,26 @@ export const createModulesQuery = (
 ) =>
   createQuery(() => ({
     queryKey: [uri, "list_modules"],
-    placeholderData: [],
+    placeholderData: {
+      localModules: {},
+      modulesPerSource: {},
+    },
     enabled: !!uri,
     queryFn: async () => {
-      console.log({ uri });
       if (uri) {
         const response = await callApi("list_modules", {
           base_path: uri,
         });
-        console.log({ response });
         if (response.status === "error") {
-          toast.error("Failed to fetch data");
+          console.error("Failed to fetch data");
         } else {
-          if (!filter) {
-            return Object.entries(response.data);
-          }
-          return Object.entries(response.data).filter(([key, value]) =>
-            filter.features.every((f) => (value.features || []).includes(f)),
-          );
+          return response.data;
         }
       }
-      return [];
+      return {
+        localModules: {},
+        modulesPerSource: {},
+      };
     },
   }));
 
@@ -43,10 +42,10 @@ export const tagsQuery = (uri: string | null) =>
       if (!uri) return [];
 
       const response = await callApi("get_inventory", {
-        base_path: uri,
+        flake: { identifier: uri },
       });
       if (response.status === "error") {
-        toast.error("Failed to fetch data");
+        console.error("Failed to fetch data");
       } else {
         const machines = response.data.machines || {};
         const tags = Object.values(machines).flatMap((m) => m.tags || []);
@@ -64,10 +63,10 @@ export const machinesQuery = (uri: string | null) =>
       if (!uri) return [];
 
       const response = await callApi("get_inventory", {
-        base_path: uri,
+        flake: { identifier: uri },
       });
       if (response.status === "error") {
-        toast.error("Failed to fetch data");
+        console.error("Failed to fetch data");
       } else {
         const machines = response.data.machines || {};
         return Object.keys(machines);
