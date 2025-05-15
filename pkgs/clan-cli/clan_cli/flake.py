@@ -347,8 +347,12 @@ class FlakeCacheEntry:
         selector: Selector
 
         # for store paths we have to check if they still exist, otherwise they have to be rebuild and are thus not cached
-        if isinstance(self.value, str) and self.value.startswith("/nix/store/"):
-            return Path(self.value).exists()
+        if (
+            isinstance(self.value, dict)
+            and "outPath" in self.value
+            and not Path(self.value["outPath"].value).exists()
+        ):
+            return False
 
         # if self.value is not dict but we request more selectors, we assume we are cached and an error will be thrown in the select function
         if isinstance(self.value, str | float | int | None):
