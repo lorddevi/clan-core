@@ -254,7 +254,7 @@ in
                         The path to the file containing the content of the generated value.
                         This will be set automatically
                       '';
-                      type = str;
+                      type = if file.config.deploy then str else (enum [ null ]);
                       defaultText = ''
                         builtins.path {
                           name = "$${generator.config._module.args.name}_$${file.config._module.args.name}";
