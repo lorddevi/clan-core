@@ -78,6 +78,8 @@ nav:
           - Migrate inventory Services: guides/migrations/migrate-inventory-services.md
           - Facts Vars Migration: guides/migrations/migration-facts-vars.md
   - Reference:
+      - Python:
+          - InventoryStore.md
       - Overview: reference/index.md
       - Clan Services:
           - reference/clanServices/index.md
@@ -220,5 +222,11 @@ extra:
       link: /feed_rss_created.xml
 
 plugins:
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            extra:
+              show_warnings: true
   - search
   - macros

@@ -2,11 +2,13 @@
   clan-core,
   pkgs,
   module-docs,
+  clan-cli,
   clan-cli-docs,
   asciinema-player-js,
   asciinema-player-css,
   roboto,
   fira-code,
+  mkdocstrings,
   ...
 }:
 let
@@ -25,9 +27,13 @@ pkgs.stdenv.mkDerivation {
       uml-c4
     ]
     ++ (with pkgs.python3Packages; [
+      (toPythonModule clan-cli)
       mkdocs
       mkdocs-material
       mkdocs-macros
+      mkdocstrings
+      mkdocs-autorefs
+      mkdocstrings-python
     ]);
   configurePhase = ''
     pushd docs
