@@ -43,6 +43,7 @@ in
     thelounge = ./thelounge;
     trusted-nix-caches = ./trusted-nix-caches;
     user-password = ./user-password;
+    user-passwords = ./user-passwords;
     vaultwarden = ./vaultwarden;
     wifi = ./wifi;
     xfce = ./xfce;
