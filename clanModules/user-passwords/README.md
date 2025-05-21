@@ -4,6 +4,8 @@ categories = ["System"]
 features = ["inventory"]
 ---
 
+**This is a adaptation of `user-password` module which supports multiple users**
+
 If setting the option prompt to true, the user will be prompted to type in their desired password.
 
 !!! Note
