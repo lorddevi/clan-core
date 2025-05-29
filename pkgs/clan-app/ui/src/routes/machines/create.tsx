@@ -23,13 +23,9 @@ export function CreateMachine() {
   const [formStore, { Form, Field }] = createForm<CreateMachineForm>({
     initialValues: {
       opts: {
-        clan_dir: {
-          identifier: activeClanURI() || "",
-        },
         machine: {
-          tags: ["all"],
-          deploy: {
-            targetHost: "",
+          flake: {
+            identifier: activeClanURI() || "",
           },
           name: "",
           description: "",
@@ -52,9 +48,6 @@ export function CreateMachine() {
     const response = await callApi("create_machine", {
       opts: {
         ...values.opts,
-        clan_dir: {
-          identifier: active_dir,
-        },
       },
     });
 

@@ -12,7 +12,7 @@ from clan_lib.async_run import AsyncContext, AsyncOpts, AsyncRuntime, is_async_c
 from clan_lib.cmd import Log, MsgColor, RunOpts, run
 from clan_lib.colors import AnsiColor
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine, Machine
 from clan_lib.nix import nix_command, nix_config, nix_metadata
 from clan_lib.ssh.remote import HostKeyCheck, Remote
 
@@ -104,10 +104,12 @@ def upload_sources(machine: Machine, ssh: Remote) -> str:
 
 
 @API.register
-def deploy_machine(machine: Machine) -> None:
+def deploy_machine(machine: FullMachine) -> None:
     with ExitStack() as stack:
-        target_host = stack.enter_context(machine.target_host().ssh_control_master())
-        build_host = machine.build_host()
+        target_host = stack.enter_context(
+            machine.get_target_host().ssh_control_master()
+        )
+        build_host = machine.get_build_host()
         if build_host is not None:
             build_host = stack.enter_context(build_host.ssh_control_master())
 
@@ -131,15 +133,13 @@ def deploy_machine(machine: Machine) -> None:
             "--option",
             "accept-flake-config",
             "true",
-            "-L",
-            *machine.nix_options,
             "--flake",
             f"{path}#{machine.name}",
         ]
 
         become_root = True
 
-        if machine._class_ == "nixos":
+        if machine.machineClass == "nixos":
             nix_options += [
                 "--fast",
                 "--build-host",
@@ -153,7 +153,7 @@ def deploy_machine(machine: Machine) -> None:
                 if target_host.user != "root":
                     nix_options += ["--use-remote-sudo"]
             switch_cmd = ["nixos-rebuild", "switch", *nix_options]
-        elif machine._class_ == "darwin":
+        elif machine.machineClass == "darwin":
             # use absolute path to darwin-rebuild
             switch_cmd = [
                 "/run/current-system/sw/bin/darwin-rebuild",
@@ -198,7 +198,7 @@ def deploy_machine(machine: Machine) -> None:
             )
 
 
-def deploy_machines(machines: list[Machine]) -> None:
+def deploy_machines(machines: list[FullMachine]) -> None:
     """
     Deploy to all hosts in parallel
     """
@@ -222,34 +222,45 @@ def update_command(args: argparse.Namespace) -> None:
             msg = "Could not find clan flake toplevel directory"
             raise ClanError(msg)
 
-        machines: list[Machine] = []
-        # if no machines are passed, we will update all machines
-        selected_machines = (
-            args.machines if args.machines else list_machines(args.flake).keys()
-        )
+        selected_pmachines = list_machines(args.flake, args.machines)
 
         if args.target_host is not None and len(args.machines) > 1:
             msg = "Target Host can only be set for one machines"
             raise ClanError(msg)
+        host_key_check = HostKeyCheck.from_str(args.host_key_check)
 
-        for machine_name in selected_machines:
-            machine = Machine(
-                name=machine_name,
-                flake=args.flake,
-                nix_options=args.option,
-                override_target_host=args.target_host,
-                override_build_host=args.build_host,
-                host_key_check=HostKeyCheck.from_str(args.host_key_check),
+        target_host = None
+        if args.target_host is not None:
+            machine_name = args.machines[0]
+            target_host = Remote.from_deployment_address(
+                machine_name=machine_name,
+                address=args.target_host,
+                host_key_check=host_key_check,
             )
-            machines.append(machine)
 
-        def filter_machine(m: Machine) -> bool:
+        build_host = None
+        if args.build_host is not None:
+            build_host = Remote.from_deployment_address(
+                machine_name=args.machines[0],
+                address=args.build_host,
+                host_key_check=host_key_check,
+            )
+
+        machines: list[FullMachine] = []
+        for pmachine in selected_pmachines.values():
+            machines.append(
+                pmachine.get_machine(
+                    override_build_host=build_host, override_target_host=target_host
+                )
+            )
+
+        def filter_machine(m: FullMachine) -> bool:
             if m.deployment.get("requireExplicitUpdate", False):
                 return False
 
             try:
                 # check if the machine has a target host set
-                m.target_host  # noqa: B018
+                m.get_target_host()
             except ClanError:
                 return False
 

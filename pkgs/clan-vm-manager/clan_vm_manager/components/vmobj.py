@@ -147,9 +147,8 @@ class VMObject(GObject.Object):
         uri = ClanURI.from_str(
             url=str(self.data.flake.flake_url), machine_name=self.data.flake.flake_attr
         )
-        self.machine = Machine(
-            name=self.data.flake.flake_attr,
-            flake=uri.flake,
+        self.machine = Machine.from_inv(
+            name=self.data.flake.flake_attr, flake=uri.flake, inv=None
         )
         assert self.machine is not None
 

@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from clan_lib.cmd import RunOpts, run
 from clan_lib.errors import ClanError
 from clan_lib.git import commit_files
+from clan_lib.machines.list import list_machines
 from clan_lib.machines.machines import Machine
 from clan_lib.nix import nix_shell
 
@@ -18,7 +19,6 @@ from clan_cli.completions import (
     complete_machines,
     complete_services_for_machine,
 )
-from clan_cli.machines.list import list_machines
 
 from .check import check_secrets
 from .public_modules import FactStoreBase
@@ -187,7 +187,7 @@ def _generate_facts_for_machine(
         )
     if machine_updated:
         # flush caches to make sure the new secrets are available in evaluation
-        machine.flush_caches()
+        machine.flake.invalidate_cache()
     return machine_updated
 
 
@@ -227,15 +227,9 @@ def generate_command(args: argparse.Namespace) -> None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
 
-    machines: list[Machine] = list(list_machines(args.flake).values())
-    if len(args.machines) > 0:
-        machines = list(
-            filter(
-                lambda m: m.name in args.machines,
-                machines,
-            )
-        )
-    generate_facts(machines, args.service, args.regenerate)
+    pmachines: dict[str, Machine] = list_machines(args.flake, whitelist=args.machines)
+
+    generate_facts(list(pmachines.values()), args.service, args.regenerate)
 
 
 def register_generate_parser(parser: argparse.ArgumentParser) -> None:

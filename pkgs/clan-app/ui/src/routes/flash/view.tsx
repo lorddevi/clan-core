@@ -22,6 +22,9 @@ import { InputLabel } from "@/src/components/inputBase";
 import { Modal } from "@/src/components/modal";
 import Fieldset from "@/src/Form/fieldset"; // Still used for other fieldsets
 import Accordion from "@/src/components/accordion";
+import { SuccessQuery } from "../../api";
+
+type Machine = SuccessQuery<"list_machines">["data"][string];
 
 // Import the new generic component
 import {
@@ -35,10 +38,7 @@ interface Wifi extends FieldValues {
 }
 
 export interface FlashFormValues extends FieldValues {
-  machine: {
-    devicePath: string;
-    flake: string;
-  };
+  machine: Machine;
   disk: string;
   language: string;
   keymap: string;
@@ -50,8 +50,9 @@ export const Flash = () => {
   const [formStore, { Form, Field }] = createForm<FlashFormValues>({
     initialValues: {
       machine: {
-        flake: "git+https://git.clan.lol/clan/clan-core",
-        devicePath: "flash-installer",
+        flake: { identifier: "git+https://git.clan.lol/clan/clan-core" },
+        name: "flash-installer",
+        machineClass: "nixos",
       },
       language: "en_US.UTF-8",
       keymap: "en",
@@ -156,12 +157,7 @@ export const Flash = () => {
     try {
       await toast.promise(
         callApi("flash_machine", {
-          machine: {
-            name: values.machine.devicePath,
-            flake: {
-              identifier: values.machine.flake,
-            },
-          },
+          machine: values.machine,
           mode: "format",
           disks: [{ name: "main", device: values.disk }],
           system_config: {

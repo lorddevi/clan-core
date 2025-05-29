@@ -215,7 +215,9 @@ def spawn_vm(
     if nix_options is None:
         nix_options = []
     with ExitStack() as stack:
-        machine = Machine(name=vm.machine_name, flake=vm.flake_url)
+        machine = Machine(
+            name=vm.machine_name, flake=vm.flake_url, machineClass="nixos"
+        )
         machine.debug(f"Creating VM for {machine}")
 
         # store the temporary rootfs inside XDG_CACHE_HOME on the host
@@ -385,7 +387,7 @@ def run_vm(
 def run_command(
     args: argparse.Namespace,
 ) -> None:
-    machine_obj: Machine = Machine(args.machine, args.flake)
+    machine_obj: Machine = Machine.from_inv(args.machine, args.flake, inv=None)
 
     vm: VmConfig = inspect_vm(machine=machine_obj)
 

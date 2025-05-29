@@ -10,8 +10,9 @@ from clan_lib.cmd import RunOpts, run
 from clan_lib.dirs import specific_machine_dir
 from clan_lib.errors import ClanCmdError, ClanError
 from clan_lib.git import commit_file
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine, Machine
 from clan_lib.nix import nix_config, nix_eval
+from clan_lib.ssh.remote import Remote
 
 from clan_cli.completions import add_dynamic_completer, complete_machines
 
@@ -76,7 +77,7 @@ def show_machine_hardware_platform(machine: Machine) -> str | None:
 
 @dataclass
 class HardwareGenerateOptions:
-    machine: Machine
+    machine: FullMachine
     backend: HardwareConfig
     password: str | None = None
 
@@ -103,7 +104,7 @@ def generate_machine_hardware_info(opts: HardwareGenerateOptions) -> HardwareCon
             "--show-hardware-config",
         ]
 
-    host = opts.machine.target_host()
+    host = opts.machine.get_target_host()
 
     with host.ssh_control_master() as ssh, ssh.become_root() as sudo_ssh:
         out = sudo_ssh.run(config_command, opts=RunOpts(check=False))
@@ -157,11 +158,16 @@ def generate_machine_hardware_info(opts: HardwareGenerateOptions) -> HardwareCon
 
 
 def update_hardware_config_command(args: argparse.Namespace) -> None:
-    machine = Machine(
-        flake=args.flake,
-        name=args.machine,
-        override_target_host=args.target_host,
-    )
+    pmachine = FullMachine.from_inv(flake=args.flake, name=args.machine, inv=None)
+
+    if args.target_host:
+        target_host = Remote.from_deployment_address(
+            machine_name=pmachine.name,
+            address=args.target_host,
+        )
+        machine = pmachine.get_machine(
+            override_build_host=target_host,
+        )
     opts = HardwareGenerateOptions(
         machine=machine,
         password=args.password,

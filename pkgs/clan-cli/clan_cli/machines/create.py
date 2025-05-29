@@ -9,10 +9,10 @@ from clan_lib.dirs import get_clan_flake_toplevel_or_env
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.git import commit_file
-from clan_lib.nix_models.clan import InventoryMachine
-from clan_lib.nix_models.clan import InventoryMachineDeploy as MachineDeploy
+from clan_lib.machines.machines import FullMachine, MachineDeployClass
 from clan_lib.persist.inventory_store import InventoryStore
 from clan_lib.persist.util import set_value_by_path
+from clan_lib.ssh.remote import Remote
 from clan_lib.templates import (
     InputPrio,
     TemplateName,
@@ -28,9 +28,7 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class CreateOptions:
-    clan_dir: Flake
-    machine: InventoryMachine
-    target_host: str | None = None
+    machine: FullMachine
     input_prio: InputPrio | None = None
     template_name: str | None = None
 
@@ -49,15 +47,15 @@ def create_machine(
     :param _persist: Temporary workaround for 'morph'. Whether to persist the changes to the inventory store.
     """
 
-    if not opts.clan_dir.is_local:
-        msg = f"Clan {opts.clan_dir} is not a local clan."
+    if not opts.machine.flake.is_local:
+        msg = f"Clan {opts.machine.flake} is not a local clan."
         description = "Import machine only works on local clans"
         raise ClanError(msg, description=description)
 
     if not opts.template_name:
         opts.template_name = "new-machine"
 
-    clan_dir = opts.clan_dir.path
+    clan_dir = opts.machine.flake.path
 
     # TODO(@Qubasa): make this a proper template handler
     # i.e. with_template (use context manager)
@@ -66,14 +64,15 @@ def create_machine(
         TemplateName(opts.template_name),
         "machine",
         input_prio=opts.input_prio,
-        clan_dir=opts.clan_dir,
+        clan_dir=opts.machine.flake,
     )
     log.info(f"Found template '{template.name}' in '{template.input_variant}'")
 
-    machine_name = opts.machine.get("name")
-    if opts.template_name in list_machines(
-        Flake(str(clan_dir))
-    ) and not opts.machine.get("name"):
+    machine_name = opts.machine.name
+    if (
+        opts.template_name in list_machines(Flake(str(clan_dir)))
+        and not opts.machine.name
+    ):
         msg = f"{opts.template_name} is already defined in {clan_dir}"
         raise ClanError(msg)
 
@@ -98,7 +97,7 @@ def create_machine(
         raise ClanError(msg, location="Create Machine")
 
     if dst.exists():
-        msg = f"Machine {machine_name} already exists in {clan_dir}"
+        msg = f"Machine {machine_name} already exists in {dst}"
         description = "Please remove the existing machine folder"
         raise ClanError(msg, description=description)
 
@@ -112,11 +111,7 @@ def create_machine(
     copy_from_nixstore(src, dst)
 
     if _persist:
-        target_host = opts.target_host
-        new_machine = opts.machine
-        new_machine["deploy"] = {"targetHost": target_host}  # type: ignore
-
-        inventory_store = InventoryStore(opts.clan_dir)
+        inventory_store = InventoryStore(opts.machine.flake)
         inventory = inventory_store.read()
 
         if machine_name in inventory.get("machines", {}):
@@ -129,11 +124,11 @@ def create_machine(
         set_value_by_path(
             inventory,
             f"machines.{machine_name}",
-            new_machine,
+            opts.machine.to_inventory(),
         )
         inventory_store.write(inventory, message=f"machine '{machine_name}'")
 
-    opts.clan_dir.invalidate_cache()
+    opts.machine.flake.invalidate_cache()
     # Commit at the end in that order to avoid committing halve-baked machines
     # TODO: automatic rollbacks if something goes wrong
 
@@ -167,17 +162,23 @@ def create_command(args: argparse.Namespace) -> None:
     else:
         input_prio = InputPrio.try_self_then_inputs(tuple(args.input))
 
-    machine = InventoryMachine(
+    deploy = MachineDeployClass()
+    if args.target_host:
+        target_host = Remote.from_deployment_address(
+            machine_name=args.machine_name, address=args.target_host
+        )
+        deploy = MachineDeployClass(targetHost=target_host)
+    machine = FullMachine(
         name=args.machine_name,
         tags=args.tags,
-        deploy=MachineDeploy(targetHost=args.target_host),
+        flake=clan_dir,
+        machineClass="nixos",
+        deploy=deploy,
     )
     opts = CreateOptions(
         input_prio=input_prio,
-        clan_dir=clan_dir,
         machine=machine,
         template_name=args.template_name,
-        target_host=args.target_host,
     )
     create_machine(opts)
 

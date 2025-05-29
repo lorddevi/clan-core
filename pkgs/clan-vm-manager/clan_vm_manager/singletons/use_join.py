@@ -86,13 +86,13 @@ class JoinList:
 
         value = JoinValue(uri)
 
-        machine_id = Machine(uri.machine_name, uri.flake)
+        machine_id = Machine.from_inv(uri.machine_name, uri.flake, inv=None)
         machine_id_list = []
 
         for machine_obj in self.list_store:
             mvalue: ClanURI = cast(JoinValue, machine_obj).url
-            machine = Machine(mvalue.machine_name, mvalue.flake)
-            machine_id_list.append(machine.get_id())
+            machine = Machine.from_inv(mvalue.machine_name, mvalue.flake, inv=None)
+            machine_id_list.append(f"{machine.flake}#{machine.name}")
 
         if machine_id in machine_id_list:
             log.info(f"Join request already exists: {value.url}. Ignoring.")

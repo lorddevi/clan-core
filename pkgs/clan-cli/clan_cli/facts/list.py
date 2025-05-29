@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 
 def get_command(args: argparse.Namespace) -> None:
-    machine = Machine(name=args.machine, flake=args.flake)
+    machine = Machine.from_inv(name=args.machine, flake=args.flake, inv=None)
 
     # the raw_facts are bytestrings making them not json serializable
     raw_facts = machine.public_facts_store.get_all()

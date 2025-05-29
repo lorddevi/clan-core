@@ -88,7 +88,8 @@ def list_state_folders(machine: Machine, service: None | str = None) -> None:
 
 def list_command(args: argparse.Namespace) -> None:
     list_state_folders(
-        Machine(name=args.machine, flake=args.flake), service=args.service
+        Machine.from_inv(name=args.machine, flake=args.flake, inv=None),
+        service=args.service,
     )
 
 

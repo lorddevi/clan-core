@@ -1,4 +1,4 @@
-import { callApi, SuccessData } from "@/src/api";
+import { callApi, SuccessData, OperationResponse } from "@/src/api";
 import {
   createForm,
   FieldValues,
@@ -7,8 +7,9 @@ import {
   setValue,
 } from "@modular-forms/solid";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
-import { createQuery, useQuery, useQueryClient } from "@tanstack/solid-query";
+import { useQuery, useQueryClient } from "@tanstack/solid-query";
 import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import { activeClanURI } from "@/src/stores/clan";
 
 import { Button } from "../../components/Button/Button";
 import Icon from "@/src/components/icon";
@@ -32,13 +33,14 @@ import {
   FileSelectorField,
 } from "@/src/components/fileSelect";
 import { useClanContext } from "@/src/contexts/clan";
+import { machine } from "node:os";
 
-type MachineFormInterface = MachineData & {
-  sshKey?: File;
-  disk?: string;
-};
+type Machine = Extract<
+  OperationResponse<"get_full_machine">,
+  { status: "success" }
+>["data"];
 
-type MachineData = SuccessData<"get_machine_details">;
+type Hardware = SuccessData<"get_hardware">;
 
 const steps: Record<StepIdx, string> = {
   "1": "Hardware detection",
@@ -54,7 +56,6 @@ export interface AllStepsValues extends FieldValues {
   "2": DiskValues;
   "3": VarsValues;
   "4": NonNullable<unknown>;
-  sshKey?: File;
 }
 
 const LoadingBar = () => (
@@ -78,15 +79,13 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 interface InstallMachineProps {
-  name?: string;
-  machine: MachineData;
+  machine: Machine;
+  hardware: Hardware;
 }
 const InstallMachine = (props: InstallMachineProps) => {
-  const { activeClanURI } = useClanContext();
-
   const curr = activeClanURI();
-  const { name } = props;
-  if (!curr || !name) {
+  const { machine, hardware } = props;
+  if (!curr) {
     return <span>No Clan selected</span>;
   }
 
@@ -106,24 +105,18 @@ const InstallMachine = (props: InstallMachineProps) => {
     if (!curr_uri) {
       return;
     }
-    if (!props.name) {
-      return;
-    }
 
     setIsInstalling(true);
 
     // props.machine.disk_
     const shouldRunDisk =
-      JSON.stringify(props.machine.disk_schema?.placeholders) !==
+      JSON.stringify(hardware.disk_schema?.placeholders) !==
       JSON.stringify(diskValues.placeholders);
 
     if (shouldRunDisk) {
       setProgressText("Setting up disk ... (1/5)");
       const disk_response = await callApi("set_machine_disk_schema", {
-        machine: {
-          flake: { identifier: curr_uri },
-          name: props.name,
-        },
+        machine: machine,
         placeholders: diskValues.placeholders,
         schema_name: diskValues.schema,
         force: true,
@@ -134,14 +127,7 @@ const InstallMachine = (props: InstallMachineProps) => {
 
     const installPromise = callApi("install_machine", {
       opts: {
-        machine: {
-          name: props.name,
-          flake: {
-            identifier: curr_uri,
-          },
-          override_target_host: target,
-          private_key: values.sshKey?.name,
-        },
+        machine: machine,
         password: "",
       },
     });
@@ -212,7 +198,7 @@ const InstallMachine = (props: InstallMachineProps) => {
               Install:{" "}
             </Typography>
             <Typography hierarchy="label" size="default" weight="bold">
-              {props.name}
+              {machine.name}
             </Typography>
           </div>
           {/* Stepper header */}
@@ -257,10 +243,7 @@ const InstallMachine = (props: InstallMachineProps) => {
           <Switch fallback={"Undefined content. This Step seems to not exist."}>
             <Match when={step() === "1"}>
               <HWStep
-                // @ts-expect-error: This cannot be undefined in this context.
-                machine_id={props.name}
-                // @ts-expect-error: This cannot be undefined in this context.
-                dir={activeClanURI()}
+                machine={machine}
                 handleNext={(data) => {
                   const prev = getValue(formStore, "1");
                   setValue(formStore, "1", { ...prev, ...data });
@@ -268,7 +251,7 @@ const InstallMachine = (props: InstallMachineProps) => {
                 }}
                 initial={
                   getValue(formStore, "1") || {
-                    target: props.machine.machine.deploy?.targetHost || "",
+                    targetHos: machine.deploy?.targetHost?.address || "",
                     report: false,
                   }
                 }
@@ -277,30 +260,26 @@ const InstallMachine = (props: InstallMachineProps) => {
             </Match>
             <Match when={step() === "2"}>
               <DiskStep
-                // @ts-expect-error: This cannot be undefined in this context.
-                machine_id={props.name}
-                // @ts-expect-error: This cannot be undefined in this context.
-                dir={activeClanURI()}
+                machine={machine}
                 footer={<Footer />}
                 handleNext={(data) => {
                   const prev = getValue(formStore, "2");
                   setValue(formStore, "2", { ...prev, ...data });
                   handleNext();
                 }}
-                // @ts-expect-error: The placeholder type is to wide
                 initial={{
-                  ...props.machine.disk_schema,
-                  ...getValue(formStore, "2"),
-                  initialized: !!props.machine.disk_schema,
+                  schema: hardware.disk_schema?.schema_name || "",
+                  placeholders: {
+                    mainDisk:
+                      getValue(formStore, "2")?.placeholders.mainDisk || "",
+                  },
+                  initialized: !!hardware.disk_schema,
                 }}
               />
             </Match>
             <Match when={step() === "3"}>
               <VarsStep
-                // @ts-expect-error: This cannot be undefined in this context.
-                machine_id={props.name}
-                // @ts-expect-error: This cannot be undefined in this context.
-                dir={activeClanURI()}
+                machine={machine}
                 handleNext={(data) => {
                   const prev = getValue(formStore, "3");
                   setValue(formStore, "3", { ...prev, ...data });
@@ -312,10 +291,7 @@ const InstallMachine = (props: InstallMachineProps) => {
             </Match>
             <Match when={step() === "4"}>
               <SummaryStep
-                // @ts-expect-error: This cannot be undefined in this context.
-                machine_id={props.name}
-                // @ts-expect-error: This cannot be undefined in this context.
-                dir={activeClanURI()}
+                machine={machine}
                 handleNext={() => handleNext()}
                 // @ts-expect-error: This cannot be known.
                 initial={getValues(formStore)}
@@ -356,7 +332,7 @@ const InstallMachine = (props: InstallMachineProps) => {
               size="default"
               weight="bold"
             >
-              {props.name}
+              {machine.name}
             </Typography>
           </div>
           <div class="flex h-full flex-col items-center gap-3 px-4 py-8 bg-inv-4 fg-inv-1">
@@ -378,9 +354,16 @@ const InstallMachine = (props: InstallMachineProps) => {
   );
 };
 
-interface MachineDetailsProps {
-  initialData: MachineData;
+interface MachineFormInterface extends FieldValues {
+  machine: Machine;
+  hardware: Hardware;
+  sshKeys?: File[];
 }
+
+interface MachineDetailsProps {
+  initialData: MachineFormInterface;
+}
+
 const MachineForm = (props: MachineDetailsProps) => {
   const [formStore, { Form, Field }] =
     // TODO: retrieve the correct initial values from API
@@ -388,7 +371,11 @@ const MachineForm = (props: MachineDetailsProps) => {
       initialValues: props.initialData,
     });
 
-  const targetHost = () => getValue(formStore, "machine.deploy.targetHost");
+  const targetHostUser = () =>
+    getValue(formStore, "machine.deploy.targetHost.user");
+  const targetHostAddress = () =>
+    getValue(formStore, "machine.deploy.targetHost.address");
+  const sshKeys = () => getValue(formStore, "sshKeys");
   const machineName = () =>
     getValue(formStore, "machine.name") || props.initialData.machine.name;
 
@@ -406,30 +393,43 @@ const MachineForm = (props: MachineDetailsProps) => {
     if (!curr_uri) {
       return;
     }
+    const targetUser = targetHostUser();
+    const targetAddress = targetHostAddress();
+    const machine_name = machineName();
 
-    const machine_response = await callApi("update_machine", {
-      machine: {
-        name: props.initialData.machine.name || "My machine",
-        flake: {
-          identifier: curr_uri,
+    if (!targetUser || !targetAddress) {
+      console.error("Target host is required");
+      return;
+    }
+
+    const sshKey: string | null = sshKeys()?.[0]?.name || null;
+    const machine = {
+      deploy: {
+        targetHost: {
+          address: targetAddress,
+          user: targetUser,
+          private_key: sshKey,
+          command_prefix: machine_name,
         },
       },
-      update: {
-        ...values.machine,
-        // TODO: Remove this workaround
-        tags: Array.from(
-          values.machine.tags || props.initialData.machine.tags || [],
-        ),
-      },
+      ...props.initialData.machine,
+    };
+    const machine_response = await callApi("update_machine_conf", {
+      machine: machine,
     });
+
+    if (machine_response.status === "error") {
+      return;
+    }
     await queryClient.invalidateQueries({
       queryKey: [curr_uri, "machine", machineName(), "get_machine_details"],
     });
 
+    toast.success("Machine updated successfully");
     return null;
   };
 
-  const generatorsQuery = createQuery(() => ({
+  const generatorsQuery = useQuery(() => ({
     queryKey: [activeClanURI(), machineName(), "generators"],
     queryFn: async () => {
       const machine_name = machineName();
@@ -468,23 +468,22 @@ const MachineForm = (props: MachineDetailsProps) => {
     if (!curr_uri) {
       return;
     }
-    const machine = machineName();
-    if (!machine) {
-      toast.error("Machine is required");
+    const machine_name = machineName();
+    if (!machine_name) {
+      console.error("Machine is required");
       return;
     }
 
-    const target = targetHost();
+    if (!props.initialData.machine.deploy?.targetHost) {
+      console.error(
+        "Machine does not have a target host. Specify where the machine should be deployed.",
+      );
+      return;
+    }
 
     setIsUpdating(true);
     const r = await callApi("deploy_machine", {
-      machine: {
-        name: machine,
-        flake: {
-          identifier: curr_uri,
-        },
-        override_target_host: target,
-      },
+      machine: props.initialData.machine,
     });
   };
 
@@ -618,7 +617,7 @@ const MachineForm = (props: MachineDetailsProps) => {
             </Fieldset>
 
             <Fieldset legend="Hardware">
-              <Field name="hw_config">
+              <Field name="hardware.hw_config">
                 {(field, props) => (
                   <FieldLayout
                     label={<InputLabel>Hardware Configuration</InputLabel>}
@@ -627,7 +626,7 @@ const MachineForm = (props: MachineDetailsProps) => {
                 )}
               </Field>
               <hr />
-              <Field name="disk_schema.schema_name">
+              <Field name="hardware.disk_schema.schema_name">
                 {(field, props) => (
                   <>
                     <FieldLayout
@@ -641,11 +640,23 @@ const MachineForm = (props: MachineDetailsProps) => {
 
             <Accordion title="Connection Settings">
               <Fieldset>
-                <Field name="machine.deploy.targetHost">
+                <Field name="machine.deploy.targetHost.user">
                   {(field, props) => (
                     <TextInput
                       inputProps={props}
-                      label="Target Host"
+                      label="Target Host User"
+                      value={field.value ?? ""}
+                      error={field.error}
+                      class="col-span-2"
+                      required
+                    />
+                  )}
+                </Field>
+                <Field name="machine.deploy.targetHost.address">
+                  {(field, props) => (
+                    <TextInput
+                      inputProps={props}
+                      label="Target Host Address"
                       value={field.value ?? ""}
                       error={field.error}
                       class="col-span-2"
@@ -693,7 +704,10 @@ const MachineForm = (props: MachineDetailsProps) => {
         handleClose={() => setInstallModalOpen(false)}
         class="min-w-[600px]"
       >
-        <InstallMachine name={machineName()} machine={props.initialData} />
+        <InstallMachine
+          machine={props.initialData.machine}
+          hardware={props.initialData.hardware}
+        />
       </Modal>
     </>
   );
@@ -701,23 +715,33 @@ const MachineForm = (props: MachineDetailsProps) => {
 
 export const MachineDetails = () => {
   const params = useParams();
-  const { activeClanURI } = useClanContext();
 
-  const genericQuery = useQuery(() => ({
-    queryKey: [activeClanURI(), "machine", params.id, "get_machine_details"],
+  const hardwareQuery = useQuery(() => ({
+    queryKey: [activeClanURI(), "machine", params.id],
     queryFn: async () => {
       const curr = activeClanURI();
+
       if (curr) {
-        const result = await callApi("get_machine_details", {
-          machine: {
-            flake: {
-              identifier: curr,
-            },
-            name: params.id,
+        const pmachine = await callApi("get_partial_machine", {
+          name: params.id,
+          flake: {
+            identifier: curr,
           },
+          inv: null,
+        });
+        if (pmachine.status === "error")
+          throw new Error("Failed to fetch data");
+        const machineResult = await callApi("get_full_machine", {
+          pmachine: pmachine.data,
+        });
+        if (machineResult.status === "error")
+          throw new Error("Failed to fetch data");
+
+        const result = await callApi("get_hardware", {
+          machine: machineResult.data,
         });
         if (result.status === "error") throw new Error("Failed to fetch data");
-        return result.data;
+        return { hardware: result.data, machine: machineResult.data };
       }
     },
   }));
@@ -725,7 +749,7 @@ export const MachineDetails = () => {
   return (
     <>
       <Header title={`${params.id} machine`} showBack />
-      <Show when={genericQuery.data} fallback={<span class=""></span>}>
+      <Show when={hardwareQuery.data} fallback={<span class=""></span>}>
         {(data) => (
           <>
             <MachineForm initialData={data()} />

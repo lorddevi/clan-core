@@ -166,7 +166,7 @@ class ClanStore:
         del self.clan_store[vm.data.flake.flake_url][vm.data.flake.flake_attr]
 
     def get_vm(self, uri: ClanURI) -> None | VMObject:
-        machine = Machine(uri.machine_name, uri.flake)
+        machine = Machine.from_inv(uri.machine_name, uri.flake, inv=None)
         vm_store = self.clan_store.get(machine.flake)
 
         if vm_store is None:

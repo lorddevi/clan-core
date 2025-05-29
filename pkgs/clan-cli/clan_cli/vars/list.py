@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 
 @API.register
 def get_vars(base_dir: str, machine_name: str) -> list[Var]:
-    machine = Machine(name=machine_name, flake=Flake(base_dir))
+    machine = Machine.from_inv(name=machine_name, flake=Flake(base_dir), inv=None)
     pub_store = machine.public_vars_store
     sec_store = machine.secret_vars_store
     all_vars = []
@@ -49,7 +49,7 @@ def _get_previous_value(
 
 @API.register
 def get_generators(base_dir: str, machine_name: str) -> list[Generator]:
-    machine = Machine(name=machine_name, flake=Flake(base_dir))
+    machine = Machine.from_inv(name=machine_name, flake=Flake(base_dir), inv=None)
     generators: list[Generator] = machine.vars_generators()
     for generator in generators:
         for prompt in generator.prompts:
@@ -64,7 +64,7 @@ def get_generators(base_dir: str, machine_name: str) -> list[Generator]:
 def set_prompts(
     base_dir: str, machine_name: str, updates: list[GeneratorUpdate]
 ) -> None:
-    machine = Machine(name=machine_name, flake=Flake(base_dir))
+    machine = Machine.from_inv(name=machine_name, flake=Flake(base_dir), inv=None)
     for update in updates:
         for generator in machine.vars_generators():
             if generator.name == update.generator:
@@ -90,7 +90,7 @@ def stringify_all_vars(machine: Machine) -> str:
 
 
 def list_command(args: argparse.Namespace) -> None:
-    machine = Machine(name=args.machine, flake=args.flake)
+    machine = Machine.from_inv(name=args.machine, flake=args.flake, inv=None)
     print(stringify_all_vars(machine))
 
 

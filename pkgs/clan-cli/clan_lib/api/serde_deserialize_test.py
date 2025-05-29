@@ -83,6 +83,7 @@ def test_nested_nullable() -> None:
         "machine": {
             "name": "flash-installer",
             "flake": {"identifier": "git+https://git.clan.lol/clan/clan-core"},
+            "machineClass": "nixos",
         },
         "mode": "format",
         "disks": {"main": "/dev/sda"},
@@ -97,6 +98,7 @@ def test_nested_nullable() -> None:
         machine=machines.Machine(
             name="flash-installer",
             flake=machines.Flake("git+https://git.clan.lol/clan/clan-core"),
+            machineClass="nixos",
         ),
         mode="format",
         disks={"main": "/dev/sda"},

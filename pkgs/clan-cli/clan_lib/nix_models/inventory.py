@@ -58,9 +58,11 @@ class Instance(TypedDict):
 
 
 
+MachineDeployBuildhostType = str
 MachineDeployTargethostType = str
 
 class MachineDeploy(TypedDict):
+    buildHost: NotRequired[MachineDeployBuildhostType]
     targetHost: NotRequired[MachineDeployTargethostType]
 
 
@@ -70,6 +72,7 @@ MachineDescriptionType = str
 MachineIconType = str
 MachineMachineclassType = Literal["nixos", "darwin"]
 MachineNameType = str
+MachineSystemType = str
 MachineTagsType = list[str]
 
 class Machine(TypedDict):
@@ -78,6 +81,7 @@ class Machine(TypedDict):
     icon: NotRequired[MachineIconType]
     machineClass: NotRequired[MachineMachineclassType]
     name: NotRequired[MachineNameType]
+    system: NotRequired[MachineSystemType]
     tags: NotRequired[MachineTagsType]
 
 

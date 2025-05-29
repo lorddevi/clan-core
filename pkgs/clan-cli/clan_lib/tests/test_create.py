@@ -22,10 +22,8 @@ from clan_lib.cmd import RunOpts, run
 from clan_lib.dirs import specific_machine_dir
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine, MachineDeployClass
 from clan_lib.nix import nix_command
-from clan_lib.nix_models.clan import InventoryMachine
-from clan_lib.nix_models.clan import InventoryMachineDeploy as MachineDeploy
 from clan_lib.ssh.remote import Remote
 
 log = logging.getLogger(__name__)
@@ -173,27 +171,33 @@ def test_clan_create_api(
 
     # ===== CREATE MACHINE/s ======
     clan_dir_flake = Flake(str(dest_clan_dir))
-    machines: list[Machine] = []
+    machines: list[FullMachine] = []
 
     host = Remote(
         user=host_user, address=host_ip, port=int(ssh_port_var), command_prefix=vm_name
     )
-    # TODO: We need to merge Host and Machine class these duplicate targetHost stuff is a nightmare
-    inv_machine = InventoryMachine(
-        name=vm_name, deploy=MachineDeploy(targetHost=f"{host.target}:{ssh_port_var}")
-    )
-    create_machine(
-        ClanCreateOptions(
-            clan_dir_flake, inv_machine, target_host=f"{host.target}:{ssh_port_var}"
-        )
-    )
 
-    machine = Machine(
-        name=vm_name,
-        flake=clan_dir_flake,
+    target_host = Remote.from_deployment_address(
+        machine_name=vm_name,
+        address=f"{host.target}:{ssh_port_var}",
         host_key_check=HostKeyCheck.NONE,
         private_key=private_key,
     )
+    machine = FullMachine(
+        name=vm_name,
+        flake=clan_dir_flake,
+        machineClass="nixos",
+        deploy=MachineDeployClass(
+            targetHost=target_host,
+        ),
+    )
+
+    create_machine(
+        ClanCreateOptions(
+            machine=machine,
+        )
+    )
+
     machines.append(machine)
     assert len(machines) == 1
 
@@ -218,7 +222,7 @@ def test_clan_create_api(
     # Invalidate cache because of new inventory
     clan_dir_flake.invalidate_cache()
 
-    generators = get_generators_closure(machine.name, dest_clan_dir)
+    generators = get_generators_closure(machine.name, machine.flake.path)
     all_prompt_values = {}
     for generator in generators:
         prompt_values = {}
@@ -232,9 +236,9 @@ def test_clan_create_api(
         all_prompt_values[generator.name] = prompt_values
 
     generate_vars_for_machine(
-        machine.name,
+        machine_name=machine.name,
+        base_dir=machine.flake.path,
         generators=[gen.name for gen in generators],
-        base_dir=dest_clan_dir,
         all_prompt_values=all_prompt_values,
     )
 

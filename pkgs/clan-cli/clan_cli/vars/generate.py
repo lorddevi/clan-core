@@ -379,7 +379,9 @@ def get_generators_closure(
     from clan_lib.machines.machines import Machine
 
     return get_closure(
-        machine=Machine(name=machine_name, flake=Flake(str(base_dir))),
+        machine=Machine.from_inv(
+            name=machine_name, flake=Flake(str(base_dir)), inv=None
+        ),
         generator_name=None,
         full_closure=full_closure,
         include_previous_values=include_previous_values,
@@ -417,7 +419,7 @@ def generate_vars_for_machine(
 ) -> bool:
     from clan_lib.machines.machines import Machine
 
-    machine = Machine(name=machine_name, flake=Flake(str(base_dir)))
+    machine = Machine.from_inv(name=machine_name, flake=Flake(str(base_dir)), inv=None)
     generators_set = set(generators)
     generators_ = [g for g in machine.vars_generators() if g.name in generators_set]
 
@@ -511,20 +513,13 @@ def generate_command(args: argparse.Namespace) -> None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
 
-    machines: list[Machine] = list(list_machines(args.flake, args.option).values())
-
-    if len(args.machines) > 0:
-        machines = list(
-            filter(
-                lambda m: m.name in args.machines,
-                machines,
-            )
-        )
+    pmachines: dict[str, Machine] = list_machines(args.flake, whitelist=args.machines)
 
     # prefetch all vars
     config = nix_config()
     system = config["system"]
-    machine_names = [machine.name for machine in machines]
+    machine_names = list(pmachines.keys())
+
     # test
     args.flake.precache(
         [
@@ -533,10 +528,10 @@ def generate_command(args: argparse.Namespace) -> None:
         ]
     )
     has_changed = generate_vars(
-        machines,
+        list(pmachines.values()),
         args.generator,
         args.regenerate,
-        no_sandbox=args.no_sandbox,
+        no_sandbox=args.no_sandbox,,
         fake_prompts=args.fake_prompts,
     )
     if has_changed:

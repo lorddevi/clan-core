@@ -7,13 +7,8 @@ from clan_cli.machines.create import CreateOptions, create_machine
 from clan_cli.tests.fixtures_flakes import FlakeForTest
 from clan_lib.api.modules import list_modules
 from clan_lib.flake import Flake
+from clan_lib.machines.machines import FullMachine, Machine
 from clan_lib.nix import nix_eval, run
-from clan_lib.nix_models.clan import (
-    InventoryMachine as Machine,
-)
-from clan_lib.nix_models.clan import (
-    InventoryMachineDeploy as MachineDeploy,
-)
 from clan_lib.persist.inventory_store import InventoryStore
 from clan_lib.persist.util import set_value_by_path
 
@@ -21,7 +16,6 @@ if TYPE_CHECKING:
     from .age_keys import KeyPair
 
 from clan_cli.tests.helpers import cli
-from clan_lib.machines.machines import Machine as MachineMachine
 
 
 @pytest.mark.with_core
@@ -56,9 +50,11 @@ def test_add_module_to_inventory(
                 age_keys[0].pubkey,
             ]
         )
+        machine = FullMachine(
+            name="machine1", flake=Flake(str(base_path)), machineClass="nixos"
+        )
         opts = CreateOptions(
-            clan_dir=Flake(str(base_path)),
-            machine=Machine(name="machine1", tags=[], deploy=MachineDeploy()),
+            machine=machine,
         )
 
         create_machine(opts)
@@ -109,21 +105,22 @@ def test_add_module_to_inventory(
         ]
 
         cli.run(cmd)
+        inventory = inventory_store.read()
 
-        machine = MachineMachine(
-            name="machine1", flake=Flake(str(test_flake_with_core.path))
+        pmachine = Machine.from_inv(
+            name="machine1", flake=Flake(str(test_flake_with_core.path)), inv=inventory
         )
 
         generator = None
 
-        for gen in machine.vars_generators():
+        for gen in pmachine.vars_generators():
             if gen.name == "borgbackup":
                 generator = gen
                 break
 
         assert generator
 
-        ssh_key = machine.public_vars_store.get(generator, "borgbackup.ssh.pub")
+        ssh_key = pmachine.public_vars_store.get(generator, "borgbackup.ssh.pub")
 
         cmd = nix_eval(
             [

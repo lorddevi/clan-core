@@ -75,7 +75,7 @@ def flash_command(args: argparse.Namespace) -> None:
         nix_options=args.option,
     )
 
-    machine = Machine(opts.machine, flake=opts.flake)
+    machine = Machine.from_inv(opts.machine, flake=opts.flake, inv=None)
     if opts.confirm and not opts.dry_run:
         disk_str = ", ".join(f"{disk.name}={disk.device}" for disk in opts.disks)
         msg = f"Install {machine.name}"

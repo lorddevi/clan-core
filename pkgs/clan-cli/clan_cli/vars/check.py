@@ -107,10 +107,7 @@ def check_vars(machine: Machine, generator_name: None | str = None) -> bool:
 
 
 def check_command(args: argparse.Namespace) -> None:
-    machine = Machine(
-        name=args.machine,
-        flake=args.flake,
-    )
+    machine = Machine.from_inv(name=args.machine, flake=args.flake, inv=None)
     ok = check_vars(machine, generator_name=args.generator)
     if not ok:
         raise SystemExit(1)

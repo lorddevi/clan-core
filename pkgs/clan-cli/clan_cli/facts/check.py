@@ -37,9 +37,10 @@ def check_secrets(machine: Machine, service: None | str = None) -> bool:
 
 
 def check_command(args: argparse.Namespace) -> None:
-    machine = Machine(
+    machine = Machine.from_inv(
         name=args.machine,
         flake=args.flake,
+        inv=None,
     )
     check_secrets(machine, service=args.service)
 

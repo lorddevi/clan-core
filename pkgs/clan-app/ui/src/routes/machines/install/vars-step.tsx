@@ -1,11 +1,11 @@
-import { callApi, SuccessData } from "@/src/api";
+import { callApi, SuccessData, OperationResponse } from "@/src/api";
 import {
   createForm,
   FieldValues,
   SubmitHandler,
   validate,
 } from "@modular-forms/solid";
-import { createQuery, useQueryClient } from "@tanstack/solid-query";
+import { createQuery, useQuery, useQueryClient } from "@tanstack/solid-query";
 import { Typography } from "@/src/components/Typography";
 import { Group } from "@/src/components/group";
 import { For, JSX, Match, Show, Switch } from "solid-js";
@@ -19,9 +19,13 @@ import { useClanContext } from "@/src/contexts/clan";
 
 export type VarsValues = FieldValues & Record<string, Record<string, string>>;
 
+type Machine = Extract<
+  OperationResponse<"get_full_machine">,
+  { status: "success" }
+>["data"];
+
 export interface VarsFormProps {
-  machine_id: string;
-  dir: string;
+  machine: Machine;
   handleSubmit: SubmitHandler<VarsValues>;
   generators: SuccessData<"get_generators_closure">;
   footer: JSX.Element;
@@ -141,17 +145,23 @@ export const VarsForm = (props: VarsFormProps) => {
 
 type VarsStepProps = StepProps<VarsValues> & {
   fullClosure?: boolean;
+  machine: Machine;
 };
 
 export const VarsStep = (props: VarsStepProps) => {
   const queryClient = useQueryClient();
 
-  const generatorsQuery = createQuery(() => ({
-    queryKey: [props.dir, props.machine_id, "generators", props.fullClosure],
+  const generatorsQuery = useQuery(() => ({
+    queryKey: [
+      props.machine.flake.identifier,
+      props.machine.name,
+      "generators",
+      props.fullClosure,
+    ],
     queryFn: async () => {
       const result = await callApi("get_generators_closure", {
-        base_dir: props.dir,
-        machine_name: props.machine_id,
+        base_dir: props.machine.flake.identifier,
+        machine_name: props.machine.name,
         full_closure: props.fullClosure,
       });
       if (result.status === "error") throw new Error("Failed to fetch data");
@@ -166,13 +176,13 @@ export const VarsStep = (props: VarsStepProps) => {
       return;
     }
     const result = await callApi("generate_vars_for_machine", {
-      machine_name: props.machine_id,
-      base_dir: props.dir,
+      machine_name: props.machine.name,
+      base_dir: props.machine.flake.identifier,
       generators: generatorsQuery.data.map((generator) => generator.name),
       all_prompt_values: values,
     });
     queryClient.invalidateQueries({
-      queryKey: [props.dir, props.machine_id, "generators"],
+      queryKey: [props.machine, "generators"],
     });
     toast.dismiss(loading_toast);
     if (result.status === "error") {
@@ -191,8 +201,7 @@ export const VarsStep = (props: VarsStepProps) => {
       <Match when={generatorsQuery.data}>
         {(generators) => (
           <VarsForm
-            machine_id={props.machine_id}
-            dir={props.dir}
+            machine={props.machine}
             handleSubmit={handleSubmit}
             generators={generators()}
             footer={props.footer}
@@ -208,6 +217,24 @@ export const VarsPage = () => {
   const navigate = useNavigate();
   const { activeClanURI } = useClanContext();
   const [searchParams, setSearchParams] = useSearchParams();
+  const machineQuery = useQuery(() => ({
+    queryKey: [activeClanURI(), "machine", params.id, "get_partial_machine"],
+    queryFn: async () => {
+      const curr = activeClanURI();
+      if (curr) {
+        const result = await callApi("get_partial_machine", {
+          name: params.id,
+          flake: {
+            identifier: curr,
+          },
+          inv: null,
+        });
+        if (result.status === "error") throw new Error("Failed to fetch data");
+        return result.data;
+      }
+    },
+  }));
+
   const handleNext = (values: VarsValues) => {
     if (searchParams?.action === "update") {
       navigate(`/machines/${params.id}?action=update`);
@@ -235,11 +262,15 @@ export const VarsPage = () => {
       </div>
 
       {/* VarsStep component */}
-      <Show when={activeClanURI()}>
-        {(uri) => (
+      <Show
+        when={machineQuery.data}
+        fallback={
+          <span class="">Error: {machineQuery.error?.message || ""}</span>
+        }
+      >
+        {(machine) => (
           <VarsStep
-            machine_id={params.id}
-            dir={uri()}
+            machine={machine()}
             handleNext={handleNext}
             footer={footer}
             fullClosure={fullClosure}

@@ -6,8 +6,21 @@ import { Group, Section, SectionHeader } from "@/src/components/group";
 import { AllStepsValues } from "../details";
 import { Badge } from "@/src/components/badge";
 import Icon from "@/src/components/icon";
+import { OperationResponse } from "@/src/api";
+import { createEffect, createSignal, JSX, Match, Switch } from "solid-js";
 
-export const SummaryStep = (props: StepProps<AllStepsValues>) => {
+type Machine = Extract<
+  OperationResponse<"get_full_machine">,
+  { status: "success" }
+>["data"];
+
+export interface SummaryProps<AllStepsValues> {
+  machine: Machine;
+  initial?: AllStepsValues;
+  footer: JSX.Element;
+}
+
+export const SummaryStep = (props: SummaryProps<AllStepsValues>) => {
   const hwValues = () => props.initial?.["1"];
   const diskValues = () => props.initial?.["2"];
   return (
@@ -42,7 +55,7 @@ export const SummaryStep = (props: StepProps<AllStepsValues>) => {
                 label={<InputLabel>Target</InputLabel>}
                 field={
                   <Typography hierarchy="body" size="xs" weight="bold">
-                    {hwValues()?.target}
+                    {props.machine.deploy?.targetHost?.address}
                   </Typography>
                 }
               ></FieldLayout>

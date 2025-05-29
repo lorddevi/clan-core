@@ -99,8 +99,12 @@ def test_vm_deployment(
     # run nix flake lock
     cmd.run(["nix", "flake", "lock"], cmd.RunOpts(cwd=flake.path))
 
-    vm1_config = inspect_vm(machine=Machine("m1_machine", Flake(str(flake.path))))
-    vm2_config = inspect_vm(machine=Machine("m2_machine", Flake(str(flake.path))))
+    vm1_config = inspect_vm(
+        machine=Machine.from_inv("m1_machine", Flake(str(flake.path)), inv=None)
+    )
+    vm2_config = inspect_vm(
+        machine=Machine.from_inv("m2_machine", Flake(str(flake.path)), inv=None)
+    )
     with ExitStack() as stack:
         vm1 = stack.enter_context(spawn_vm(vm1_config, stdin=subprocess.DEVNULL))
         vm2 = stack.enter_context(spawn_vm(vm2_config, stdin=subprocess.DEVNULL))

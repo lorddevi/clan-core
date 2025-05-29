@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake) -> None:
     if isinstance(machine, str):
-        _machine = Machine(name=machine, flake=flake)
+        _machine = Machine.from_inv(name=machine, flake=flake, inv=None)
     else:
         _machine = machine
     if isinstance(var, str):
@@ -34,7 +34,7 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake) 
 
 
 def set_via_stdin(machine_name: str, var_id: str, flake: Flake) -> None:
-    machine = Machine(name=machine_name, flake=flake)
+    machine = Machine.from_inv(name=machine_name, flake=flake, inv=None)
     var = get_var(str(flake.path), machine_name, var_id)
     if sys.stdin.isatty():
         new_value = ask(

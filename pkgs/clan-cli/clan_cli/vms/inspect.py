@@ -73,7 +73,7 @@ def inspect_command(args: argparse.Namespace) -> None:
         flake=args.flake or Flake(str(Path.cwd())),
     )
 
-    machine = Machine(inspect_options.machine, inspect_options.flake)
+    machine = Machine.from_inv(inspect_options.machine, inspect_options.flake, inv=None)
     res = inspect_vm(machine)
     print("Cores:", res.cores)
     print("Memory size:", res.memory_size)

@@ -6,7 +6,7 @@ from typing import Literal
 from clan_lib.api import API
 from clan_lib.cmd import RunOpts
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 
 log = logging.getLogger(__name__)
 
@@ -19,9 +19,9 @@ class ConnectionOptions:
 
 @API.register
 def check_machine_online(
-    machine: Machine, opts: ConnectionOptions | None = None
+    machine: FullMachine, opts: ConnectionOptions | None = None
 ) -> Literal["Online", "Offline"]:
-    hostname = machine.target_host_address
+    hostname = machine.get_target_host().address
     if not hostname:
         msg = f"Machine {machine.name} does not specify a targetHost"
         raise ClanError(msg)
@@ -29,7 +29,7 @@ def check_machine_online(
     timeout = opts.timeout if opts and opts.timeout else 2
 
     for _ in range(opts.retries if opts and opts.retries else 10):
-        host = machine.target_host()
+        host = machine.get_target_host()
         with host.ssh_control_master() as ssh:
             res = ssh.run(
                 ["true"],

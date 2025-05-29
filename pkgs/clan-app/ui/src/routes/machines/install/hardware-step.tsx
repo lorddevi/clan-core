@@ -1,4 +1,4 @@
-import { callApi } from "@/src/api";
+import { callApi, OperationResponse } from "@/src/api";
 import { Button } from "../../../components/Button/Button";
 import Icon from "@/src/components/icon";
 import { InputError, InputLabel } from "@/src/components/inputBase";
@@ -15,7 +15,7 @@ import {
 } from "@modular-forms/solid";
 import { createEffect, createSignal, JSX, Match, Switch } from "solid-js";
 import { TextInput } from "@/src/Form/fields";
-import { createQuery } from "@tanstack/solid-query";
+import { useQuery } from "@tanstack/solid-query";
 import { Badge } from "@/src/components/badge";
 import { Group } from "@/src/components/group";
 import {
@@ -24,15 +24,17 @@ import {
 } from "@/src/components/fileSelect";
 import { useClanContext } from "@/src/contexts/clan";
 
+type Machine = Extract<
+  OperationResponse<"get_full_machine">,
+  { status: "success" }
+>["data"];
+
 export type HardwareValues = FieldValues & {
   report: boolean;
-  target: string;
-  sshKey?: File;
 };
 
 export interface StepProps<T> {
-  machine_id: string;
-  dir: string;
+  machine: Machine;
   handleNext: (data: T) => void;
   footer: JSX.Element;
   initial?: T;
@@ -52,16 +54,11 @@ export const HWStep = (props: StepProps<HardwareValues>) => {
 
   const [isGenerating, setIsGenerating] = createSignal(false);
 
-  const hwReportQuery = createQuery(() => ({
-    queryKey: [props.dir, props.machine_id, "hw_report"],
+  const hwReportQuery = useQuery(() => ({
+    queryKey: [props.machine, "hw_report"],
     queryFn: async () => {
       const result = await callApi("show_machine_hardware_config", {
-        machine: {
-          flake: {
-            identifier: props.dir,
-          },
-          name: props.machine_id,
-        },
+        machine: props.machine,
       });
       if (result.status === "error") throw new Error("Failed to fetch data");
       return result.data;
@@ -81,25 +78,14 @@ export const HWStep = (props: StepProps<HardwareValues>) => {
     const curr_uri = activeClanURI();
     if (!curr_uri) return;
 
-    await validate(formStore, "target");
-    const target = getValue(formStore, "target");
-    const sshFile = getValue(formStore, "sshKey") as File | undefined;
-
-    if (!target) {
-      console.error("Target is not set");
+    if (!props.machine.deploy?.targetHost) {
+      console.error("Target host is required");
       return;
     }
 
     const r = await callApi("generate_machine_hardware_info", {
       opts: {
-        machine: {
-          name: props.machine_id,
-          override_target_host: target,
-          private_key: sshFile?.name,
-          flake: {
-            identifier: curr_uri,
-          },
-        },
+        machine: props.machine,
         backend: "nixos-facter",
       },
     });
@@ -114,37 +100,6 @@ export const HWStep = (props: StepProps<HardwareValues>) => {
     <Form onSubmit={handleSubmit} class="flex flex-col gap-6">
       <div class="max-h-[calc(100vh-20rem)] overflow-y-scroll">
         <div class="flex h-full flex-col gap-6 p-4">
-          <Group>
-            <Field name="target" validate={required("Target must be provided")}>
-              {(field, fieldProps) => (
-                <TextInput
-                  error={field.error}
-                  variant="ghost"
-                  label="Target ip"
-                  value={field.value || ""}
-                  inputProps={fieldProps}
-                  required
-                />
-              )}
-            </Field>
-            <FileSelectorField
-              Field={Field}
-              of={File}
-              multiple={false}
-              name="sshKey" // Corresponds to FlashFormValues.sshKeys
-              label="SSH Private Key"
-              description="Provide your SSH private key for secure, passwordless connections."
-              fileDialogOptions={
-                {
-                  title: "Select SSH Keys",
-                  initial_folder: "~/.ssh",
-                } as FileDialogOptions
-              }
-              // You could add custom validation via modular-forms 'validate' prop on CustomFileField if needed
-              // e.g. validate={[required("At least one SSH key is required.")]}
-              // This would require CustomFileField to accept and pass `validate` to its internal `Field`.
-            />
-          </Group>
           <Group>
             <Field
               name="report"

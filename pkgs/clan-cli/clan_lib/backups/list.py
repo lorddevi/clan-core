@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from clan_lib.cmd import Log, RunOpts
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.ssh.remote import Remote
 
 
@@ -13,7 +13,7 @@ class Backup:
     job_name: str | None = None
 
 
-def list_provider(machine: Machine, host: Remote, provider: str) -> list[Backup]:
+def list_provider(machine: FullMachine, host: Remote, provider: str) -> list[Backup]:
     results = []
     backup_metadata = machine.eval_nix("config.clan.core.backups")
     list_command = backup_metadata["providers"][provider]["list"]
@@ -40,10 +40,10 @@ def list_provider(machine: Machine, host: Remote, provider: str) -> list[Backup]
     return results
 
 
-def list_backups(machine: Machine, provider: str | None = None) -> list[Backup]:
+def list_backups(machine: FullMachine, provider: str | None = None) -> list[Backup]:
     backup_metadata = machine.eval_nix("config.clan.core.backups")
     results = []
-    with machine.target_host().ssh_control_master() as host:
+    with machine.get_target_host().ssh_control_master() as host:
         if provider is None:
             for _provider in backup_metadata["providers"]:
                 results += list_provider(machine, host, _provider)

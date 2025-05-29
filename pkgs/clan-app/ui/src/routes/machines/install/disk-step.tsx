@@ -6,7 +6,7 @@ import {
   required,
   FieldValues,
 } from "@modular-forms/solid";
-import { createQuery } from "@tanstack/solid-query";
+import { useQuery } from "@tanstack/solid-query";
 import { StepProps } from "./hardware-step";
 import { SelectInput } from "@/src/Form/fields/Select";
 import { Typography } from "@/src/components/Typography";
@@ -33,16 +33,11 @@ export const DiskStep = (props: StepProps<DiskValues>) => {
     props.handleNext(values);
   };
 
-  const diskSchemaQuery = createQuery(() => ({
-    queryKey: [props.dir, props.machine_id, "disk_schemas"],
+  const diskSchemaQuery = useQuery(() => ({
+    queryKey: [props.machine, "disk_schemas"],
     queryFn: async () => {
       const result = await callApi("get_disk_schemas", {
-        machine: {
-          flake: {
-            identifier: props.dir,
-          },
-          name: props.machine_id,
-        },
+        machine: props.machine,
       });
       if (result.status === "error") throw new Error("Failed to fetch data");
       return result.data;

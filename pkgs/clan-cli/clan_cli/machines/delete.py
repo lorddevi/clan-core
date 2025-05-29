@@ -58,7 +58,7 @@ def delete_machine(machine: Machine) -> None:
 
 
 def delete_command(args: argparse.Namespace) -> None:
-    delete_machine(Machine(flake=args.flake, name=args.name))
+    delete_machine(Machine.from_inv(flake=args.flake, name=args.name, inv=None))
 
 
 def register_delete_parser(parser: argparse.ArgumentParser) -> None:

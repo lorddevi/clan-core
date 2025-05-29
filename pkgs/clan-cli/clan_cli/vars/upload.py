@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 
 from clan_cli.completions import add_dynamic_completer, complete_machines
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine, Machine
 from clan_lib.ssh.remote import Remote
 
 log = logging.getLogger(__name__)
@@ -20,7 +20,7 @@ def populate_secret_vars(machine: Machine, directory: Path) -> None:
 
 
 def upload_command(args: argparse.Namespace) -> None:
-    machine = Machine(name=args.machine, flake=args.flake)
+    machine = FullMachine.from_inv(name=args.machine, flake=args.flake, inv=None)
     directory = None
     if args.directory:
         directory = Path(args.directory)
@@ -28,7 +28,10 @@ def upload_command(args: argparse.Namespace) -> None:
         populate_secret_vars(machine, directory)
         return
 
-    with machine.target_host().ssh_control_master() as host, host.become_root() as host:
+    with (
+        machine.get_target_host().ssh_control_master() as host,
+        host.become_root() as host,
+    ):
         upload_secret_vars(machine, host)
 
 

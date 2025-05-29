@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.ssh.remote import Remote
 
 from clan_cli.completions import add_dynamic_completer, complete_machines
@@ -12,7 +12,9 @@ from clan_cli.ssh.upload import upload
 log = logging.getLogger(__name__)
 
 
-def upload_secrets(machine: Machine, host: Remote) -> None:
+def upload_secrets(machine: FullMachine, host: Remote) -> None:
+    host = machine.get_target_host()
+
     if not machine.secret_facts_store.needs_upload(host):
         machine.info("Secrets already uploaded")
         return
@@ -25,8 +27,8 @@ def upload_secrets(machine: Machine, host: Remote) -> None:
 
 
 def upload_command(args: argparse.Namespace) -> None:
-    machine = Machine(name=args.machine, flake=args.flake)
-    with machine.target_host().ssh_control_master() as host:
+    machine = FullMachine.from_inv(name=args.machine, flake=args.flake, inv=None)
+    with machine.get_target_host().ssh_control_master() as host:
         upload_secrets(machine, host)
 
 

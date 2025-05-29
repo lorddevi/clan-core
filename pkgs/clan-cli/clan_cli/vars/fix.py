@@ -27,9 +27,10 @@ def fix_vars(machine: Machine, generator_name: None | str = None) -> None:
 
 
 def fix_command(args: argparse.Namespace) -> None:
-    machine = Machine(
+    machine = Machine.from_inv(
         name=args.machine,
         flake=args.flake,
+        inv=None,
     )
     fix_vars(machine, generator_name=args.generator)
 

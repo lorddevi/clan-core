@@ -83,7 +83,9 @@ def test_vm_persistence(
 
     flake.refresh()
 
-    vm_config = inspect_vm(machine=Machine("my_machine", Flake(str(flake.path))))
+    vm_config = inspect_vm(
+        machine=Machine.from_inv("my_machine", Flake(str(flake.path)), inv=None)
+    )
 
     with spawn_vm(vm_config) as vm, vm.qga_connect() as qga:
         # create state via qmp command instead of systemd service

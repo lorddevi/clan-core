@@ -10,8 +10,9 @@ from tempfile import TemporaryDirectory
 from clan_lib.api import API
 from clan_lib.cmd import Log, RunOpts, run
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.nix import nix_shell
+from clan_lib.ssh.remote import Remote
 
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -35,7 +36,7 @@ class BuildOn(Enum):
 
 @dataclass
 class InstallOptions:
-    machine: Machine
+    machine: FullMachine
     kexec: str | None = None
     debug: bool = False
     no_reboot: bool = False
@@ -57,7 +58,7 @@ def install_machine(opts: InstallOptions) -> None:
     generate_facts([machine])
     generate_vars([machine])
 
-    host = machine.target_host()
+    host = machine.get_target_host()
     with (
         TemporaryDirectory(prefix="nixos-install-") as _base_directory,
     ):
@@ -160,7 +161,7 @@ def install_command(args: argparse.Namespace) -> None:
     try:
         # Only if the caller did not specify a target_host via args.target_host
         # Find a suitable target_host that is reachable
-        target_host = args.target_host
+        target_host: str = args.target_host
         deploy_info: DeployInfo | None = ssh_command_parse(args)
 
         use_tor = False
@@ -179,14 +180,18 @@ def install_command(args: argparse.Namespace) -> None:
         else:
             password = None
 
-        machine = Machine(
+        machine = FullMachine.from_inv(
             name=args.machine,
             flake=args.flake,
-            nix_options=args.option,
-            override_target_host=target_host,
+            override_target_host=Remote.from_deployment_address(
+                machine_name=args.machine,
+                address=target_host,
+                host_key_check=host_key_check,
+            ),
+            inv=None,
         )
 
-        if machine._class_ == "darwin":
+        if machine.machineClass == "darwin":
             msg = "Installing macOS machines is not yet supported"
             raise ClanError(msg)
 
@@ -195,9 +200,8 @@ def install_command(args: argparse.Namespace) -> None:
             raise ClanError(msg)
 
         if not args.yes:
-            ask = input(
-                f"Install {args.machine} to {machine.target_host_address}? [y/N] "
-            )
+            address = machine.get_target_host().address
+            ask = input(f"Install {args.machine} to {address}? [y/N] ")
             if ask != "y":
                 return None
 

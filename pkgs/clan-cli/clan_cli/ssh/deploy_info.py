@@ -9,9 +9,8 @@ from typing import Any
 from clan_lib.async_run import AsyncRuntime
 from clan_lib.cmd import run
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.nix import nix_shell
-from clan_lib.ssh.parse import parse_deployment_address
 from clan_lib.ssh.remote import Remote, is_ssh_reachable
 
 from clan_cli.completions import (
@@ -32,8 +31,8 @@ class DeployInfo:
 
     @staticmethod
     def from_hostname(hostname: str, args: argparse.Namespace) -> "DeployInfo":
-        m = Machine(hostname, flake=args.flake)
-        return DeployInfo(addrs=[m.target_host_address])
+        m = FullMachine.from_inv(hostname, flake=args.flake, inv=None)
+        return DeployInfo(addrs=[m.get_target_host().address])
 
     @staticmethod
     def from_json(data: dict[str, Any]) -> "DeployInfo":
@@ -55,7 +54,7 @@ def find_reachable_host(
     host = None
     for addr in deploy_info.addrs:
         host_addr = f"[{addr}]" if is_ipv6(addr) else addr
-        host_ = parse_deployment_address(
+        host_ = Remote.from_deployment_address(
             machine_name="uknown", address=host_addr, host_key_check=host_key_check
         )
         if is_ssh_reachable(host_):

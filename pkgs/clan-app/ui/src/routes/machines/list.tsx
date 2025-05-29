@@ -10,7 +10,7 @@ import { makePersisted } from "@solid-primitives/storage";
 import { useClanContext } from "@/src/contexts/clan";
 
 type MachinesModel = Extract<
-  OperationResponse<"list_inv_machines">,
+  OperationResponse<"list_machines">,
   { status: "success" }
 >["data"];
 
@@ -24,15 +24,15 @@ export const MachineListView: Component = () => {
   const [filter, setFilter] = createSignal<Filter>({ tags: [] });
   const { activeClanURI } = useClanContext();
 
-  const inventoryQuery = useQuery<MachinesModel>(() => ({
-    queryKey: [activeClanURI(), "list_inv_machines"],
+  const allMachines = useQuery<MachinesModel>(() => ({
+    queryKey: [activeClanURI(), "list_machines"],
     placeholderData: {},
     enabled: !!activeClanURI(),
     queryFn: async () => {
       console.log("fetching inventory", activeClanURI());
       const uri = activeClanURI();
       if (uri) {
-        const response = await callApi("list_inv_machines", {
+        const response = await callApi("list_machines", {
           flake: {
             identifier: uri,
           },
@@ -60,12 +60,12 @@ export const MachineListView: Component = () => {
 
     await queryClient.invalidateQueries({
       // Invalidates the cache for of all types of machine list at once
-      queryKey: [clanURI, "list_inv_machines"],
+      queryKey: [activeClanURI(), "list_machines"],
     });
   };
 
-  const inventoryMachines = () =>
-    Object.entries(inventoryQuery.data || {}).filter((e) => {
+  const filteredMachines = () =>
+    Object.entries(allMachines.data || {}).filter((e) => {
       const hasAllTags = filter().tags.every((tag) => e[1].tags?.includes(tag));
 
       return hasAllTags;
@@ -139,7 +139,7 @@ export const MachineListView: Component = () => {
           </For>
         </div>
         <Switch>
-          <Match when={inventoryQuery.isLoading}>
+          <Match when={allMachines.isLoading}>
             {/* Loading skeleton */}
             <div class="grid grid-cols-4"></div>
             <div class="machine-item-loader">
@@ -174,7 +174,7 @@ export const MachineListView: Component = () => {
             </div>
           </Match>
           <Match
-            when={!inventoryQuery.isLoading && inventoryMachines().length === 0}
+            when={!allMachines.isLoading && filteredMachines().length === 0}
           >
             <div class="mt-8 flex w-full flex-col items-center justify-center gap-2">
               <span class="text-lg">
@@ -189,7 +189,7 @@ export const MachineListView: Component = () => {
               </Button>
             </div>
           </Match>
-          <Match when={!inventoryQuery.isLoading}>
+          <Match when={!allMachines.isLoading}>
             <div
               class="my-4 grid gap-6 p-6"
               classList={{
@@ -197,13 +197,9 @@ export const MachineListView: Component = () => {
                 "grid-cols-4": view() === "grid",
               }}
             >
-              <For each={inventoryMachines()}>
-                {([name, info]) => (
-                  <MachineListItem
-                    name={name}
-                    info={info}
-                    setFilter={setFilter}
-                  />
+              <For each={filteredMachines()}>
+                {([_name, machine]) => (
+                  <MachineListItem machine={machine} setFilter={setFilter} />
                 )}
               </For>
             </div>

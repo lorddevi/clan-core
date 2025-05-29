@@ -1,11 +1,11 @@
 from clan_lib.cmd import Log, RunOpts
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.ssh.remote import Remote
 
 
 def restore_service(
-    machine: Machine, host: Remote, name: str, provider: str, service: str
+    machine: FullMachine, host: Remote, name: str, provider: str, service: str
 ) -> None:
     backup_metadata = machine.eval_nix("config.clan.core.backups")
     backup_folders = machine.eval_nix("config.clan.core.state")
@@ -52,13 +52,13 @@ def restore_service(
 
 
 def restore_backup(
-    machine: Machine,
+    machine: FullMachine,
     provider: str,
     name: str,
     service: str | None = None,
 ) -> None:
     errors = []
-    with machine.target_host().ssh_control_master() as host:
+    with machine.get_target_host().ssh_control_master() as host:
         if service is None:
             backup_folders = machine.eval_nix("config.clan.core.state")
             for _service in backup_folders:

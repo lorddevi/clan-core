@@ -11,9 +11,8 @@ from clan_lib.cmd import Log, RunOpts, run
 from clan_lib.dirs import get_clan_flake_toplevel_or_env
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
-from clan_lib.machines.machines import Machine
+from clan_lib.machines.machines import FullMachine
 from clan_lib.nix import nix_build, nix_command
-from clan_lib.nix_models.clan import InventoryMachine
 
 from clan_cli.machines.create import CreateOptions, create_machine
 from clan_cli.vars.generate import generate_vars
@@ -71,12 +70,13 @@ def morph_machine(
 
         create_opts = CreateOptions(
             template_name=template_name,
-            machine=InventoryMachine(name=name),
-            clan_dir=Flake(str(flakedir)),
+            machine=FullMachine.from_inv(
+                name=name, flake=Flake(str(flakedir)), inv=None
+            ),
         )
         create_machine(create_opts, commit=False, _persist=False)
 
-        machine = Machine(name=name, flake=Flake(str(flakedir)))
+        machine = create_opts.machine
 
         generate_vars([machine], generator_name=None, regenerate=False)
 
