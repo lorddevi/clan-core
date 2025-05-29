@@ -9,7 +9,7 @@ from clan_lib.dirs import get_clan_flake_toplevel_or_env
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.git import commit_file
-from clan_lib.machines.machines import FullMachine, MachineDeployClass
+from clan_lib.machines.machines import DataSource, FullMachine, MachineDeployClass
 from clan_lib.persist.inventory_store import InventoryStore
 from clan_lib.persist.util import set_value_by_path
 from clan_lib.ssh.remote import Remote
@@ -164,8 +164,11 @@ def create_command(args: argparse.Namespace) -> None:
 
     deploy = MachineDeployClass()
     if args.target_host:
-        target_host = Remote.from_deployment_address(
-            machine_name=args.machine_name, address=args.target_host
+        target_host = DataSource(
+            data=Remote.from_deployment_address(
+                machine_name=args.machine_name, address=args.target_host
+            ),
+            source="inventory",
         )
         deploy = MachineDeployClass(targetHost=target_host)
     machine = FullMachine(

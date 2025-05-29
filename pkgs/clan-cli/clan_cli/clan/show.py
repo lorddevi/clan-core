@@ -76,8 +76,7 @@ def show_clan_meta(flake: Flake) -> Meta:
 
 
 def show_command(args: argparse.Namespace) -> None:
-    flake_path = args.flake.path
-    meta = show_clan_meta(flake_path)
+    meta = show_clan_meta(args.flake)
 
     print(f"Name: {meta.get('name')}")
     print(f"Description: {meta.get('description', '-')}")

@@ -109,7 +109,7 @@ def deploy_machine(machine: FullMachine) -> None:
         target_host = stack.enter_context(
             machine.get_target_host().ssh_control_master()
         )
-        build_host = machine.get_build_host()
+        build_host = machine.deploy.buildHost.data if machine.deploy.buildHost else None
         if build_host is not None:
             build_host = stack.enter_context(build_host.ssh_control_master())
 

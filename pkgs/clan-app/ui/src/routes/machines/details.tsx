@@ -251,7 +251,7 @@ const InstallMachine = (props: InstallMachineProps) => {
                 }}
                 initial={
                   getValue(formStore, "1") || {
-                    targetHos: machine.deploy?.targetHost?.address || "",
+                    targetHos: machine.deploy?.targetHost?.data?.address || "",
                     report: false,
                   }
                 }
@@ -372,9 +372,9 @@ const MachineForm = (props: MachineDetailsProps) => {
     });
 
   const targetHostUser = () =>
-    getValue(formStore, "machine.deploy.targetHost.user");
+    getValue(formStore, "machine.deploy.targetHost.data.user");
   const targetHostAddress = () =>
-    getValue(formStore, "machine.deploy.targetHost.address");
+    getValue(formStore, "machine.deploy.targetHost.data.address");
   const sshKeys = () => getValue(formStore, "sshKeys");
   const machineName = () =>
     getValue(formStore, "machine.name") || props.initialData.machine.name;
@@ -640,7 +640,7 @@ const MachineForm = (props: MachineDetailsProps) => {
 
             <Accordion title="Connection Settings">
               <Fieldset>
-                <Field name="machine.deploy.targetHost.user">
+                <Field name="machine.deploy.targetHost.data.user">
                   {(field, props) => (
                     <TextInput
                       inputProps={props}
@@ -652,7 +652,7 @@ const MachineForm = (props: MachineDetailsProps) => {
                     />
                   )}
                 </Field>
-                <Field name="machine.deploy.targetHost.address">
+                <Field name="machine.deploy.targetHost.data.address">
                   {(field, props) => (
                     <TextInput
                       inputProps={props}

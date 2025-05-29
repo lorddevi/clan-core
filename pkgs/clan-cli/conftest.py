@@ -22,7 +22,12 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     # You can access the session config, items, testsfailed, etc.
     print(f"Session config: {session.config}")
 
-    if os.getenv("IN_NIX_SHELL") is not None:
+    users_always_info = ["lhebendanz"]
+
+    if (
+        os.getenv("IN_NIX_SHELL") is not None
+        and os.getenv("USER") not in users_always_info
+    ):
         setup_logging(logging.DEBUG)
     else:
         setup_logging(logging.INFO)

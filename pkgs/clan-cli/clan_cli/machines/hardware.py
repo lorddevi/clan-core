@@ -166,7 +166,7 @@ def update_hardware_config_command(args: argparse.Namespace) -> None:
             address=args.target_host,
         )
         machine = pmachine.get_machine(
-            override_build_host=target_host,
+            override_target_host=target_host,
         )
     opts = HardwareGenerateOptions(
         machine=machine,

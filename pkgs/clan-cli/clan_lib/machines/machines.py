@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar
 
 from clan_cli.facts import public_modules as facts_public_modules
 from clan_cli.facts import secret_modules as facts_secret_modules
@@ -36,15 +36,28 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class MachineInternal:
+    """
+    Stores machine-related information from the inventory.
+
+    This cached data allows FullMachine creation without requiring an additional
+    inventory evaluation, improving performance.
+    """
+
+    deploy: InventoryMachineDeploy
+
+
+@dataclass(frozen=True)
 class Machine:
+    """
+    A Machine instance from the inventory snapshot without evaluating Nix configuration.
+    """
+
     name: str
     flake: Flake
     machineClass: Literal["nixos", "darwin"]  # noqa: N815
 
-    # We save the deploy information for get_machine to use
-    _deploy: InventoryMachineDeploy = field(
-        default_factory=lambda: InventoryMachineDeploy()
-    )
+    internal: MachineInternal
 
     # UI information
     description: str | None = None
@@ -65,7 +78,11 @@ class Machine:
         """
         Load the full machine from the inventory.
         """
-        return get_full_machine(self)
+        return get_full_machine(
+            self,
+            override_build_host=override_build_host,
+            override_target_host=override_target_host,
+        )
 
     def get_system(self) -> str:
         """
@@ -82,16 +99,14 @@ class Machine:
             {
                 "name": MachineNameType(self.name),
                 "machineClass": self.machineClass,
-                "deploy": {},
+                "deploy": {"targetHost": None, "buildHost": None},
+                "icon": MachineIconType(self.icon) if self.icon else None,
+                "description": MachineDescriptionType(self.description)
+                if self.description
+                else None,
+                "tags": MachineTagsType(self.tags) if self.tags else [],
             }
         )
-
-        if self.description:
-            data["description"] = MachineDescriptionType(self.description)
-        if self.icon:
-            data["icon"] = MachineIconType(self.icon)
-        if self.tags:
-            data["tags"] = MachineTagsType(self.tags)
 
         return data
 
@@ -233,44 +248,86 @@ class Machine:
         return _generators
 
 
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class DataSource(Generic[T]):
+    """
+    DataSource is a generic container that associates a value with its provenance.
+
+    The 'source' attribute indicates whether the data originated from the inventory,
+    was derived from Nix evaluation, or was provided as a runtime override.
+    This distinction is useful for tracking configuration origins and making
+    informed decisions about persistence and precedence.
+    """
+
+    data: T
+    source: Literal["inventory", "nix", "override"]
+
+
 @dataclass(frozen=True)
 class MachineDeployClass:
-    targetHost: Remote | None = None  # noqa: N815
-    buildHost: Remote | None = None  # noqa: N815
+    """
+    Indicates the provenance of the targetHost and buildHost values.
+
+    This distinction is important to avoid overwriting inventory values with those
+    derived from Nix evaluation or runtime overrides. If a value is set in the
+    inventory, it should not be replaced by a value from Nix or an override when
+    writing back to the inventory, as the inventory's lib.mkForce mechanism will
+    prioritize explicitly set values.
+
+    By tracking the source, we ensure that only inventory-originated values are
+    persisted, preserving user intent and preventing accidental configuration drift.
+    """
+
+    targetHost: DataSource[Remote] | None = None  # noqa: N815
+    buildHost: DataSource[Remote] | None = None  # noqa: N815
 
 
 @dataclass(frozen=True)
 class FullMachine(Machine):
-    system: str | None = None
+    """
+    FullMachine represents a fully resolved machine configuration,
+    including evaluated deployment information such as target and build hosts.
+    Creating a FullMachine requires Nix evaluation, which can be slow.
+    Use this class when you need all deployment details, otherwise prefer Machine
+    for faster, partial access.
+    """
+
     deploy: MachineDeployClass = field(default_factory=MachineDeployClass)
 
     def to_inventory(self) -> InventoryMachine:
         """
-        Convert the machine to a dictionary representation.
+        Convert the machine to a dictionary representation for inventory storage.
         """
-
         data = InventoryMachine(
             {
                 "name": MachineNameType(self.name),
                 "machineClass": self.machineClass,
-                "deploy": {},
+                "deploy": {
+                    "targetHost": MachineDeployTargethostType(
+                        self.deploy.targetHost.data.target
+                        if self.deploy.targetHost.source == "inventory"
+                        else None
+                    )
+                    if self.deploy.targetHost
+                    else None,
+                    "buildHost": MachineDeployTargethostType(
+                        self.deploy.buildHost.data.target
+                        if self.deploy.buildHost.source == "inventory"
+                        else None
+                    )
+                    if self.deploy.buildHost
+                    else None,
+                },
+                "icon": MachineIconType(self.icon) if self.icon else None,
+                "description": MachineDescriptionType(self.description)
+                if self.description
+                else None,
+                "tags": MachineTagsType(self.tags) if self.tags else [],
             }
         )
-
-        if self.deploy.targetHost:
-            data["deploy"]["targetHost"] = MachineDeployTargethostType(
-                self.deploy.targetHost.target
-            )
-        if self.deploy.buildHost:
-            data["deploy"]["buildHost"] = MachineDeployTargethostType(
-                self.deploy.buildHost.target
-            )
-        if self.description:
-            data["description"] = MachineDescriptionType(self.description)
-        if self.icon:
-            data["icon"] = MachineIconType(self.icon)
-        if self.tags:
-            data["tags"] = MachineTagsType(self.tags)
 
         return data
 
@@ -304,6 +361,7 @@ class FullMachine(Machine):
             flake=self.flake,
             machineClass=self.machineClass,
             description=self.description,
+            internal=MachineInternal(deploy=self.to_inventory().get("deploy", {})),
             icon=self.icon,
             tags=self.tags,
         )
@@ -315,7 +373,7 @@ class FullMachine(Machine):
                 msg,
                 description="See https://docs.clan.lol/guides/getting-started/deploy/#setting-the-target-host for more information.",
             )
-        return self.deploy.targetHost
+        return self.deploy.targetHost.data
 
     def get_build_host(self) -> Remote:
         if self.deploy.buildHost is None:
@@ -324,7 +382,7 @@ class FullMachine(Machine):
                 msg,
                 description="See https://docs.clan.lol/guides/getting-started/deploy/#setting-the-build-host for more information.",
             )
-        return self.deploy.buildHost
+        return self.deploy.buildHost.data
 
 
 @API.register
@@ -349,33 +407,80 @@ def get_full_machine(
     override_build_host: Remote | None = None,
 ) -> FullMachine:
     """
-    Create a Machine instance by evaluating the machine config.
+    Create a FullMachine instance by resolving deployment information from inventory,
+    Nix evaluation, or runtime overrides.
+
+    This function constructs a FullMachine by:
+    - Using deployment information (targetHost, buildHost) from the partial Machine's
+      inventory snapshot if available.
+    - Falling back to Nix evaluation for deployment addresses if not set in inventory.
+    - Allowing runtime overrides for targetHost and buildHost, which take precedence.
+
+    The provenance of each value is tracked using DataSource, indicating whether it
+    originated from the inventory, Nix evaluation, or an override.
     """
 
-    target_host_str = pmachine._deploy.get("targetHost")  # noqa: SLF001
-    build_host_str = pmachine._deploy.get("buildHost")  # noqa: SLF001
+    if pmachine.internal is None:
+        msg = f"""Machine '{pmachine.name}' does not have internal deployment information set
+        This usually means the machine object was created manually without setting the 'internal' field.
+        """
+        raise ClanError(msg)
 
-    if target_host_str is None or build_host_str is None:
+    # Extract deploy information from the partial machine's inventory snapshot.
+    target_host_str: DataSource[str | None] = DataSource(
+        data=pmachine.internal.deploy.get("targetHost"),
+        source="inventory",
+    )
+    build_host_str: DataSource[str | None] = DataSource(
+        data=pmachine.internal.deploy.get("buildHost"),
+        source="inventory",
+    )
+
+    # Apply runtime overrides if provided; otherwise, initialize as None.
+    target_host: DataSource[Remote] | None = (
+        DataSource(data=override_target_host, source="override")
+        if override_target_host
+        else None
+    )
+    build_host: DataSource[Remote] | None = (
+        DataSource(data=override_build_host, source="override")
+        if override_build_host
+        else None
+    )
+
+    # If either targetHost or buildHost is missing from inventory, evaluate Nix config.
+    if target_host_str.data is None or build_host_str.data is None:
         networking = pmachine.eval_nix(
             "config.clan.core.networking.{?targetHost,?buildHost}"
         )
-        target_host_str = networking.get("targetHost", target_host_str)
-        build_host_str = networking.get("buildHost", build_host_str)
+        if networking.get("targetHost") is not None and target_host_str.data is None:
+            target_host_str = DataSource(
+                data=networking.get("targetHost"), source="nix"
+            )
 
-    target_host = override_target_host if override_target_host else None
-    if target_host_str and target_host is None:
-        target_host = Remote.from_deployment_address(
-            machine_name=pmachine.name,
-            address=target_host_str,
-            host_key_check=HostKeyCheck.TOFU,
+        if networking.get("buildHost") is not None and build_host_str.data is None:
+            build_host_str = DataSource(data=networking.get("buildHost"), source="nix")
+
+    # Convert targetHost string to Remote if not already set by override.
+    if target_host_str.data and target_host is None:
+        target_host = DataSource(
+            data=Remote.from_deployment_address(
+                machine_name=pmachine.name,
+                address=target_host_str.data,
+                host_key_check=HostKeyCheck.TOFU,
+            ),
+            source=target_host_str.source,
         )
 
-    build_host = override_build_host if override_build_host else None
-    if build_host_str and build_host is None:
-        build_host = Remote.from_deployment_address(
-            machine_name=pmachine.name,
-            address=build_host_str,
-            host_key_check=HostKeyCheck.TOFU,
+    # Convert buildHost string to Remote if not already set by override.
+    if build_host_str.data and build_host is None:
+        build_host = DataSource(
+            data=Remote.from_deployment_address(
+                machine_name=pmachine.name,
+                address=build_host_str.data,
+                host_key_check=HostKeyCheck.TOFU,
+            ),
+            source=build_host_str.source,
         )
 
     machine_class = pmachine.machineClass
@@ -387,6 +492,7 @@ def get_full_machine(
         name=pmachine.name,
         flake=pmachine.flake,
         machineClass=machine_class,
+        internal=MachineInternal(deploy=InventoryMachineDeploy()),
         deploy=MachineDeployClass(
             targetHost=target_host,
             buildHost=build_host,
@@ -402,7 +508,22 @@ def get_partial_machine(
     name: str, flake: Flake, inv: InventorySnapshot | None
 ) -> Machine:
     """
-    Create a Machine instance from the inventory without evaluating machine config.
+    Create a Machine instance from the inventory snapshot without evaluating Nix configuration.
+
+    This function retrieves the machine's metadata (name, class, description, etc.)
+    from the provided inventory snapshot. It does not perform any Nix evaluation,
+    making it fast and suitable for listing or displaying machine metadata.
+
+    Args:
+        name: The name of the machine to retrieve.
+        flake: The Flake object associated with the machine.
+        inv: The inventory snapshot dictionary. If None, it will be loaded from the flake.
+
+    Returns:
+        Machine: A partially populated Machine object with inventory data only.
+
+    Raises:
+        ClanError: If the machine is not found or lacks required fields.
     """
 
     if inv is None:
@@ -425,7 +546,7 @@ def get_partial_machine(
     return Machine(
         name=name,
         flake=flake,
-        _deploy=deploy,
+        internal=MachineInternal(deploy=deploy),
         machineClass=machine_class,
         description=machine.get("description"),
         icon=machine.get("icon"),

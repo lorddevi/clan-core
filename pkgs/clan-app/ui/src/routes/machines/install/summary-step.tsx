@@ -55,7 +55,7 @@ export const SummaryStep = (props: SummaryProps<AllStepsValues>) => {
                 label={<InputLabel>Target</InputLabel>}
                 field={
                   <Typography hierarchy="body" size="xs" weight="bold">
-                    {props.machine.deploy?.targetHost?.address}
+                    {props.machine.deploy?.targetHost?.data.address}
                   </Typography>
                 }
               ></FieldLayout>

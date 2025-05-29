@@ -4,7 +4,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import clan_cli.clan.create
 import pytest
@@ -22,8 +22,15 @@ from clan_lib.cmd import RunOpts, run
 from clan_lib.dirs import specific_machine_dir
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
-from clan_lib.machines.machines import FullMachine, MachineDeployClass
+from clan_lib.inventory import InventoryStore
+from clan_lib.machines.machines import DataSource, FullMachine, MachineDeployClass
 from clan_lib.nix import nix_command
+from clan_lib.nix_models.clan import (
+    InventoryInstancesType,
+    InventoryServicesType,
+    Unknown,
+)
+from clan_lib.persist.util import set_value_by_path
 from clan_lib.ssh.remote import Remote
 
 log = logging.getLogger(__name__)
@@ -31,8 +38,8 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class InventoryWrapper:
-    services: dict[str, Any]
-    instances: dict[str, Any]
+    services: InventoryServicesType
+    instances: InventoryInstancesType
 
 
 @dataclass
@@ -56,16 +63,6 @@ def create_base_inventory(ssh_keys_pairs: list[SSHKeyPair]) -> InventoryWrapper:
 
     """Create the base inventory structure."""
     legacy_services: dict[str, Any] = {
-        "sshd": {
-            "someid": {
-                "roles": {
-                    "server": {
-                        "tags": ["all"],
-                        "config": {},
-                    }
-                }
-            }
-        },
         "state-version": {
             "someid": {
                 "roles": {
@@ -76,21 +73,27 @@ def create_base_inventory(ssh_keys_pairs: list[SSHKeyPair]) -> InventoryWrapper:
             }
         },
     }
-    instances = {
-        "admin-1": {
-            "module": {"name": "admin"},
-            "roles": {
-                "default": {
-                    "tags": {"all": {}},
-                    "settings": {
-                        "allowedKeys": {
-                            key.username: key.ssh_pubkey_txt for key in ssh_keys
-                        },
+
+    instances = InventoryInstancesType(
+        {
+            "admin-inst": {
+                "module": {"name": "admin", "input": "clan-core"},
+                "roles": {
+                    "default": {
+                        "tags": {"all": {}},
+                        "settings": cast(
+                            Unknown,
+                            {
+                                "allowedKeys": {
+                                    key.username: key.ssh_pubkey_txt for key in ssh_keys
+                                }
+                            },
+                        ),
                     },
                 },
-            },
+            }
         }
-    }
+    )
 
     return InventoryWrapper(services=legacy_services, instances=instances)
 
@@ -188,7 +191,8 @@ def test_clan_create_api(
         flake=clan_dir_flake,
         machineClass="nixos",
         deploy=MachineDeployClass(
-            targetHost=target_host,
+            # TODO: We should not need set the source here, change create_machine
+            targetHost=DataSource(data=target_host, source="inventory"),
         ),
     )
 
@@ -207,17 +211,24 @@ def test_clan_create_api(
     result = check_machine_online(machine)
     assert result == "Online", f"Machine {machine.name} is not online"
 
-    # ssh_keys = [
-    #     SSHKeyPair(
-    #         private=private_key,
-    #         public=public_key,
-    #     )
-    # ]
+    ssh_keys = [
+        SSHKeyPair(
+            private=private_key,
+            public=public_key,
+        )
+    ]
 
     # ===== CREATE BASE INVENTORY ======
-    # TODO(@Qubasa): This seems unused?
-    # inventory = create_base_inventory(ssh_keys)
-    # patch_inventory_with(Flake(str(dest_clan_dir)), "services", inventory.services)
+    inventory_conf = create_base_inventory(ssh_keys)
+    store = InventoryStore(clan_dir_flake)
+    inventory = store.read()
+
+    set_value_by_path(inventory, "services", inventory_conf.services)
+    set_value_by_path(inventory, "instances", inventory_conf.instances)
+    store.write(
+        inventory,
+        "base config",
+    )
 
     # Invalidate cache because of new inventory
     clan_dir_flake.invalidate_cache()
@@ -273,7 +284,6 @@ def test_clan_create_api(
     set_machine_disk_schema(machine, "single-disk", placeholders)
     clan_dir_flake.invalidate_cache()
 
-    # @Qubasa what does this assert check, why does it raise?
-    # with pytest.raises(ClanError) as exc_info:
-    #     machine.build_nix("config.system.build.toplevel")
-    # assert "nixos-system-test-clan" in str(exc_info.value)
+    with pytest.raises(ClanError) as exc_info:
+        machine.build_nix("config.system.build.toplevel")
+    assert "nixos-system-test-clan" in str(exc_info.value)

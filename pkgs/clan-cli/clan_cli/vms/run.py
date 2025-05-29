@@ -216,7 +216,10 @@ def spawn_vm(
         nix_options = []
     with ExitStack() as stack:
         machine = Machine(
-            name=vm.machine_name, flake=vm.flake_url, machineClass="nixos"
+            name=vm.machine_name,
+            flake=vm.flake_url,
+            machineClass="nixos",
+            internal=None,
         )
         machine.debug(f"Creating VM for {machine}")
 

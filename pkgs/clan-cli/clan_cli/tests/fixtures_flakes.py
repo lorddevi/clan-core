@@ -209,7 +209,10 @@ class ClanFlake:
             """
             )
             machine = Machine(
-                name=machine_name, flake=Flake(str(self.path)), machineClass="nixos"
+                name=machine_name,
+                flake=Flake(str(self.path)),
+                machineClass="nixos",
+                internal=None,
             )
             set_machine_settings(machine, machine_config)
         sp.run(["git", "add", "."], cwd=self.path, check=True)

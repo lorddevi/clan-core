@@ -302,6 +302,8 @@ def construct_value(
         # Return the field value as is
         return field_value
 
+    breakpoint()
+
     msg = f"Unhandled field type {t} with value {field_value}"
     raise ClanError(msg)
 
