@@ -401,21 +401,24 @@ const MachineForm = (props: MachineDetailsProps) => {
       console.error("Target host is required");
       return;
     }
-
     const sshKey: string | null = sshKeys()?.[0]?.name || null;
-    const machine = {
+    const formmachine: Machine = {
+      ...props.initialData.machine,
       deploy: {
         targetHost: {
-          address: targetAddress,
-          user: targetUser,
-          private_key: sshKey,
-          command_prefix: machine_name,
+          data: {
+            address: targetAddress,
+            user: targetUser,
+            private_key: sshKey,
+            command_prefix: machine_name,
+          },
+          source: "override",
         },
       },
-      ...props.initialData.machine,
     };
+
     const machine_response = await callApi("update_machine_conf", {
-      machine: machine,
+      machine: formmachine,
     });
 
     if (machine_response.status === "error") {

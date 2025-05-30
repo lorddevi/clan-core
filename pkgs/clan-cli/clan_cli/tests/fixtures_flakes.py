@@ -22,7 +22,7 @@ from clan_lib.dirs import (
 )
 from clan_lib.flake import Flake
 from clan_lib.locked_open import locked_open
-from clan_lib.machines.machines import InventoryMachineDeploy, Machine, MachineInternal
+from clan_lib.machines.machines import Machine, MachineInternal
 from clan_lib.nix import nix_test_store
 
 log = logging.getLogger(__name__)
@@ -212,7 +212,7 @@ class ClanFlake:
                 name=machine_name,
                 flake=Flake(str(self.path)),
                 machineClass="nixos",
-                internal=MachineInternal(deploy=InventoryMachineDeploy()),
+                internal=MachineInternal(deploy={}),
             )
             set_machine_settings(machine, machine_config)
         sp.run(["git", "add", "."], cwd=self.path, check=True)

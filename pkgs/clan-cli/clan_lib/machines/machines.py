@@ -107,7 +107,6 @@ class Machine:
                 "tags": MachineTagsType(self.tags) if self.tags else [],
             }
         )
-
         return data
 
     @property
@@ -311,14 +310,14 @@ class FullMachine(Machine):
                 "deploy": {
                     "targetHost": MachineDeployTargethostType(
                         self.deploy.targetHost.data.target
-                        if self.deploy.targetHost.source == "inventory"
+                        if self.deploy.targetHost.source in ["inventory", "override"]
                         else None
                     )
                     if self.deploy.targetHost
                     else None,
                     "buildHost": MachineDeployTargethostType(
                         self.deploy.buildHost.data.target
-                        if self.deploy.buildHost.source == "inventory"
+                        if self.deploy.buildHost.source in ["inventory", "override"]
                         else None
                     )
                     if self.deploy.buildHost

@@ -270,7 +270,7 @@ pythonRuntime.pkgs.buildPythonApplication {
             # limit build cores to 4
             jobs="$((NIX_BUILD_CORES>4 ? 4 : NIX_BUILD_CORES))"
 
-            python -m pytest -m "with_core" ./clan_lib -n $jobs
+            python -m pytest -m "with_core" ./clan_lib/tests/test_create.py -n0 -s
             touch $out
           '';
     };

@@ -7,9 +7,6 @@
 			"path": "../clan-cli/clan_cli"
 		},
 		{
-			"path": "../clan-cli/tests"
-		},
-		{
 			"path": "../../nixosModules"
 		},
 		{

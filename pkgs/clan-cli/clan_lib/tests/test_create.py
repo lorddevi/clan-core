@@ -17,6 +17,7 @@ from clan_cli.ssh.host_key import HostKeyCheck
 from clan_cli.vars.generate import generate_vars_for_machine, get_generators_closure
 
 from clan_lib.api.disk import hw_main_disk_options, set_machine_disk_schema
+from clan_lib.api.modules import list_modules
 from clan_lib.api.network import check_machine_online
 from clan_lib.cmd import RunOpts, run
 from clan_lib.dirs import specific_machine_dir
@@ -229,6 +230,12 @@ def test_clan_create_api(
     inventory_conf = create_base_inventory(ssh_keys)
     store = InventoryStore(clan_dir_flake)
     inventory = store.read()
+
+    modules = list_modules(str(clan_dir_flake.path))
+    assert (
+        modules["modulesPerSource"]["clan-core"]["admin"]["manifest"]["name"]
+        == "clan-core/admin"
+    )
 
     set_value_by_path(inventory, "services", inventory_conf.services)
     set_value_by_path(inventory, "instances", inventory_conf.instances)
