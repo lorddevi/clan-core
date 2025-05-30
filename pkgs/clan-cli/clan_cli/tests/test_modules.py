@@ -56,7 +56,10 @@ def test_add_module_to_inventory(
             ]
         )
         machine = FullMachine(
-            name="machine1", flake=Flake(str(base_path)), machineClass="nixos", internal=MachineInternal(deploy=InventoryMachineDeploy())
+            name="machine1",
+            flake=Flake(str(base_path)),
+            machineClass="nixos",
+            internal=MachineInternal(deploy=InventoryMachineDeploy()),
         )
         opts = CreateOptions(
             machine=machine,
