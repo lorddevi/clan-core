@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, Literal
 
 from clan_cli.facts import public_modules as facts_public_modules
 from clan_cli.facts import secret_modules as facts_secret_modules
@@ -248,11 +248,8 @@ class Machine:
         return _generators
 
 
-T = TypeVar("T")
-
-
 @dataclass(frozen=True)
-class DataSource(Generic[T]):
+class RemoteDataSource:
     """
     DataSource is a generic container that associates a value with its provenance.
 
@@ -262,7 +259,13 @@ class DataSource(Generic[T]):
     informed decisions about persistence and precedence.
     """
 
-    data: T
+    data: Remote
+    source: Literal["inventory", "nix", "override"]
+
+
+@dataclass(frozen=True)
+class StrDataSource:
+    data: str | None
     source: Literal["inventory", "nix", "override"]
 
 
@@ -281,8 +284,8 @@ class MachineDeployClass:
     persisted, preserving user intent and preventing accidental configuration drift.
     """
 
-    targetHost: DataSource[Remote] | None = None  # noqa: N815
-    buildHost: DataSource[Remote] | None = None  # noqa: N815
+    targetHost: RemoteDataSource | None = None  # noqa: N815
+    buildHost: RemoteDataSource | None = None  # noqa: N815
 
 
 @dataclass(frozen=True)
@@ -427,23 +430,23 @@ def get_full_machine(
         raise ClanError(msg)
 
     # Extract deploy information from the partial machine's inventory snapshot.
-    target_host_str: DataSource[str | None] = DataSource(
+    target_host_str: StrDataSource = StrDataSource(
         data=pmachine.internal.deploy.get("targetHost"),
         source="inventory",
     )
-    build_host_str: DataSource[str | None] = DataSource(
+    build_host_str: StrDataSource = StrDataSource(
         data=pmachine.internal.deploy.get("buildHost"),
         source="inventory",
     )
 
     # Apply runtime overrides if provided; otherwise, initialize as None.
-    target_host: DataSource[Remote] | None = (
-        DataSource(data=override_target_host, source="override")
+    target_host: RemoteDataSource | None = (
+        RemoteDataSource(data=override_target_host, source="override")
         if override_target_host
         else None
     )
-    build_host: DataSource[Remote] | None = (
-        DataSource(data=override_build_host, source="override")
+    build_host: RemoteDataSource | None = (
+        RemoteDataSource(data=override_build_host, source="override")
         if override_build_host
         else None
     )
@@ -454,16 +457,18 @@ def get_full_machine(
             "config.clan.core.networking.{?targetHost,?buildHost}"
         )
         if networking.get("targetHost") is not None and target_host_str.data is None:
-            target_host_str = DataSource(
+            target_host_str = StrDataSource(
                 data=networking.get("targetHost"), source="nix"
             )
 
         if networking.get("buildHost") is not None and build_host_str.data is None:
-            build_host_str = DataSource(data=networking.get("buildHost"), source="nix")
+            build_host_str = StrDataSource(
+                data=networking.get("buildHost"), source="nix"
+            )
 
     # Convert targetHost string to Remote if not already set by override.
     if target_host_str.data and target_host is None:
-        target_host = DataSource(
+        target_host = RemoteDataSource(
             data=Remote.from_deployment_address(
                 machine_name=pmachine.name,
                 address=target_host_str.data,
@@ -474,7 +479,7 @@ def get_full_machine(
 
     # Convert buildHost string to Remote if not already set by override.
     if build_host_str.data and build_host is None:
-        build_host = DataSource(
+        build_host = RemoteDataSource(
             data=Remote.from_deployment_address(
                 machine_name=pmachine.name,
                 address=build_host_str.data,

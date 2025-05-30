@@ -23,7 +23,13 @@ from clan_lib.dirs import specific_machine_dir
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.inventory import InventoryStore
-from clan_lib.machines.machines import DataSource, FullMachine, MachineDeployClass
+from clan_lib.machines.machines import (
+    FullMachine,
+    InventoryMachineDeploy,
+    MachineDeployClass,
+    MachineInternal,
+    RemoteDataSource,
+)
 from clan_lib.nix import nix_command
 from clan_lib.nix_models.clan import (
     InventoryInstancesType,
@@ -190,9 +196,10 @@ def test_clan_create_api(
         name=vm_name,
         flake=clan_dir_flake,
         machineClass="nixos",
+        internal=MachineInternal(deploy=InventoryMachineDeploy()),
         deploy=MachineDeployClass(
             # TODO: We should not need set the source here, change create_machine
-            targetHost=DataSource(data=target_host, source="inventory"),
+            targetHost=RemoteDataSource(data=target_host, source="inventory"),
         ),
     )
 

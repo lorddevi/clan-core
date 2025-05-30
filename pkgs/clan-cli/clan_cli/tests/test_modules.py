@@ -7,7 +7,12 @@ from clan_cli.machines.create import CreateOptions, create_machine
 from clan_cli.tests.fixtures_flakes import FlakeForTest
 from clan_lib.api.modules import list_modules
 from clan_lib.flake import Flake
-from clan_lib.machines.machines import FullMachine, Machine
+from clan_lib.machines.machines import (
+    FullMachine,
+    InventoryMachineDeploy,
+    Machine,
+    MachineInternal,
+)
 from clan_lib.nix import nix_eval, run
 from clan_lib.persist.inventory_store import InventoryStore
 from clan_lib.persist.util import set_value_by_path
@@ -51,7 +56,7 @@ def test_add_module_to_inventory(
             ]
         )
         machine = FullMachine(
-            name="machine1", flake=Flake(str(base_path)), machineClass="nixos"
+            name="machine1", flake=Flake(str(base_path)), machineClass="nixos", internal=MachineInternal(deploy=InventoryMachineDeploy())
         )
         opts = CreateOptions(
             machine=machine,

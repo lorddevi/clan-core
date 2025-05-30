@@ -99,7 +99,7 @@ def test_nested_nullable() -> None:
             name="flash-installer",
             flake=machines.Flake("git+https://git.clan.lol/clan/clan-core"),
             machineClass="nixos",
-            internal=None,
+            internal=machines.MachineInternal(deploy=machines.InventoryMachineDeploy()),
         ),
         mode="format",
         disks={"main": "/dev/sda"},
