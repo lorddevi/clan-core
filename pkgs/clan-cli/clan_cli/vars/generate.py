@@ -531,7 +531,7 @@ def generate_command(args: argparse.Namespace) -> None:
         list(pmachines.values()),
         args.generator,
         args.regenerate,
-        no_sandbox=args.no_sandbox,,
+        no_sandbox=args.no_sandbox,
         fake_prompts=args.fake_prompts,
     )
     if has_changed:
