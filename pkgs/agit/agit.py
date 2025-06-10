@@ -1,97 +1,196 @@
 import argparse
 import subprocess
-import urllib.parse
-import urllib.request
-
-# push origin HEAD:refs/for/main
-# HEAD: The target branch
-# origin: The target repository (not a fork!)
-# HEAD: The local branch containing the changes you are proposing
-TARGET_REMOTE_REPOSITORY = "origin"
+import sys
 
 
 class GitError(Exception):
     """Exception raised for git command failures."""
 
 
-class AGitError(Exception):
-    """Exception raised for AGit workflow specific errors."""
+class AGitWorkflow:
+    """Simplified AGit workflow wrapper for Gitea."""
+
+    def __init__(self) -> None:
+        """Initialize AGit wrapper."""
+
+    def _run_git_command(
+        self, args: list[str], capture_output: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        """Run a git command with error handling."""
+        cmd: list[str] = ["git"] + args
+
+        try:
+            result: subprocess.CompletedProcess[str] = subprocess.run(
+                cmd, capture_output=capture_output, text=True, check=True
+            )
+            return result
+        except subprocess.CalledProcessError as e:
+            raise GitError(f"Git command failed: {' '.join(cmd)}\n{e.stderr}")
+
+    def push_agit(
+        self,
+        target_branch: str,
+        topic: str,
+        title: str,
+        description: str = "",
+        force: bool = False,
+        remote: str = "origin",
+    ) -> None:
+        """Push commits using AGit workflow to create a pull request."""
+        if not topic.strip():
+            raise GitError("Topic name cannot be empty")
+
+        if not title.strip():
+            raise GitError("PR title cannot be empty")
+
+        # Prepare push options for AGit workflow
+        push_options: list[str] = [f"-o title={title}"]
+
+        if description.strip():
+            push_options.append(f"-o description={description}")
+
+        if topic.strip():
+            push_options.append(f"-o topic={topic}")
+
+        if force:
+            push_options.append("-o force-push")
+
+        # AGit uses special ref format: refs/for/<target-branch>/<topic>
+        ref: str = f"HEAD:refs/for/{target_branch}/{topic}"
+
+        # Build git push command
+        push_args: list[str] = ["push"] + push_options + [remote, ref]
+
+        print(f"Creating AGit PR: {title}")
+        print(f"Target branch: {target_branch}")
+        print(f"Topic: {topic}")
+
+        # Execute the push
+        try:
+            self._run_git_command(push_args, capture_output=False)
+            print("✓ AGit PR created successfully!")
+        except GitError as e:
+            if "remote rejected" in str(e).lower():
+                raise GitError(
+                    "Push rejected by remote. Possible reasons:\n"
+                    "- AGit workflow not enabled on the Gitea instance\n"
+                    "- Insufficient permissions\n"
+                    "- Branch protection rules"
+                )
+            raise
+
+    def pull_topic(
+        self, topic: str, target_branch: str = "main", remote: str = "origin"
+    ) -> None:
+        """Pull/checkout an AGit topic locally."""
+        try:
+            # Fetch the AGit ref for the topic
+            print(f"Fetching topic '{topic}'...")
+            fetch_args: list[str] = [
+                "fetch",
+                remote,
+                f"refs/for/{target_branch}/{topic}:agit-{topic}",
+            ]
+            self._run_git_command(fetch_args, capture_output=False)
+
+            # Checkout the topic branch
+            print(f"Checking out topic '{topic}'...")
+            checkout_args: list[str] = ["checkout", f"agit-{topic}"]
+            self._run_git_command(checkout_args, capture_output=False)
+
+            print(
+                f"✓ Successfully checked out topic '{topic}' to branch 'agit-{topic}'"
+            )
+        except GitError as e:
+            raise GitError(f"Failed to pull topic '{topic}': {e}")
 
 
-def _run_git_command(
-    args: list[str], capture_output: bool = True, check: bool = True
-) -> subprocess.CompletedProcess:
-    """Run a git command with error handling."""
-    cmd = ["git"] + args
-    try:
-        result = subprocess.run(
-            cmd, capture_output=capture_output, text=True, check=check
-        )
-        return result
-    except subprocess.CalledProcessError as e:
-        raise GitError(f"Git command failed: {' '.join(cmd)}\n{e.stderr}")
+def main() -> int:
+    """Main entry point for the AGit workflow wrapper."""
 
-
-def _get_current_branch() -> str:
-    """Get the current git branch name."""
-    result = _run_git_command(["rev-parse", "--abbrev-ref", "HEAD"])
-    return result.stdout.strip()
-
-
-def _get_remote_url(remote: str = "origin") -> str:
-    """Get the remote URL for the specified remote."""
-    result = _run_git_command(["remote", "get-url", remote])
-    return result.stdout.strip()
-
-
-def _parse_gitea_url(remote_url: str) -> tuple[str, str, str]:
-    """Parse Gitea remote URL to extract server, owner, and repo."""
-    # Handle SSH URLs: git@server:owner/repo.git
-    if remote_url.startswith(("git@", "gitea@")):
-        parts = remote_url.replace("git@", "").replace(".git", "")
-        server_part, path_part = parts.split(":", 1)
-        server_url = f"https://{server_part}"
-        owner, repo = path_part.split("/", 1)
-        return server_url, owner, repo
-
-    # Handle HTTPS URLs: https://server/owner/repo.git
-    if remote_url.startswith("https://"):
-        parsed = urllib.parse.urlparse(remote_url)
-        server_url = f"{parsed.scheme}://{parsed.netloc}"
-        path_parts = parsed.path.strip("/").replace(".git", "").split("/")
-        if len(path_parts) < 2:
-            error = f"Invalid repository URL format: {remote_url}"
-            raise AGitError(error)
-        owner, repo = path_parts[-2], path_parts[-1]
-        return server_url, owner, repo
-
-    error = f"Unsupported remote URL format: {remote_url}"
-    raise AGitError(error)
-
-
-parser = argparse.ArgumentParser(
-    description="AGit workflow wrapper for Gitea",
-    epilog="""
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
+        description="Simplified AGit workflow script for Gitea",
+        epilog="""
 Examples:
-  %(prog)s create
   %(prog)s push --topic my-feature --title "Add awesome feature"
-  %(prog)s push --topic bugfix-123 --title "Fix critical bug" --target-branch main
-  %(prog)s list
-
-Environment variables:
-  GITEA_TOKEN    API token for authentication (optional but recommended)
-
-Git config:
-  gitea.token    Alternative way to set API token
+  %(prog)s pull --topic my-feature
         """,
-    formatter_class=argparse.RawDescriptionHelpFormatter,
-)
-parser.add_argument("create", nargs="*", default=[])
-parser.add_argument("push", action="store_true")
-parser.add_argument("pull", action="store_true")
-parser.add_argument("list", action="store_true")
-args = parser.parse_args()
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
 
-print(args)
-print(_get_remote_url())
-print(_parse_gitea_url(_get_remote_url()))
+    # Subcommands
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser] = (
+        parser.add_subparsers(dest="command", help="Available commands")
+    )
+
+    # Push command
+    push_parser: argparse.ArgumentParser = subparsers.add_parser(
+        "push", help="Push commits using AGit workflow"
+    )
+    push_parser.add_argument(
+        "--topic", "-t", required=True, help="Topic name for the PR"
+    )
+    push_parser.add_argument("--title", required=True, help="Pull request title")
+    push_parser.add_argument(
+        "--description", "-d", default="", help="Pull request description"
+    )
+    push_parser.add_argument(
+        "--target-branch", "-b", default="main", help="Target branch (default: main)"
+    )
+    push_parser.add_argument("--force", "-f", action="store_true", help="Force push")
+    push_parser.add_argument(
+        "--remote", "-r", default="origin", help="Remote name (default: origin)"
+    )
+
+    # Pull command
+    pull_parser: argparse.ArgumentParser = subparsers.add_parser(
+        "pull", help="Pull/checkout an AGit topic locally"
+    )
+    pull_parser.add_argument("--topic", "-t", required=True, help="Topic name to pull")
+    pull_parser.add_argument(
+        "--target-branch", "-b", default="main", help="Target branch (default: main)"
+    )
+    pull_parser.add_argument(
+        "--remote", "-r", default="origin", help="Remote name (default: origin)"
+    )
+
+    args: argparse.Namespace = parser.parse_args()
+
+    # Handle no command
+    if not args.command:
+        parser.print_help()
+        return 1
+
+    try:
+        agit: AGitWorkflow = AGitWorkflow()
+
+        if args.command == "push":
+            agit.push_agit(
+                target_branch=args.target_branch,
+                topic=args.topic,
+                title=args.title,
+                description=args.description,
+                force=args.force,
+                remote=args.remote,
+            )
+
+        elif args.command == "pull":
+            agit.pull_topic(
+                topic=args.topic, target_branch=args.target_branch, remote=args.remote
+            )
+
+        return 0
+
+    except GitError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nAborted by user", file=sys.stderr)
+        return 1
+    except Exception as e:
+        print(f"Unexpected error: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
