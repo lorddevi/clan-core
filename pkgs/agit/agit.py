@@ -47,7 +47,7 @@ def _get_remote_url(remote: str = "origin") -> str:
 def _parse_gitea_url(remote_url: str) -> tuple[str, str, str]:
     """Parse Gitea remote URL to extract server, owner, and repo."""
     # Handle SSH URLs: git@server:owner/repo.git
-    if remote_url.startswith("git@") or remote_url.startswith("gitea@"):
+    if remote_url.startswith(("git@", "gitea@")):
         parts = remote_url.replace("git@", "").replace(".git", "")
         server_part, path_part = parts.split(":", 1)
         server_url = f"https://{server_part}"
@@ -60,11 +60,13 @@ def _parse_gitea_url(remote_url: str) -> tuple[str, str, str]:
         server_url = f"{parsed.scheme}://{parsed.netloc}"
         path_parts = parsed.path.strip("/").replace(".git", "").split("/")
         if len(path_parts) < 2:
-            raise AGitError(f"Invalid repository URL format: {remote_url}")
+            error = f"Invalid repository URL format: {remote_url}"
+            raise AGitError(error)
         owner, repo = path_parts[-2], path_parts[-1]
         return server_url, owner, repo
 
-    raise AGitError(f"Unsupported remote URL format: {remote_url}")
+    error = f"Unsupported remote URL format: {remote_url}"
+    raise AGitError(error)
 
 
 parser = argparse.ArgumentParser(
