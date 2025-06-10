@@ -56,7 +56,8 @@ def create_agit_push(
         commit_title, commit_body = get_latest_commit_info()
 
         if topic is None:
-            topic = sanitize_topic(commit_title)
+            # topic = sanitize_topic(commit_title)
+            topic = commit_title
         if title is None:
             title = commit_title
         if description is None:
@@ -65,29 +66,18 @@ def create_agit_push(
     refspec = f"{local_branch}:refs/for/{target_branch}"
     push_cmd = ["git", "push", remote, refspec]
 
-    # Add topic (required)
     push_cmd.extend(["-o", f"topic={topic}"])
 
-    # Add title if provided
     if title:
         push_cmd.extend(["-o", f"title={title}"])
 
-    # Add description if provided
     if description:
-        # Escape the description for shell
         escaped_desc = description.replace('"', '\\"')
         push_cmd.extend(["-o", f"description={escaped_desc}"])
 
-    # Add force push if requested
     if force_push:
         push_cmd.extend(["-o", "force-push"])
 
-    # Display the command
-    print("AGit push details:")
-    print(f"  Remote: {remote}")
-    print(f"  Target Branch: {target_branch}")
-    print(f"  Topic: {topic}")
-    print(f"  Title: {title}")
     if description:
         print(
             f"  Description: {description[:50]}..."
@@ -119,44 +109,17 @@ def pull_agit_pr(
 ) -> None:
     """Pull an AGit PR to a local branch."""
 
-    agit_ref = f"refs/for/{target_branch}/{topic}"
+    agit_ref = f"HEAD:refs/for/{target_branch}/{topic}"
 
     fetch_cmd = [
         "git",
         "fetch",
         remote,
-        f"{agit_ref}:refs/remotes/{remote}/agit/{topic}",
+        # The remote topic is the configured topic together
+        # with the creators users id: id/topic
+        agit_ref,
     ]
     exit_code, stdout, stderr = run_git_command(fetch_cmd)
-
-    if stdout:
-        print(stdout)
-    if stderr:
-        print(stderr, file=sys.stderr)
-
-    if exit_code != 0:
-        print("\nFetch failed! The PR might not exist or you might not have access.")
-        sys.exit(exit_code)
-
-    if create_branch:
-        print(f"\nCreating branch '{create_branch}'...")
-        checkout_cmd = [
-            "git",
-            "checkout",
-            "-b",
-            create_branch,
-            f"{remote}/agit/{topic}",
-        ]
-    else:
-        current = get_current_branch()
-        if rebase:
-            print(f"\nRebasing onto current branch '{current}'...")
-            checkout_cmd = ["git", "rebase", f"{remote}/agit/{topic}"]
-        else:
-            print(f"\nMerging into current branch '{current}'...")
-            checkout_cmd = ["git", "merge", f"{remote}/agit/{topic}"]
-
-    exit_code, stdout, stderr = run_git_command(checkout_cmd)
 
     if stdout:
         print(stdout)
@@ -168,13 +131,12 @@ def cmd_create(args: argparse.Namespace) -> None:
     """Handle the create subcommand."""
     create_agit_push(
         remote=args.remote,
-        target_branch=args.target_branch,
+        branch=args.branch,
         topic=args.topic,
         title=args.title,
         description=args.description,
         force_push=args.force,
         local_branch=args.local_branch,
-        dry_run=args.dry_run,
     )
 
 
@@ -190,17 +152,17 @@ def cmd_pull(args: argparse.Namespace) -> None:
 
 
 def create_parser() -> argparse.ArgumentParser:
-    """Create and configure the argument parser."""
     parser = argparse.ArgumentParser(
         description="AGit utility for creating and pulling PRs",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers = parser.add_subparsers(dest="subcommand", help="Commands")
     subparsers.required = True
 
     create_parser = subparsers.add_parser(
         "create",
+        aliases = ["c"],
         help="Create an AGit PR",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -216,15 +178,15 @@ Examples:
     create_parser.add_argument(
         "-r",
         "--remote",
-        default="origin",
-        help="Git remote to push to (default: origin)",
+        default=TARGET_REMOTE_REPOSITORY,
+        help=f"Git remote to push to (default: {TARGET_REMOTE_REPOSITORY})",
     )
 
     create_parser.add_argument(
-        "-t",
-        "--target-branch",
-        default="main",
-        help="Target branch for the PR (default: main)",
+        "-b",
+        "--branch",
+        default=DEFAULT_TARGET_BRANCH,
+        help=f"Target branch for the PR (default: {DEFAULT_TARGET_BRANCH})",
     )
 
     create_parser.add_argument(
@@ -235,11 +197,11 @@ Examples:
     )
 
     create_parser.add_argument(
-        "--topic", help="Override the PR topic (default: sanitized commit title)"
+        "-t", "--topic", help="Set PR topic (default: last commit title)"
     )
 
     create_parser.add_argument(
-        "--title", help="Override the PR title (default: commit title)"
+        "--title", help="Set the PR title (default: last commit title)"
     )
 
     create_parser.add_argument(
@@ -250,16 +212,11 @@ Examples:
         "-f", "--force", action="store_true", help="Force push the changes"
     )
 
-    create_parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Show what would be done without actually pushing",
-    )
-
     create_parser.set_defaults(func=cmd_create)
 
     pull_parser = subparsers.add_parser(
         "pull",
+        aliases = ["p"],
         help="Pull an AGit PR",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
