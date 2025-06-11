@@ -7,6 +7,7 @@ import {
   ErrorToastComponent,
   CancelToastComponent,
 } from "@/src/components/toast";
+import { debug } from "console";
 export type OperationNames = keyof API;
 export type OperationArgs<T extends OperationNames> = API[T]["arguments"];
 export type OperationResponse<T extends OperationNames> = API[T]["return"];
@@ -88,6 +89,7 @@ const handleCancel = async <K extends OperationNames>(
 ) => {
   console.log("Canceling operation: ", ops_key);
   const { promise, op_key } = _callApi("cancel_task", { task_id: ops_key });
+
   const resp = await promise;
 
   if (resp.status === "error") {

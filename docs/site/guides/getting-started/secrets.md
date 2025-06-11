@@ -100,7 +100,7 @@ are loaded when using Clan:
       };
     in
     {
-      inherit (clan) nixosConfigurations nixosModules clanInternals;
+      inherit (clan) nixosConfigurations clanInternals;
 
       # elided for brevity
     };

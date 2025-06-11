@@ -9,9 +9,10 @@ from clan_lib.api.modules import parse_frontmatter
 from clan_lib.dirs import specific_machine_dir
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
-from clan_lib.machines.actions import get_machine, list_machines
+from clan_lib.machines.actions import get_machine
 from clan_lib.machines.machines import Machine
 from clan_lib.nix_models.clan import InventoryMachine
+from clan_lib.persist.inventory_store import InventoryStore
 
 from clan_cli.completions import add_dynamic_completer, complete_tags
 from clan_cli.machines.hardware import HardwareConfig
@@ -19,20 +20,29 @@ from clan_cli.machines.hardware import HardwareConfig
 log = logging.getLogger(__name__)
 
 
-def list_full_machines(
+@API.register
+def list_inv_machines(flake: Flake) -> dict[str, InventoryMachine]:
+    """
+    List machines in the inventory for the UI.
+    """
+    inventory_store = InventoryStore(flake=flake)
+    inventory = inventory_store.read()
+
+    res = inventory.get("machines", {})
+    return res
+
+
+def list_machines(
     flake: Flake, nix_options: list[str] | None = None
 ) -> dict[str, Machine]:
-    """
-    Like `list_machines`, but returns a full 'machine' instance for each machine.
-    """
-    machines = list_machines(flake)
-
-    res: dict[str, Machine] = {}
+    inventory_store = InventoryStore(flake=flake)
+    inventory = inventory_store.read()
+    res = {}
 
     if nix_options is None:
         nix_options = []
 
-    for inv_machine in machines.values():
+    for inv_machine in inventory.get("machines", {}).values():
         name = inv_machine.get("name")
         # Technically, this should not happen, but we are defensive here.
         if name is None:
@@ -55,11 +65,11 @@ def query_machines_by_tags(flake: Flake, tags: list[str]) -> dict[str, Machine]:
     then only machines that have those respective tags specified will be listed.
     It is an intersection of the tags and machines.
     """
-    machines = list_full_machines(flake)
+    machines = list_machines(flake)
 
     filtered_machines = {}
     for machine in machines.values():
-        inv_machine = get_machine(machine.flake, machine.name)
+        inv_machine = get_machine(machine)
         machine_tags = inv_machine.get("tags", [])
         if all(tag in machine_tags for tag in tags):
             filtered_machines[machine.name] = machine
@@ -87,7 +97,7 @@ def extract_header(c: str) -> str:
 
 @API.register
 def get_machine_details(machine: Machine) -> MachineDetails:
-    machine_inv = get_machine(machine.flake, machine.name)
+    machine_inv = get_machine(machine)
     hw_config = HardwareConfig.detect_type(machine)
 
     machine_dir = specific_machine_dir(machine)
@@ -115,7 +125,7 @@ def list_command(args: argparse.Namespace) -> None:
         for name in query_machines_by_tags(flake, args.tags):
             print(name)
     else:
-        for name in list_full_machines(flake):
+        for name in list_machines(flake):
             print(name)
 
 
