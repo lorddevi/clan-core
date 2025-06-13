@@ -13,6 +13,9 @@ let
     machines.sara = {
       nixpkgs.hostPlatform = "x86_64-linux";
     };
+    machines.bam = {
+      nixpkgs.hostPlatform = "x86_64-linux";
+    };
 
     modules.zerotier = module;
 
@@ -20,7 +23,8 @@ let
       "zerotier" = {
         module.name = "zerotier";
 
-        roles.peer.machines.jon = { };
+        roles.peer.tags.all = { };
+        roles.controller.machines.bam = { };
       };
     };
   };

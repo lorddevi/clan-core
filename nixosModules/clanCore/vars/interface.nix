@@ -23,6 +23,7 @@ let
     path
     str
     submoduleWith
+    raw
     ;
   # the original types.submodule has strange behavior
   submodule =
@@ -249,6 +250,12 @@ in
                         '';
                         type = nullOr path;
                         default = null;
+                      };
+                      readFile = lib.mkOption {
+                        description = ''
+                          Function to read the value from a path (for in_repo stores).
+                        '';
+                        type = raw;
                       };
                       path = lib.mkOption {
                         description = ''
