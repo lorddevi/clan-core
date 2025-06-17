@@ -1,6 +1,10 @@
 import argparse
+import contextlib
+import os
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 # push origin HEAD:refs/for/main
 # HEAD: The target branch
@@ -40,6 +44,62 @@ def get_latest_commit_info() -> tuple[str, str]:
     body = "\n".join(body_lines).strip()
 
     return title, body
+
+
+def open_editor_for_pr() -> tuple[str, str]:
+    """Open editor to get PR title and description. First line is title, rest is description."""
+    # Get default title from latest commit
+    commit_title, commit_body = get_latest_commit_info()
+
+    # Create initial content for editor
+    initial_content = (
+        f"{commit_title}\n\n{commit_body}" if commit_body else commit_title
+    )
+
+    # Create temporary file
+    with tempfile.NamedTemporaryFile(
+        mode="w+", suffix=".txt", delete=False
+    ) as temp_file:
+        temp_file.write(initial_content)
+        temp_file_path = temp_file.name
+
+    try:
+        # Get editor from environment or use default
+        editor = os.environ.get("EDITOR", "nano")
+
+        # Open editor
+        exit_code = subprocess.call([editor, temp_file_path])
+
+        if exit_code != 0:
+            print(f"Editor exited with code {exit_code}")
+            sys.exit(1)
+
+        # Read the edited content
+        with Path(temp_file_path).open() as f:
+            content = f.read().strip()
+
+        if not content:
+            print("No content provided")
+            sys.exit(1)
+
+        # Parse title and description
+        lines = content.split("\n")
+        title = lines[0].strip()
+
+        # Description is everything after the first line, excluding empty lines at the start
+        description_lines = []
+        for line in lines[1:]:
+            if description_lines or line.strip():
+                description_lines.append(line)
+
+        description = "\n".join(description_lines).strip()
+
+        return title, description
+
+    finally:
+        # Clean up temporary file
+        with contextlib.suppress(OSError):
+            Path(temp_file_path).unlink()
 
 
 def create_agit_push(
@@ -98,12 +158,23 @@ def create_agit_push(
 
 def cmd_create(args: argparse.Namespace) -> None:
     """Handle the create subcommand."""
+    title = args.title
+    description = args.description
+
+    # If not using auto mode and no title/description provided, open editor
+    if not args.auto and (title is None or description is None):
+        editor_title, editor_description = open_editor_for_pr()
+        if title is None:
+            title = editor_title
+        if description is None:
+            description = editor_description
+
     create_agit_push(
         remote=args.remote,
         branch=args.branch,
         topic=args.topic,
-        title=args.title,
-        description=args.description,
+        title=title,
+        description=description,
         force_push=args.force,
         local_branch=args.local_branch,
     )
@@ -121,7 +192,10 @@ DEFAULT_TARGET_BRANCH = {DEFAULT_TARGET_BRANCH}
 
 Examples:
   $ agit create
-  Will create an AGit Pr with the latest commit message title as it's topic.
+  Opens editor to compose PR title and description (first line is title, rest is body).
+
+  $ agit create --auto
+  Creates PR using latest commit message automatically (old behavior).
 
   $ agit create --topic "my-feature"
   Set a custom topic.
@@ -141,7 +215,10 @@ Examples:
         epilog="""
 Examples:
   $ agit create
-  Will create an AGit Pr with the latest commit message title as it's topic.
+  Opens editor to compose PR title and description (first line is title, rest is body).
+
+  $ agit create --auto
+  Creates PR using latest commit message automatically (old behavior).
 
   $ agit create --topic "my-feature"
   Set a custom topic.
@@ -186,6 +263,12 @@ Examples:
 
     create_parser.add_argument(
         "-f", "--force", action="store_true", help="Force push the changes"
+    )
+
+    create_parser.add_argument(
+        "--auto",
+        action="store_true",
+        help="Skip editor and use commit message automatically",
     )
 
     create_parser.set_defaults(func=cmd_create)
