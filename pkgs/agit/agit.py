@@ -95,13 +95,12 @@ def create_agit_push(
     force_push: bool = False,
     local_branch: str = "HEAD",
 ) -> None:
-    if topic is None or title is None:
-        commit_title, _ = get_latest_commit_info()
-
-        if topic is None:
+    if topic is None:
+        if title is not None:
+            topic = title
+        else:
+            commit_title, _ = get_latest_commit_info()
             topic = commit_title
-        if title is None:
-            title = commit_title
 
     refspec = f"{local_branch}:refs/for/{branch}"
     push_cmd = ["git", "push", remote, refspec]
