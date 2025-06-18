@@ -710,7 +710,7 @@ class Flake:
             ClanError: If the number of outputs does not match the number of selectors.
             AssertionError: If the cache or flake cache path is not properly initialized.
         """
-        from clan_lib.cmd import Log, RunOpts, run
+        from clan_lib.cmd import run
         from clan_lib.dirs import nixpkgs_source, select_source
         from clan_lib.nix import (
             nix_build,
@@ -787,9 +787,7 @@ class Flake:
             nix_options.append("--impure")
 
         build_output = Path(
-            run(
-                nix_build(["--expr", nix_code, *nix_options]), RunOpts(log=Log.NONE)
-            ).stdout.strip()
+            run(nix_build(["--expr", nix_code, *nix_options])).stdout.strip()
         )
 
         if tmp_store:
