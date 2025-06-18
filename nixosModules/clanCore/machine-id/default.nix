@@ -1,14 +1,18 @@
 {
+  lib,
   config,
   pkgs,
-  lib,
   ...
 }:
-
 let
   var = config.clan.core.vars.generators.machine-id.files.machineId or { };
 in
 {
+
+  options.clan.core.settings.machineId = {
+    enable = lib.mkEnableOption "machine ID generation";
+  };
+
   config = lib.mkMerge [
     (lib.mkIf ((var.value or null) != null) {
       assertions = [
