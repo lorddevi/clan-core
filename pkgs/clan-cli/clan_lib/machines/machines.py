@@ -276,7 +276,7 @@ def get_host(
 
     if target_host_str is None:
         machine.info(
-            f"'{field}' is not set in inventory, falling back to slow Nix config"
+            f"'{field}' is not set in inventory, please set it either through the Nix or json interface"
         )
         target_host_str = machine.eval_nix(f'config.clan.core.networking."{field}"')
         source = "nix_machine"
