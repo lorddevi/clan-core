@@ -57,7 +57,7 @@ class Generator:
     @cached_property
     def exists(self) -> bool:
         assert self._machine is not None
-        return check_vars(self._machine, generator_name=self.name, nix_options=None)
+        return check_vars(self._machine, generator_name=self.name, nix_options=None) # TODO: propagate nix_options
 
     @classmethod
     def from_json(cls: type["Generator"], data: dict[str, Any]) -> "Generator":
@@ -70,19 +70,19 @@ class Generator:
             prompts=[Prompt.from_json(p) for p in data["prompts"].values()],
         )
 
-    def final_script(self) -> Path:
+    def final_script(self,  *, nix_options: list[str] | None) -> Path:
         assert self._machine is not None
         final_script = self._machine.build_nix(
             f'config.clan.core.vars.generators."{self.name}".finalScript',
-            nix_options=None,
+            nix_options=nix_options,
         )
         return final_script
 
-    def validation(self) -> str | None:
+    def validation(self, *, nix_options: list[str] | None) -> str | None:
         assert self._machine is not None
         return self._machine.eval_nix(
             f'config.clan.core.vars.generators."{self.name}".validationHash',
-            nix_options=None,
+            nix_options=nix_options,
         )
 
 
@@ -224,7 +224,7 @@ def execute_generator(
                 prompt_file.write_text(value)
         from clan_lib import bwrap
 
-        final_script = generator.final_script()
+        final_script = generator.final_script(nix_options=nix_options)
 
         if sys.platform == "linux":
             if bwrap.bubblewrap_works():
@@ -270,7 +270,7 @@ def execute_generator(
                 public_changed = True
             if file_path:
                 files_to_commit.append(file_path)
-            validation = generator.validation()
+            validation = generator.validation(nix_options=nix_options)
             if validation is not None:
                 if public_changed:
                     files_to_commit.append(
@@ -533,8 +533,8 @@ def generate_command(args: argparse.Namespace) -> None:
     if args.flake is None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
-
-    machines: list[Machine] = list(list_full_machines(args.flake, args.option).values())
+    flake: Flake = args.flake
+    machines: list[Machine] = list(list_full_machines(flake, args.option).values())
 
     if len(args.machines) > 0:
         machines = list(
@@ -549,11 +549,12 @@ def generate_command(args: argparse.Namespace) -> None:
     system = config["system"]
     machine_names = [machine.name for machine in machines]
     # test
-    args.flake.precache(
+
+    flake.precache(
         [
             f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.clan.core.vars.generators.*.validationHash",
             f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.system.clan.deployment.file",
-        ]
+        ], nix_options=args.option
     )
     has_changed = generate_vars(
         machines,
@@ -563,7 +564,7 @@ def generate_command(args: argparse.Namespace) -> None:
         fake_prompts=args.fake_prompts,
     )
     if has_changed:
-        args.flake.invalidate_cache()
+        flake.invalidate_cache()
 
 
 def register_generate_parser(parser: argparse.ArgumentParser) -> None:

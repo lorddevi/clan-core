@@ -3,7 +3,7 @@ import argparse
 from clan_lib.backups.restore import restore_backup
 from clan_lib.errors import ClanError
 from clan_lib.machines.machines import Machine
-
+from clan_lib.flake import Flake
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_backup_providers_for_machine,
@@ -15,7 +15,8 @@ def restore_command(args: argparse.Namespace) -> None:
     if args.flake is None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
-    machine = Machine(name=args.machine, flake=args.flake)
+    flake: Flake = args.flake
+    machine = Machine(name=args.machine, flake=flake)
     restore_backup(
         machine=machine,
         provider=args.provider,

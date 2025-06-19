@@ -15,6 +15,7 @@ from clan_lib.errors import ClanError
 from clan_lib.machines.machines import Machine
 from clan_lib.nix import nix_command, nix_config, nix_metadata
 from clan_lib.ssh.remote import HostKeyCheck, Remote
+from clan_lib.flake import Flake
 
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -269,11 +270,12 @@ def update_command(args: argparse.Namespace) -> None:
             config = nix_config()
             system = config["system"]
             machine_names = [machine.name for machine in machines_to_update]
-            args.flake.precache(
+            flake: Flake = args.flake
+            flake.precache(
                 [
                     f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.clan.core.vars.generators.*.validationHash",
                     f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.system.clan.deployment.file",
-                ]
+                ], nix_options=args.option
             )
 
             host_key_check = HostKeyCheck.from_str(args.host_key_check)

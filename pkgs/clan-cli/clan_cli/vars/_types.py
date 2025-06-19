@@ -171,14 +171,14 @@ class StoreBase(ABC):
         hash_file.write_text(hash_str)
         return hash_file
 
-    def hash_is_valid(self, generator: "Generator") -> bool:
+    def hash_is_valid(self, generator: "Generator", *, nix_options: list[str] | None) -> bool:
         """
         Check if the invalidation hash is up to date
         If the hash is not set in nix and hasn't been stored before, it is considered valid
             -> this provides backward and forward compatibility
         """
         stored_hash = self.get_validation(generator)
-        target_hash = generator.validation()
+        target_hash = generator.validation(nix_options=nix_options)
         # if the hash is neither set in nix nor on disk, it is considered valid (provides backwards compat)
         if target_hash is None and stored_hash is None:
             return True

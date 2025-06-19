@@ -78,8 +78,8 @@ def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_opt
                 missing_public_vars.append(file)
         # check if invalidation hash is up to date
         if not (
-            machine.secret_vars_store.hash_is_valid(generator)
-            and machine.public_vars_store.hash_is_valid(generator)
+            machine.secret_vars_store.hash_is_valid(generator,nix_options=nix_options)
+            and machine.public_vars_store.hash_is_valid(generator, nix_options=nix_options)
         ):
             invalid_generators.append(generator.name)
             machine.info(
