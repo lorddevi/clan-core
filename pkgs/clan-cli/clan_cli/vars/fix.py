@@ -8,7 +8,7 @@ from clan_lib.machines.machines import Machine
 log = logging.getLogger(__name__)
 
 
-def fix_vars(machine: Machine, generator_name: None | str = None) -> None:
+def fix_vars(machine: Machine, generator_name: None | str = None, *, nix_options: list[str] | None) -> None:
     generators = machine.vars_generators()
     if generator_name:
         for generator in generators:
@@ -22,8 +22,8 @@ def fix_vars(machine: Machine, generator_name: None | str = None) -> None:
             raise ClanError(err_msg)
 
     for generator in generators:
-        machine.public_vars_store.fix(generator=generator)
-        machine.secret_vars_store.fix(generator=generator)
+        machine.public_vars_store.fix(generator=generator, nix_options=nix_options)
+        machine.secret_vars_store.fix(generator=generator, nix_options=nix_options)
 
 
 def fix_command(args: argparse.Namespace) -> None:
@@ -31,7 +31,7 @@ def fix_command(args: argparse.Namespace) -> None:
         name=args.machine,
         flake=args.flake,
     )
-    fix_vars(machine, generator_name=args.generator)
+    fix_vars(machine, generator_name=args.generator, nix_options=args.option)
 
 
 def register_fix_parser(parser: argparse.ArgumentParser) -> None:

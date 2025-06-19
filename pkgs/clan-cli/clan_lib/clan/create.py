@@ -34,7 +34,7 @@ def git_command(directory: Path, *args: str) -> list[str]:
 
 
 @API.register
-def create_clan(opts: CreateOptions) -> None:
+def create_clan(opts: CreateOptions, *, nix_options:list[str] | None) -> None:
     dest = opts.dest.resolve()
 
     if opts.src_flake is not None:
@@ -52,6 +52,7 @@ def create_clan(opts: CreateOptions) -> None:
         "clan",
         input_prio=opts.input_prio,
         clan_dir=opts.src_flake,
+        nix_options=nix_options
     )
     log.info(f"Found template '{template.name}' in '{template.input_variant}'")
 
@@ -88,6 +89,6 @@ def create_clan(opts: CreateOptions) -> None:
 
     if opts.initial:
         inventory_store = InventoryStore(flake=Flake(str(opts.dest)))
-        inventory_store.write(opts.initial, message="Init inventory")
+        inventory_store.write(opts.initial, message="Init inventory", nix_options=None)
 
     return

@@ -2,7 +2,7 @@ import importlib
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -30,10 +30,8 @@ class Machine:
     name: str
     flake: Flake
 
-    nix_options: list[str] = field(default_factory=list)
-
-    def get_inv_machine(self) -> "InventoryMachine":
-        return get_machine(self.flake, self.name)
+    def get_inv_machine(self, nix_options:list[str] | None) -> "InventoryMachine":
+        return get_machine(self.flake, self.name, nix_options=nix_options)
 
     def get_id(self) -> str:
         return f"{self.flake}#{self.name}"
@@ -68,7 +66,7 @@ class Machine:
     def _class_(self) -> str:
         try:
             return self.flake.select(
-                f'clanInternals.inventoryClass.inventory.machines."{self.name}".machineClass'
+                f'clanInternals.inventoryClass.inventory.machines."{self.name}".machineClass', nix_options=None
             )
         except ClanCmdError as e:
             if re.search(f"error: attribute '{self.name}' missing", e.cmd.stderr):
@@ -78,13 +76,15 @@ class Machine:
     @property
     def system(self) -> str:
         return self.flake.select(
-            f'{self._class_}Configurations."{self.name}".pkgs.hostPlatform.system'
+            f'{self._class_}Configurations."{self.name}".pkgs.hostPlatform.system', nix_options=None
         )
 
     @property
     def deployment(self) -> dict:
         deployment = json.loads(
-            self.build_nix("config.system.clan.deployment.file").read_text()
+            self.build_nix(
+                "config.system.clan.deployment.file", nix_options=None
+            ).read_text()
         )
         return deployment
 
@@ -138,7 +138,7 @@ class Machine:
         return self.flake.path
 
     def target_host(self) -> Remote:
-        remote = get_host(self.name, self.flake, field="targetHost")
+        remote = get_host(self.name, self.flake, field="targetHost", nix_options=None)
         if remote is None:
             msg = f"'targetHost' is not set for machine '{self.name}'"
             raise ClanError(
@@ -153,7 +153,7 @@ class Machine:
         The host where the machine is built and deployed from.
         Can be the same as the target host.
         """
-        remote = get_host(self.name, self.flake, field="buildHost")
+        remote = get_host(self.name, self.flake, field="buildHost", nix_options=None)
 
         if remote:
             data = remote.data
@@ -164,7 +164,7 @@ class Machine:
     def nix(
         self,
         attr: str,
-        nix_options: list[str] | None = None,
+        nix_options: list[str] | None,
     ) -> Any:
         """
         Build the machine and return the path to the result
@@ -184,8 +184,9 @@ class Machine:
     def eval_nix(
         self,
         attr: str,
+        *,
+        nix_options: list[str] | None,
         extra_config: None | dict = None,
-        nix_options: list[str] | None = None,
     ) -> Any:
         """
         eval a nix attribute of the machine
@@ -203,8 +204,8 @@ class Machine:
     def build_nix(
         self,
         attr: str,
+        nix_options: list[str] | None,
         extra_config: None | dict = None,
-        nix_options: list[str] | None = None,
     ) -> Path:
         """
         build a nix attribute of the machine
@@ -236,13 +237,16 @@ class RemoteSource:
 
 @API.register
 def get_host(
-    name: str, flake: Flake, field: Literal["targetHost", "buildHost"]
+    name: str,
+    flake: Flake,
+    field: Literal["targetHost", "buildHost"],
+    nix_options: list[str] | None,
 ) -> RemoteSource | None:
     """
     Get the build or target host for a machine.
     """
     machine = Machine(name=name, flake=flake)
-    inv_machine = machine.get_inv_machine()
+    inv_machine = machine.get_inv_machine(nix_options=nix_options)
 
     source: Literal["inventory", "nix_machine"] = "inventory"
     host_str = inv_machine.get("deploy", {}).get(field)
@@ -251,7 +255,9 @@ def get_host(
         machine.debug(
             f"'{field}' is not set in inventory, falling back to slower Nix config, set it either through the Nix or json interface to improve performance"
         )
-        host_str = machine.eval_nix(f'config.clan.core.networking."{field}"')
+        host_str = machine.eval_nix(
+            f'config.clan.core.networking."{field}"', nix_options=nix_options
+        )
         source = "nix_machine"
 
     if not host_str:

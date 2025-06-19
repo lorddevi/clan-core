@@ -27,7 +27,7 @@ class VarStatus:
         self.invalid_generators = invalid_generators
 
 
-def vars_status(machine: Machine, generator_name: None | str = None) -> VarStatus:
+def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_options: list[str] | None) -> VarStatus:
     missing_secret_vars = []
     missing_public_vars = []
     # signals if a var needs to be updated (eg. needs re-encryption due to new users added)
@@ -63,6 +63,7 @@ def vars_status(machine: Machine, generator_name: None | str = None) -> VarStatu
                     msg = machine.secret_vars_store.health_check(
                         generator=generator,
                         file_name=file.name,
+                        nix_options=nix_options,
                     )
                     if msg:
                         machine.info(
@@ -96,8 +97,8 @@ def vars_status(machine: Machine, generator_name: None | str = None) -> VarStatu
     )
 
 
-def check_vars(machine: Machine, generator_name: None | str = None) -> bool:
-    status = vars_status(machine, generator_name=generator_name)
+def check_vars(machine: Machine, generator_name: None | str = None, *, nix_options: list[str] | None) -> bool:
+    status = vars_status(machine, generator_name=generator_name, nix_options=nix_options)
     return not (
         status.missing_secret_vars
         or status.missing_public_vars
@@ -111,7 +112,7 @@ def check_command(args: argparse.Namespace) -> None:
         name=args.machine,
         flake=args.flake,
     )
-    ok = check_vars(machine, generator_name=args.generator)
+    ok = check_vars(machine, generator_name=args.generator, nix_options=args.option)
     if not ok:
         raise SystemExit(1)
 

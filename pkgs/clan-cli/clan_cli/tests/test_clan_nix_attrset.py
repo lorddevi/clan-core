@@ -40,7 +40,7 @@ def nix_attr_tester(
 ) -> ClanExports:
     write_clan_attr(injected, test_flake_with_core)
     clan_dir = Flake(str(test_flake_with_core.path))
-    nix_attrset = get_clan_nix_attrset(clan_dir)
+    nix_attrset = get_clan_nix_attrset(clan_dir, nix_options=None)
 
     def recursive_sort(item: Any) -> Any:
         if isinstance(item, dict):
@@ -86,7 +86,7 @@ def test_clan_core_templates(
     temporary_home: Path,
 ) -> None:
     clan_dir = Flake(str(test_flake_with_core.path))
-    nix_attrset = get_clan_nix_attrset(clan_dir)
+    nix_attrset = get_clan_nix_attrset(clan_dir, nix_options=None)
 
     clan_core_templates = nix_attrset["inputs"][InputName("clan-core")]["templates"][
         "clan"
@@ -96,7 +96,7 @@ def test_clan_core_templates(
     expected_templates = ["default", "flake-parts", "minimal", "minimal-flake-parts"]
     assert clan_core_template_keys == expected_templates
 
-    vlist_temps = list_templates("clan", clan_dir)
+    vlist_temps = list_templates("clan", clan_dir, nix_options=None)
     list_template_keys = list(vlist_temps.inputs[InputName("clan-core")].keys())
     assert list_template_keys == expected_templates
 
@@ -105,6 +105,7 @@ def test_clan_core_templates(
         "clan",
         input_prio=None,
         clan_dir=clan_dir,
+        nix_options=None,
     )
 
     new_clan = temporary_home / "new_clan"

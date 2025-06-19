@@ -11,7 +11,7 @@ from clan_lib.flake.flake import Flake, FlakeCache, FlakeCacheEntry, parse_selec
 
 
 @pytest.mark.with_core
-def test_flake_caching(flake: ClanFlake) -> None:
+def test_flake_caching(flake: ClanFlake, *, nix_options:list[str] | None) -> None:
     m1 = flake.machines["machine1"]
     m1["nixpkgs"]["hostPlatform"] = "x86_64-linux"
     flake.machines["machine2"] = m1.copy()
@@ -19,7 +19,7 @@ def test_flake_caching(flake: ClanFlake) -> None:
     flake.refresh()
 
     flake_ = Flake(str(flake.path))
-    hostnames = flake_.select("nixosConfigurations.*.config.networking.hostName")
+    hostnames = flake_.select("nixosConfigurations.*.config.networking.hostName", nix_options=nix_options)
     assert hostnames == {
         "machine1": "machine1",
         "machine2": "machine2",
@@ -42,8 +42,8 @@ def test_cache_persistance(flake: ClanFlake) -> None:
     assert not flake1._cache.is_cached(  # noqa: SLF001
         "nixosConfigurations.*.config.networking.hostName"
     )
-    flake1.select("nixosConfigurations.*.config.networking.hostName")
-    flake1.select("nixosConfigurations.*.config.networking.{hostName,hostId}")
+    flake1.select("nixosConfigurations.*.config.networking.hostName", nix_options=None)
+    flake1.select("nixosConfigurations.*.config.networking.{hostName,hostId}", nix_options=None)
     flake2.invalidate_cache()
     assert flake2._cache.is_cached(  # noqa: SLF001
         "nixosConfigurations.*.config.networking.{hostName,hostId}"
@@ -224,9 +224,9 @@ def test_caching_works(flake: ClanFlake) -> None:
         my_flake, "get_from_nix", wraps=my_flake.get_from_nix
     ) as tracked_build:
         assert tracked_build.call_count == 0
-        my_flake.select("clanInternals.inventoryClass.inventory.meta")
+        my_flake.select("clanInternals.inventoryClass.inventory.meta", nix_options=None)
         assert tracked_build.call_count == 1
-        my_flake.select("clanInternals.inventoryClass.inventory.meta")
+        my_flake.select("clanInternals.inventoryClass.inventory.meta", nix_options=None)
         assert tracked_build.call_count == 1
 
 
@@ -286,7 +286,7 @@ def test_cache_gc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     my_flake = Flake(str(tmp_path / "flake"))
     if platform == "darwin":
-        my_flake.select("testfile")
+        my_flake.select("testfile", nix_options=None)
     else:
         my_flake.select(
             "testfile", nix_options=["--sandbox-build-dir", str(tmp_path / "build")]

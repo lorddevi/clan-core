@@ -53,12 +53,12 @@ def run_cmd(cmd: list[str]) -> str:
     return proc.stdout.strip()
 
 
-def inspect_flake(flake_url: str | Path, machine_name: str) -> FlakeConfig:
+def inspect_flake(flake_url: str | Path, machine_name: str, *, nix_options:list[str] | None) -> FlakeConfig:
     config = nix_config()
     system = config["system"]
 
     # Check if the machine exists
-    machines = list_machines(Flake(str(flake_url)))
+    machines = list_machines(Flake(str(flake_url)), nix_options=nix_options)
     if machine_name not in machines:
         msg = f"Machine {machine_name} not found in {flake_url}. Available machines: {', '.join(machines)}"
         raise ClanError(msg)
@@ -129,7 +129,7 @@ def inspect_command(args: argparse.Namespace) -> None:
         flake=args.flake or Flake(str(Path.cwd())),
     )
     res = inspect_flake(
-        flake_url=str(inspect_options.flake), machine_name=inspect_options.machine
+        flake_url=str(inspect_options.flake), machine_name=inspect_options.machine, nix_options=args.option
     )
     print("Clan name:", res.clan_name)
     print("Icon:", res.icon)

@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 @contextmanager
 def machine_template(
-    flake: Flake, template_ident: str, dst_machine_name: str
+    flake: Flake, template_ident: str, dst_machine_name: str, *, nix_options: list[str] | None
 ) -> Iterator[Path]:
     """
     Create a machine from a template.
@@ -38,7 +38,7 @@ def machine_template(
     """
 
     # Check for duplicates
-    if dst_machine_name in list_machines(flake):
+    if dst_machine_name in list_machines(flake, nix_options=nix_options):
         msg = f"Machine '{dst_machine_name}' already exists"
         raise ClanError(
             msg,
@@ -47,14 +47,14 @@ def machine_template(
 
     # Get the clan template from the specifier
     [flake_ref, template_selector] = transform_url(
-        "machine", template_ident, flake=flake
+        "machine", template_ident, flake=flake, nix_options=nix_options
     )
     # For pretty error messages
     printable_template_ref = f"{flake_ref}#{template_selector}"
 
     template_flake = Flake(flake_ref)
     try:
-        template = template_flake.select(template_selector)
+        template = template_flake.select(template_selector, nix_options=nix_options)
     except ClanError as e:
         msg = f"Failed to select template '{template_ident}' from flake '{flake_ref}' (via attribute path: {printable_template_ref})"
         raise ClanError(msg) from e

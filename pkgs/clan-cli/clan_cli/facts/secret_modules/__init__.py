@@ -14,12 +14,18 @@ class SecretStoreBase(ABC):
 
     @abstractmethod
     def set(
-        self, service: str, name: str, value: bytes, groups: list[str]
+        self,
+        service: str,
+        name: str,
+        value: bytes,
+        groups: list[str],
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         pass
 
     @abstractmethod
-    def get(self, service: str, name: str) -> bytes:
+    def get(self, service: str, name: str, *, nix_options: list[str] | None) -> bytes:
         pass
 
     @abstractmethod
@@ -30,5 +36,5 @@ class SecretStoreBase(ABC):
         return True
 
     @abstractmethod
-    def upload(self, output_dir: Path) -> None:
+    def upload(self, output_dir: Path, *, nix_options: list[str] | None) -> None:
         pass

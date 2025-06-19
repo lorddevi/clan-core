@@ -48,6 +48,7 @@ def flash_machine(
     debug: bool,
     extra_args: list[str] | None = None,
     graphical: bool = False,
+    nix_options: list[str] | None
 ) -> None:
     devices = [Path(disk.device) for disk in disks]
     with pause_automounting(devices, machine, request_graphical=graphical):
@@ -55,7 +56,7 @@ def flash_machine(
             extra_args = []
         system_config_nix: dict[str, Any] = {}
 
-        generate_facts([machine])
+        generate_facts([machine], nix_options=nix_options)
         generate_vars([machine])
 
         if system_config.language:
@@ -107,8 +108,8 @@ def flash_machine(
                 local_dir = tmpdir / upload_dir
 
             local_dir.mkdir(parents=True)
-            machine.secret_facts_store.upload(local_dir)
-            populate_secret_vars(machine, local_dir)
+            machine.secret_facts_store.upload(local_dir, nix_options=nix_options)
+            populate_secret_vars(machine, local_dir, nix_options=nix_options)
             disko_install = []
 
             if os.geteuid() != 0:

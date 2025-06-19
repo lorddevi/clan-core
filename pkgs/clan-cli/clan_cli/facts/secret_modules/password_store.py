@@ -16,7 +16,13 @@ class SecretStore(SecretStoreBase):
         self.machine = machine
 
     def set(
-        self, service: str, name: str, value: bytes, groups: list[str]
+        self,
+        service: str,
+        name: str,
+        value: bytes,
+        groups: list[str],
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         subprocess.run(
             nix_shell(
@@ -28,7 +34,7 @@ class SecretStore(SecretStoreBase):
         )
         return None  # we manage the files outside of the git repo
 
-    def get(self, service: str, name: str) -> bytes:
+    def get(self, service: str, name: str, *, nix_options: list[str] | None) -> bytes:
         return subprocess.run(
             nix_shell(
                 ["pass"],
@@ -109,7 +115,7 @@ class SecretStore(SecretStoreBase):
 
         return local_hash.decode() != remote_hash
 
-    def upload(self, output_dir: Path) -> None:
+    def upload(self, output_dir: Path, nix_options: list[str] | None) -> None:
         os.umask(0o077)
         for service in self.machine.facts_data:
             for secret in self.machine.facts_data[service]["secret"]:
@@ -118,5 +124,5 @@ class SecretStore(SecretStoreBase):
                 else:
                     # TODO: drop old format soon
                     secret_name = secret
-                (output_dir / secret_name).write_bytes(self.get(service, secret_name))
+                (output_dir / secret_name).write_bytes(self.get(service, secret_name, nix_options=nix_options))
         (output_dir / ".pass_info").write_bytes(self.generate_hash())

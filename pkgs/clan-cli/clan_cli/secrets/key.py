@@ -62,7 +62,7 @@ def update_command(args: argparse.Namespace) -> None:
     commit_files(
         update_secrets(
             flake_dir,
-            age_plugins=load_age_plugins(args.flake)
+            age_plugins=load_age_plugins(args.flake, nix_options=args.option)
             if should_load_age_plugins
             else None,
         ),

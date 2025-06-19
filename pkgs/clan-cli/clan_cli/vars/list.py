@@ -34,26 +34,28 @@ def _get_previous_value(
     machine: Machine,
     generator: Generator,
     prompt: Prompt,
+    *,
+    nix_options: list[str] | None,
 ) -> str | None:
     if not prompt.persist:
         return None
 
     pub_store = machine.public_vars_store
     if pub_store.exists(generator, prompt.name):
-        return pub_store.get(generator, prompt.name).decode()
+        return pub_store.get(generator, prompt.name, nix_options=nix_options ).decode()
     sec_store = machine.secret_vars_store
     if sec_store.exists(generator, prompt.name):
-        return sec_store.get(generator, prompt.name).decode()
+        return sec_store.get(generator, prompt.name, nix_options=nix_options).decode()
     return None
 
 
 @API.register
-def get_generators(base_dir: str, machine_name: str) -> list[Generator]:
+def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] | None ) -> list[Generator]:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
     generators: list[Generator] = machine.vars_generators()
     for generator in generators:
         for prompt in generator.prompts:
-            prompt.previous_value = _get_previous_value(machine, generator, prompt)
+            prompt.previous_value = _get_previous_value(machine, generator, prompt, nix_options=nix_options)
     return generators
 
 
@@ -78,6 +80,7 @@ def set_prompts(
             secret_vars_store=machine.secret_vars_store,
             public_vars_store=machine.public_vars_store,
             prompt_values=update.prompt_values,
+            nix_options=None,
         )
 
 

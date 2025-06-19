@@ -145,7 +145,7 @@ def add_secret_command(args: argparse.Namespace) -> None:
         args.flake.path,
         args.machine,
         sops_secrets_folder(args.flake.path) / args.secret,
-        age_plugins=load_age_plugins(args.flake),
+        age_plugins=load_age_plugins(args.flake, nix_options=args.option),
     )
 
 
@@ -157,7 +157,7 @@ def remove_secret_command(args: argparse.Namespace) -> None:
         args.flake.path,
         args.machine,
         args.secret,
-        age_plugins=load_age_plugins(args.flake),
+        age_plugins=load_age_plugins(args.flake, nix_options=args.option),
     )
 
 

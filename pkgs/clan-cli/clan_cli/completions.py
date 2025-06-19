@@ -50,7 +50,7 @@ def complete_machines(
             else:
                 flake = "."
 
-            inventory = InventoryStore(Flake(str(flake))).read()
+            inventory = InventoryStore(Flake(str(flake))).read(nix_options=None)
             machines.extend(inventory.get("machines", {}).keys())
 
         except subprocess.CalledProcessError:
@@ -306,7 +306,7 @@ def complete_tags(
                 flake = "."
 
             inventory_store = InventoryStore(Flake(str(flake)))
-            inventory = inventory_store.get_readonly_raw()
+            inventory = inventory_store.get_readonly_raw(nix_options=None)
             if "tags" in inventory:
                 tags.extend(inventory["tags"].keys())
 
@@ -321,7 +321,7 @@ def complete_tags(
             else:
                 flake = "."
             inventory_store = InventoryStore(Flake(str(flake)))
-            inventory = inventory_store.get_readonly_raw()
+            inventory = inventory_store.get_readonly_raw(nix_options=None)
             machine_tags_result = inventory.get("machines")
             if machine_tags_result is None:
                 return

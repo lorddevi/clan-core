@@ -29,7 +29,7 @@ class GeneratorUpdate:
 
 
 class StoreBase(ABC):
-    def __init__(self, machine: "machines.Machine") -> None:
+    def __init__(self, machine: "machines.Machine", *, nix_options: list[str] | None) -> None:
         self.machine = machine
 
     @property
@@ -39,7 +39,7 @@ class StoreBase(ABC):
 
     # get a single fact
     @abstractmethod
-    def get(self, generator: "Generator", name: str) -> bytes:
+    def get(self, generator: "Generator", name: str,  *, nix_options: list[str] | None) -> bytes:
         pass
 
     @abstractmethod
@@ -48,6 +48,8 @@ class StoreBase(ABC):
         generator: "Generator",
         var: "Var",
         value: bytes,
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         """
         override this method to implement the actual creation of the file
@@ -66,6 +68,7 @@ class StoreBase(ABC):
         self,
         generator: "Generator | None" = None,
         file_name: str | None = None,
+        *, nix_options: list[str] | None
     ) -> str | None:
         return None
 
@@ -73,6 +76,7 @@ class StoreBase(ABC):
         self,
         generator: "Generator | None" = None,
         file_name: str | None = None,
+        *, nix_options: list[str] | None
     ) -> None:
         return None
 
@@ -97,18 +101,19 @@ class StoreBase(ABC):
         var: "Var",
         value: bytes,
         is_migration: bool = False,
+        *, nix_options: list[str] | None
     ) -> Path | None:
         if self.exists(generator, var.name):
             if self.is_secret_store:
                 old_val = None
                 old_val_str = "********"
             else:
-                old_val = self.get(generator, var.name)
+                old_val = self.get(generator, var.name, nix_options=nix_options)
                 old_val_str = string_repr(old_val)
         else:
             old_val = None
             old_val_str = "<not set>"
-        new_file = self._set(generator, var, value)
+        new_file = self._set(generator, var, value, nix_options=nix_options)
         action_str = "Migrated" if is_migration else "Updated"
         if self.is_secret_store:
             log.info(f"{action_str} secret var {generator.name}/{var.name}\n")
@@ -180,9 +185,9 @@ class StoreBase(ABC):
         return stored_hash == target_hash
 
     @abstractmethod
-    def populate_dir(self, output_dir: Path, phases: list[str]) -> None:
+    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
         pass
 
     @abstractmethod
-    def upload(self, host: Remote, phases: list[str]) -> None:
+    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
         pass

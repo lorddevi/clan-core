@@ -40,13 +40,13 @@ def get_var(base_dir: str, machine_name: str, var_id: str) -> Var:
     raise ClanError(msg)
 
 
-def get_command(machine_name: str, var_id: str, flake: Flake) -> None:
+def get_command(machine_name: str, var_id: str, flake: Flake, *, nix_options:list[str] | None) -> None:
     var = get_var(str(flake.path), machine_name, var_id)
     if not var.exists:
         msg = f"Var {var.id} has not been generated yet"
         raise ClanError(msg)
     if sys.stdout.isatty():
-        sys.stdout.buffer.write(var.value)
+        sys.stdout.buffer.write(var.value(nix_options=nix_options))
     else:
         print(var.printable_value)
 
@@ -58,6 +58,7 @@ def _get_command(
         machine_name=args.machine,
         var_id=args.var_id,
         flake=args.flake,
+        nix_options=args.option,
     )
 
 

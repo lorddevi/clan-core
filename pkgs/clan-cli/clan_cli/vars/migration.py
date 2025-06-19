@@ -57,16 +57,16 @@ def _migrate_file(
     paths = []
 
     if file.secret:
-        old_value = machine.secret_facts_store.get(service_name, fact_name)
+        old_value = machine.secret_facts_store.get(service_name, fact_name, nix_options=None)
         maybe_path = machine.secret_vars_store.set(
-            generator, file, old_value, is_migration=True
+            generator, file, old_value, is_migration=True, nix_options=None
         )
         if maybe_path:
             paths.append(maybe_path)
     else:
         old_value = machine.public_facts_store.get(service_name, fact_name)
         maybe_path = machine.public_vars_store.set(
-            generator, file, old_value, is_migration=True
+            generator, file, old_value, is_migration=True, nix_options=None
         )
         if maybe_path:
             paths.append(maybe_path)

@@ -15,7 +15,7 @@ from .prompt import ask
 log = logging.getLogger(__name__)
 
 
-def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake) -> None:
+def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake, *, nix_options:list[str] | None) -> None:
     if isinstance(machine, str):
         _machine = Machine(name=machine, flake=flake)
     else:
@@ -24,7 +24,7 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake) 
         _var = get_var(str(flake.path), _machine.name, var)
     else:
         _var = var
-    path = _var.set(value)
+    path = _var.set(value,nix_options=nix_options)
     if path:
         commit_files(
             [path],
@@ -33,7 +33,7 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake) 
         )
 
 
-def set_via_stdin(machine_name: str, var_id: str, flake: Flake) -> None:
+def set_via_stdin(machine_name: str, var_id: str, flake: Flake, *, nix_options: list[str] | None) -> None:
     machine = Machine(name=machine_name, flake=flake)
     var = get_var(str(flake.path), machine_name, var_id)
     if sys.stdin.isatty():
@@ -45,11 +45,11 @@ def set_via_stdin(machine_name: str, var_id: str, flake: Flake) -> None:
     else:
         new_value = sys.stdin.buffer.read()
 
-    set_var(machine, var, new_value, flake)
+    set_var(machine, var, new_value, flake, nix_options=nix_options)
 
 
 def _set_command(args: argparse.Namespace) -> None:
-    set_via_stdin(args.machine, args.var_id, args.flake)
+    set_via_stdin(args.machine, args.var_id, args.flake, nix_options=args.option)
 
 
 def register_set_parser(parser: argparse.ArgumentParser) -> None:

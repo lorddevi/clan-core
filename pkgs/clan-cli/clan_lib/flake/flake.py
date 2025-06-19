@@ -604,8 +604,10 @@ class Flake:
         assert isinstance(self._is_local, bool)
         return self._is_local
 
-    def get_input_names(self) -> list[str]:
-        return self.select("inputs", apply="builtins.attrNames")
+    def get_input_names(self, nix_options: list[str] | None) -> list[str]:
+        return self.select(
+            "inputs", apply="builtins.attrNames", nix_options=nix_options
+        )
 
     @property
     def path(self) -> Path:
@@ -807,7 +809,8 @@ class Flake:
     def precache(
         self,
         selectors: list[str],
-        nix_options: list[str] | None = None,
+        *,
+        nix_options: list[str] | None,
     ) -> None:
         """
         Ensures that the specified selectors are cached locally.
@@ -834,7 +837,8 @@ class Flake:
     def select(
         self,
         selector: str,
-        nix_options: list[str] | None = None,
+        *,
+        nix_options: list[str] | None,
         apply: str = "v: v",
     ) -> Any:
         """

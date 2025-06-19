@@ -191,8 +191,10 @@ class Operation(enum.StrEnum):
     UPDATE_KEYS = "updatekeys"
 
 
-def load_age_plugins(flake: Flake) -> list[str]:
-    result = flake.select("clanInternals.?secrets.?age.?plugins")
+def load_age_plugins(flake: Flake, nix_options: list[str] | None) -> list[str]:
+    result = flake.select(
+        "clanInternals.?secrets.?age.?plugins", nix_options=nix_options
+    )
     plugins = result["secrets"]["age"]["plugins"]
     if plugins == {}:
         plugins = []

@@ -388,7 +388,7 @@ def get_command(args: argparse.Namespace) -> None:
     print(
         decrypt_secret(
             sops_secrets_folder(args.flake.path) / args.secret,
-            age_plugins=load_age_plugins(args.flake),
+            age_plugins=load_age_plugins(args.flake, nix_options=args.option),
         ),
         end="",
     )
@@ -415,7 +415,7 @@ def set_command(args: argparse.Namespace) -> None:
         args.user,
         args.machine,
         args.group,
-        age_plugins=load_age_plugins(args.flake),
+        age_plugins=load_age_plugins(args.flake, nix_options=args.option),
     )
 
 

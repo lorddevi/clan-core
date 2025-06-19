@@ -16,10 +16,10 @@ class Flake(Protocol):
     @property
     def path(self) -> Path: ...
 
-    def get_input_names(self) -> list[str]: ...
+    def get_input_names(self, *, nix_options:list[str] | None) -> list[str]: ...
 
 
-def transform_url(template_type: str, identifier: str, flake: Flake) -> tuple[str, str]:
+def transform_url(template_type: str, identifier: str, flake: Flake, *, nix_options:list[str] | None) -> tuple[str, str]:
     """
     Transform a template flake ref by injecting the context (clan|machine|disko) into the url.
     We do this for shorthand notation of URLs.
@@ -88,7 +88,7 @@ def transform_url(template_type: str, identifier: str, flake: Flake) -> tuple[st
         return (flake_ref, f'clanInternals.templates.{template_type}."{selector}"')
 
     input_prefix = ""
-    if flake_ref in flake.get_input_names():
+    if flake_ref in flake.get_input_names(nix_options=nix_options):
         # Interpret the flake reference as an input of the local flake.
         input_prefix = f"inputs.{flake_ref}."
         flake_ref = str(flake.path)

@@ -31,6 +31,8 @@ class CreateOptions:
 def create_machine(
     opts: CreateOptions,
     commit: bool = True,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     """
     Create a new machine in the clan directory.
@@ -64,6 +66,7 @@ def create_machine(
         flake=opts.clan_dir,
         template_ident=opts.template,
         dst_machine_name=machine_name,
+        nix_options=nix_options
     ) as _machine_dir:
         # Write to the inventory if persist is true
         target_host = opts.target_host
@@ -71,7 +74,7 @@ def create_machine(
         new_machine["deploy"] = {"targetHost": target_host}  # type: ignore
 
         inventory_store = InventoryStore(opts.clan_dir)
-        inventory = inventory_store.read()
+        inventory = inventory_store.read(nix_options=nix_options)
 
         if machine_name in inventory.get("machines", {}):
             msg = f"Machine {machine_name} already exists in inventory"
@@ -85,7 +88,7 @@ def create_machine(
             f"machines.{machine_name}",
             new_machine,
         )
-        inventory_store.write(inventory, message=f"machine '{machine_name}'")
+        inventory_store.write(inventory, message=f"machine '{machine_name}'", nix_options=nix_options)
 
         if commit:
             commit_file(
@@ -121,7 +124,7 @@ def create_command(args: argparse.Namespace) -> None:
         machine=machine,
         template=args.template,
     )
-    create_machine(opts)
+    create_machine(opts, nix_options=args.option)
 
 
 def register_create_parser(parser: argparse.ArgumentParser) -> None:

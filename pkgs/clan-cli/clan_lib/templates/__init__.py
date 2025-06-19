@@ -77,7 +77,7 @@ def apply_fallback_structure(attrset: dict[str, Any]) -> ClanAttrset:
     return cast(ClanAttrset, result)
 
 
-def get_clan_nix_attrset(clan_dir: Flake | None = None) -> ClanExports:
+def get_clan_nix_attrset(clan_dir: Flake | None = None, *, nix_options:list[str] | None) -> ClanExports:
     """
     Get the clan nix attrset from a flake, with fallback structure applied.
     Path inside the attrsets have NOT YET been realized in the nix store.
@@ -89,7 +89,7 @@ def get_clan_nix_attrset(clan_dir: Flake | None = None) -> ClanExports:
 
     raw_clan_exports: dict[str, Any] = {"self": {"clan": {}}, "inputs": {"clan": {}}}
 
-    maybe_templates = clan_dir.select("?clan.?templates")
+    maybe_templates = clan_dir.select("?clan.?templates", nix_options=nix_options)
     if "clan" in maybe_templates:
         raw_clan_exports["self"] = maybe_templates["clan"]
     else:
@@ -106,7 +106,7 @@ def get_clan_nix_attrset(clan_dir: Flake | None = None) -> ClanExports:
         # of import statements.
         # This needs to be fixed in clan.select
         # For now always define clan.templates or no clan attribute at all
-        temp = clan_dir.select("inputs.*.?clan.templates")
+        temp = clan_dir.select("inputs.*.?clan.templates", nix_options=nix_options)
 
         # FIXME: We need this because clan.select removes the templates attribute
         # but not the clan and other attributes leading up to templates
@@ -173,13 +173,13 @@ class TemplateList:
 
 
 def list_templates(
-    template_type: TemplateType, clan_dir: Flake | None = None
+    template_type: TemplateType, clan_dir: Flake | None = None, *, nix_options: list[str] | None
 ) -> TemplateList:
     """
     List all templates of a specific type from a flake, without a path attribute.
     As these paths are not yet downloaded into the nix store, and thus cannot be used directly.
     """
-    clan_exports = get_clan_nix_attrset(clan_dir)
+    clan_exports = get_clan_nix_attrset(clan_dir, nix_options=nix_options)
     result = TemplateList()
 
     for template_name, template in clan_exports["self"]["templates"][
@@ -202,6 +202,7 @@ def get_template(
     *,
     input_prio: InputPrio | None = None,
     clan_dir: Flake | None = None,
+    nix_options: list[str] | None,
 ) -> FoundTemplate:
     """
     Find a specific template by name and type within a flake and then ensures it is realized in the nix store.
@@ -229,7 +230,7 @@ def get_template(
     # Initialize variables for the search results
     template: TemplatePath | None = None
     input_name: InputName | None = None
-    clan_exports = get_clan_nix_attrset(clan_dir)
+    clan_exports = get_clan_nix_attrset(clan_dir, nix_options=nix_options)
 
     # Step 1: Check "self" first, if prioritize_self is enabled
     if input_prio.prioritize_self:

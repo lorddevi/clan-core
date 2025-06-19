@@ -110,7 +110,7 @@ def test_simple_read_write(setup_test_files: Path) -> None:
     set_value_by_path(data, "foo", "foo")  # type: ignore
     store.write(data, "test", commit=False)  # type: ignore
     # Default method to access the inventory
-    assert store.read() == {"foo": "foo", "protected": "protected"}
+    assert store.read(nix_options=None) == {"foo": "foo", "protected": "protected"}
 
     # Test the data is actually persisted
     assert store._get_persisted() == {"foo": "foo"}
@@ -125,7 +125,7 @@ def test_simple_read_write(setup_test_files: Path) -> None:
     )
 
     # Test the data is not touched
-    assert store.read() == data
+    assert store.read(nix_options=None) == data
     assert store._get_persisted() == {"foo": "foo"}
 
     # Remove the foo key from the persisted data
@@ -152,30 +152,30 @@ def test_simple_deferred(setup_test_files: Path) -> None:
         _keys=[],  # disable toplevel filtering
     )
 
-    data = store.read()
+    data = store.read(nix_options=None)
     assert data == {"foo": {"a": {}, "b": {}}}
 
     # Create a new "deferredModule" "C"
     set_value_by_path(data, "foo.c", {})
     store.write(data, "test", commit=False)  # type: ignore
 
-    assert store.read() == {"foo": {"a": {}, "b": {}, "c": {}}}
+    assert store.read(nix_options=None) == {"foo": {"a": {}, "b": {}, "c": {}}}
 
     # Remove the "deferredModule" "C"
     delete_by_path(data, "foo.c")  # type: ignore
-    store.write(data, "test", commit=False)
-    assert store.read() == {"foo": {"a": {}, "b": {}}}
+    store.write(data, "test", commit=False, nix_options=None)  # type: ignore
+    assert store.read(nix_options=None) == {"foo": {"a": {}, "b": {}}}
 
     # Write settings into a new "deferredModule" "C" and read them back
     set_value_by_path(data, "foo.c", {"timeout": "1s"})
     store.write(data, "test", commit=False)  # type: ignore
 
-    assert store.read() == {"foo": {"a": {}, "b": {}, "c": {"timeout": "1s"}}}
+    assert store.read(nix_options=None) == {"foo": {"a": {}, "b": {}, "c": {"timeout": "1s"}}}
 
     # Remove the "deferredModle" "C" along with its settings
     delete_by_path(data, "foo.c")  # type: ignore
-    store.write(data, "test", commit=False)
-    assert store.read() == {"foo": {"a": {}, "b": {}}}
+    store.write(data, "test", commit=False, nix_options=None)
+    assert store.read(nix_options=None) == {"foo": {"a": {}, "b": {}}}
 
 
 # TODO: Add this feature. We want it, but its more complex than expected.
@@ -233,33 +233,33 @@ def test_manipulate_list(setup_test_files: Path) -> None:
         _keys=[],  # disable toplevel filtering
     )
 
-    data = store.read()
+    data = store.read(nix_options=None)
 
     # [a, b] are static items in the list
     assert data == {"empty": [], "predefined": ["a", "b"]}
 
     # Add a new item to the list
     set_value_by_path(data, "predefined", ["a", "b", "c"])
-    store.write(data, "test", commit=False)
+    store.write(data, "test", commit=False, nix_options=None)
 
-    assert store.read() == {"empty": [], "predefined": ["c", "a", "b"]}
+    assert store.read(nix_options=None) == {"empty": [], "predefined": ["c", "a", "b"]}
 
     # Remove an item from the list
     set_value_by_path(data, "predefined", ["a", "b"])
-    store.write(data, "test", commit=False)
-    assert store.read() == {"empty": [], "predefined": ["a", "b"]}
+    store.write(data, "test", commit=False, nix_options=None)
+    assert store.read(nix_options=None) == {"empty": [], "predefined": ["a", "b"]}
 
     # Test adding more than one of the same item
     set_value_by_path(data, "empty", ["a", "b", "a"])
 
     with pytest.raises(ClanError) as e:
-        store.write(data, "test", commit=False)
+        store.write(data, "test", commit=False, nix_options=None)
     assert (
         str(e.value)
         == "Key 'empty' contains list duplicates: ['a'] - List values must be unique."
     )
 
-    assert store.read() == {"empty": [], "predefined": ["a", "b"]}
+    assert store.read(nix_options=None) == {"empty": [], "predefined": ["a", "b"]}
 
 
 @pytest.mark.with_core
@@ -278,13 +278,13 @@ def test_static_list_items(setup_test_files: Path) -> None:
         _keys=[],  # disable toplevel filtering
     )
 
-    data = store.read()
+    data = store.read(nix_options=None)
     assert data == {"empty": [], "predefined": ["a", "b"]}
 
     # Removing a nix defined item from the list throws an error
     set_value_by_path(data, "predefined", ["b"])
     with pytest.raises(ClanError) as e:
-        store.write(data, "test", commit=False)
+        store.write(data, "test", commit=False, nix_options=None)
 
     assert (
         str(e.value)

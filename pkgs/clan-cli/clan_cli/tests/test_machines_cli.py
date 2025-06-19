@@ -15,7 +15,7 @@ def test_machine_subcommands(
     capture_output: CaptureOutput,
 ) -> None:
     inventory_store = InventoryStore(Flake(str(test_flake_with_core.path)))
-    inventory = inventory_store.read()
+    inventory = inventory_store.read(nix_options=None)
     assert "machine1" not in inventory.get("machines", {})
 
     cli.run(
@@ -32,7 +32,7 @@ def test_machine_subcommands(
     # Usually this is done by `inventory.write` but we created a separate flake object in the test that now holds stale data
     inventory_store._flake.invalidate_cache()
 
-    inventory = inventory_store.read()
+    inventory = inventory_store.read(nix_options=None)
     persisted_inventory = inventory_store._get_persisted()
     assert "machine1" in inventory.get("machines", {})
 
@@ -52,7 +52,7 @@ def test_machine_subcommands(
     # See comment above
     inventory_store._flake.invalidate_cache()
 
-    inventory_2: dict = dict(inventory_store.read())
+    inventory_2: dict = dict(inventory_store.read(nix_options=None))
     assert "machine1" not in inventory_2["machines"]
 
     persisted_inventory = inventory_store._get_persisted()

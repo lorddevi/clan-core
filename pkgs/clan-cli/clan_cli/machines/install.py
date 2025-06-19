@@ -49,12 +49,12 @@ class InstallOptions:
 
 
 @API.register
-def install_machine(opts: InstallOptions, target_host: Remote) -> None:
+def install_machine(opts: InstallOptions, target_host: Remote, nix_options: list[str] | None) -> None:
     machine = opts.machine
 
     machine.debug(f"installing {machine.name}")
 
-    generate_facts([machine])
+    generate_facts([machine], nix_options=nix_options)
     generate_vars([machine])
 
     with (
@@ -64,15 +64,15 @@ def install_machine(opts: InstallOptions, target_host: Remote) -> None:
         activation_secrets = base_directory / "activation_secrets"
         upload_dir = activation_secrets / machine.secrets_upload_directory.lstrip("/")
         upload_dir.mkdir(parents=True)
-        machine.secret_facts_store.upload(upload_dir)
+        machine.secret_facts_store.upload(upload_dir, nix_options=nix_options)
         machine.secret_vars_store.populate_dir(
-            upload_dir, phases=["activation", "users", "services"]
+            upload_dir, phases=["activation", "users", "services"], nix_options=nix_options
         )
 
         partitioning_secrets = base_directory / "partitioning_secrets"
         partitioning_secrets.mkdir(parents=True)
         machine.secret_vars_store.populate_dir(
-            partitioning_secrets, phases=["partitioning"]
+            partitioning_secrets, phases=["partitioning"], nix_options=nix_options
         )
 
         if opts.password:
@@ -181,7 +181,7 @@ def install_command(args: argparse.Namespace) -> None:
         else:
             password = None
 
-        machine = Machine(name=args.machine, flake=args.flake, nix_options=args.option)
+        machine = Machine(name=args.machine, flake=args.flake)
         host_key_check = (
             HostKeyCheck.from_str(args.host_key_check)
             if args.host_key_check
@@ -222,6 +222,7 @@ def install_command(args: argparse.Namespace) -> None:
                 use_tor=use_tor,
             ),
             target_host=target_host,
+            nix_options=args.option,
         )
     except KeyboardInterrupt:
         log.warning("Interrupted by user")

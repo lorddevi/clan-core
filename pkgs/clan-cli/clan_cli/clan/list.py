@@ -7,7 +7,7 @@ log = logging.getLogger(__name__)
 
 
 def list_command(args: argparse.Namespace) -> None:
-    template_list = list_templates("clan", args.flake)
+    template_list = list_templates("clan", args.flake, nix_options=args.option)
 
     print("Available local templates:")
     for name, template in template_list.self.items():

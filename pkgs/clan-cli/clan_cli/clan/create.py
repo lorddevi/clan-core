@@ -75,7 +75,8 @@ def register_create_parser(parser: argparse.ArgumentParser) -> None:
                 setup_git=not args.no_git,
                 src_flake=args.flake,
                 update_clan=not args.no_update,
-            )
+            ),
+            nix_options=args.option,
         )
 
     parser.set_defaults(func=create_flake_command)

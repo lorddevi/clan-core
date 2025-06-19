@@ -27,7 +27,7 @@ from clan_lib.machines.machines import Machine as MachineMachine
 @pytest.mark.with_core
 def test_list_modules(test_flake_with_core: FlakeForTest) -> None:
     base_path = test_flake_with_core.path
-    modules_info = list_modules(str(base_path))
+    modules_info = list_modules(str(base_path), nix_options=None)
 
     assert "localModules" in modules_info
     assert "modulesPerSource" in modules_info
@@ -61,7 +61,7 @@ def test_add_module_to_inventory(
             machine=Machine(name="machine1", tags=[], deploy=MachineDeploy()),
         )
 
-        create_machine(opts)
+        create_machine(opts, nix_options=None)
         (
             test_flake_with_core.path / "machines" / "machine1" / "facter.json"
         ).write_text(
@@ -75,7 +75,7 @@ def test_add_module_to_inventory(
         subprocess.run(["git", "add", "."], cwd=test_flake_with_core.path, check=True)
 
         inventory_store = InventoryStore(Flake(str(test_flake_with_core.path)))
-        inventory = inventory_store.read()
+        inventory = inventory_store.read( nix_options=None)
 
         set_value_by_path(
             inventory,
@@ -97,6 +97,7 @@ def test_add_module_to_inventory(
             inventory,
             message="Add borgbackup service",
             commit=False,
+            nix_options=None,
         )
 
         # cmd = ["facts", "generate", "--flake", str(test_flake_with_core.path), "machine1"]
@@ -123,7 +124,7 @@ def test_add_module_to_inventory(
 
         assert generator
 
-        ssh_key = machine.public_vars_store.get(generator, "borgbackup.ssh.pub")
+        ssh_key = machine.public_vars_store.get(generator, "borgbackup.ssh.pub", nix_options=None)
 
         cmd = nix_eval(
             [

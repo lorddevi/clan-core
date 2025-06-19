@@ -13,7 +13,7 @@ from . import SecretStoreBase
 
 
 class SecretStore(SecretStoreBase):
-    def __init__(self, machine: Machine) -> None:
+    def __init__(self, machine: Machine, *, nix_options: list[str] | None) -> None:
         self.machine = machine
 
         # no need to generate keys if we don't manage secrets
@@ -32,12 +32,18 @@ class SecretStore(SecretStoreBase):
             / f"{self.machine.name}-age.key",
             priv_key,
             add_groups=self.machine.deployment["sops"]["defaultGroups"],
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         add_machine(self.machine.flake_dir, self.machine.name, pub_key, False)
 
     def set(
-        self, service: str, name: str, value: bytes, groups: list[str]
+        self,
+        service: str,
+        name: str,
+        value: bytes,
+        groups: list[str],
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         path = (
             sops_secrets_folder(self.machine.flake_dir) / f"{self.machine.name}-{name}"
@@ -48,14 +54,14 @@ class SecretStore(SecretStoreBase):
             value,
             add_machines=[self.machine.name],
             add_groups=groups,
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         return path
 
-    def get(self, service: str, name: str) -> bytes:
+    def get(self, service: str, name: str, *, nix_options: list[str] | None) -> bytes:
         return decrypt_secret(
             sops_secrets_folder(self.machine.flake_dir) / f"{self.machine.name}-{name}",
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         ).encode("utf-8")
 
     def exists(self, service: str, name: str) -> bool:
@@ -68,5 +74,5 @@ class SecretStore(SecretStoreBase):
         return False
 
     # We rely now on the vars backend to upload the age key
-    def upload(self, output_dir: Path) -> None:
+    def upload(self, output_dir: Path, * , nix_options: list[str] | None) -> None:
         pass

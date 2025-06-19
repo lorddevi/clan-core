@@ -57,7 +57,7 @@ class Generator:
     @cached_property
     def exists(self) -> bool:
         assert self._machine is not None
-        return check_vars(self._machine, generator_name=self.name)
+        return check_vars(self._machine, generator_name=self.name, nix_options=None)
 
     @classmethod
     def from_json(cls: type["Generator"], data: dict[str, Any]) -> "Generator":
@@ -73,14 +73,16 @@ class Generator:
     def final_script(self) -> Path:
         assert self._machine is not None
         final_script = self._machine.build_nix(
-            f'config.clan.core.vars.generators."{self.name}".finalScript'
+            f'config.clan.core.vars.generators."{self.name}".finalScript',
+            nix_options=None,
         )
         return final_script
 
     def validation(self) -> str | None:
         assert self._machine is not None
         return self._machine.eval_nix(
-            f'config.clan.core.vars.generators."{self.name}".validationHash'
+            f'config.clan.core.vars.generators."{self.name}".validationHash',
+            nix_options=None,
         )
 
 
@@ -142,11 +144,11 @@ def decrypt_dependencies(
         for file in dep_files:
             if file.secret:
                 decrypted_dependencies[generator_name][file.name] = (
-                    secret_vars_store.get(dep_generator, file.name)
+                    secret_vars_store.get(dep_generator, file.name, nix_options=None)
                 )
             else:
                 decrypted_dependencies[generator_name][file.name] = (
-                    public_vars_store.get(dep_generator, file.name)
+                    public_vars_store.get(dep_generator, file.name, nix_options=None)
                 )
     return decrypted_dependencies
 
@@ -177,6 +179,8 @@ def execute_generator(
     public_vars_store: StoreBase,
     prompt_values: dict[str, str],
     no_sandbox: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     if not isinstance(machine.flake, Path):
         msg = f"flake is not a Path: {machine.flake}"
@@ -253,6 +257,7 @@ def execute_generator(
                     generator,
                     file,
                     secret_file.read_bytes(),
+                    nix_options=nix_options,
                 )
                 secret_changed = True
             else:
@@ -260,6 +265,7 @@ def execute_generator(
                     generator,
                     file,
                     secret_file.read_bytes(),
+                    nix_options=nix_options,
                 )
                 public_changed = True
             if file_path:
@@ -319,16 +325,18 @@ def _get_previous_value(
     machine: "Machine",
     generator: Generator,
     prompt: Prompt,
+    *,
+    nix_options: list[str] | None,
 ) -> str | None:
     if not prompt.persist:
         return None
 
     pub_store = machine.public_vars_store
     if pub_store.exists(generator, prompt.name):
-        return pub_store.get(generator, prompt.name).decode()
+        return pub_store.get(generator, prompt.name, nix_options=nix_options).decode()
     sec_store = machine.secret_vars_store
     if sec_store.exists(generator, prompt.name):
-        return sec_store.get(generator, prompt.name).decode()
+        return sec_store.get(generator, prompt.name, nix_options=nix_options).decode()
     return None
 
 
@@ -337,6 +345,8 @@ def get_closure(
     generator_name: str | None,
     full_closure: bool,
     include_previous_values: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> list[Generator]:
     from . import graph
 
@@ -364,7 +374,7 @@ def get_closure(
     if include_previous_values:
         for generator in result_closure:
             for prompt in generator.prompts:
-                prompt.previous_value = _get_previous_value(machine, generator, prompt)
+                prompt.previous_value = _get_previous_value(machine, generator, prompt, nix_options=nix_options)
 
     return result_closure
 
@@ -375,6 +385,8 @@ def get_generators_closure(
     base_dir: Path,
     full_closure: bool = False,
     include_previous_values: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> list[Generator]:
     from clan_lib.machines.machines import Machine
 
@@ -383,6 +395,7 @@ def get_generators_closure(
         generator_name=None,
         full_closure=full_closure,
         include_previous_values=include_previous_values,
+        nix_options=nix_options,
     )
 
 
@@ -391,6 +404,8 @@ def _generate_vars_for_machine(
     generators: list[Generator],
     all_prompt_values: dict[str, dict[str, str]],
     no_sandbox: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     for generator in generators:
         if check_can_migrate(machine, generator):
@@ -403,6 +418,7 @@ def _generate_vars_for_machine(
                 public_vars_store=machine.public_vars_store,
                 prompt_values=all_prompt_values.get(generator.name, {}),
                 no_sandbox=no_sandbox,
+                nix_options=nix_options,
             )
     return True
 
@@ -414,6 +430,8 @@ def generate_vars_for_machine(
     all_prompt_values: dict[str, dict[str, str]],
     base_dir: Path,
     no_sandbox: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     from clan_lib.machines.machines import Machine
 
@@ -426,6 +444,7 @@ def generate_vars_for_machine(
         generators=generators_,
         all_prompt_values=all_prompt_values,
         no_sandbox=no_sandbox,
+        nix_options=nix_options,
     )
 
 
@@ -435,6 +454,8 @@ def generate_vars_for_machine_interactive(
     regenerate: bool,
     no_sandbox: bool = False,
     fake_prompts: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     _generator = None
     if generator_name:
@@ -443,8 +464,8 @@ def generate_vars_for_machine_interactive(
                 _generator = generator
                 break
 
-    pub_healtcheck_msg = machine.public_vars_store.health_check(_generator)
-    sec_healtcheck_msg = machine.secret_vars_store.health_check(_generator)
+    pub_healtcheck_msg = machine.public_vars_store.health_check(_generator, nix_options=None)
+    sec_healtcheck_msg = machine.secret_vars_store.health_check(_generator, nix_options=None)
 
     if pub_healtcheck_msg or sec_healtcheck_msg:
         msg = f"Health check failed for machine {machine.name}:\n"
@@ -454,7 +475,7 @@ def generate_vars_for_machine_interactive(
             msg += f"Secret vars store: {sec_healtcheck_msg}"
         raise ClanError(msg)
 
-    generators = get_closure(machine, generator_name, regenerate)
+    generators = get_closure(machine, generator_name, regenerate, nix_options=nix_options)
     if len(generators) == 0:
         return False
     all_prompt_values = {}
@@ -468,6 +489,7 @@ def generate_vars_for_machine_interactive(
         generators,
         all_prompt_values,
         no_sandbox=no_sandbox,
+        nix_options=None,
     )
 
 
@@ -488,6 +510,7 @@ def generate_vars(
                 regenerate,
                 no_sandbox=no_sandbox,
                 fake_prompts=fake_prompts,
+                nix_options=None,
             )
         except Exception as exc:
             errors += [(machine, exc)]

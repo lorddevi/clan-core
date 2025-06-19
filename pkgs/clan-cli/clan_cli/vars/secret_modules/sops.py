@@ -48,7 +48,7 @@ class SecretStore(StoreBase):
     def is_secret_store(self) -> bool:
         return True
 
-    def __init__(self, machine: Machine) -> None:
+    def __init__(self, machine: Machine, *, nix_options: list[str] | None) -> None:
         self.machine = machine
 
         # no need to generate keys if we don't manage secrets
@@ -72,7 +72,7 @@ class SecretStore(StoreBase):
             / f"{self.machine.name}-age.key",
             priv_key,
             add_groups=self.machine.deployment["sops"]["defaultGroups"],
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         add_machine(self.machine.flake_dir, self.machine.name, pub_key, False)
 
@@ -103,7 +103,7 @@ class SecretStore(StoreBase):
 
     @override
     def health_check(
-        self, generator: Generator | None = None, file_name: str | None = None
+        self, generator: Generator | None = None, file_name: str | None = None, *, nix_options: list[str] | None
     ) -> str | None:
         """
         Apply local updates to secrets like re-encrypting with missing keys
@@ -126,7 +126,7 @@ class SecretStore(StoreBase):
                         continue
                 if file.secret and self.exists(generator, file.name):
                     if file.deploy:
-                        self.ensure_machine_has_access(generator, file.name)
+                        self.ensure_machine_has_access(generator, file.name, nix_options=None)
                     needs_update, msg = self.needs_fix(generator, file.name)
                     if needs_update:
                         outdated.append((generator.name, file.name, msg))
@@ -148,6 +148,8 @@ class SecretStore(StoreBase):
         generator: Generator,
         var: Var,
         value: bytes,
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         secret_folder = self.secret_path(generator, var.name)
         # create directory if it doesn't exist
@@ -160,14 +162,14 @@ class SecretStore(StoreBase):
             add_machines=[self.machine.name] if var.deploy else [],
             add_groups=self.machine.deployment["sops"]["defaultGroups"],
             git_commit=False,
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         return secret_folder
 
-    def get(self, generator: Generator, name: str) -> bytes:
+    def get(self, generator: Generator, name: str, *, nix_options: list[str] | None) -> bytes:
         return decrypt_secret(
             self.secret_path(generator, name),
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         ).encode("utf-8")
 
     def delete(self, generator: "Generator", name: str) -> Iterable[Path]:
@@ -183,7 +185,7 @@ class SecretStore(StoreBase):
         shutil.rmtree(store_folder)
         return [store_folder]
 
-    def populate_dir(self, output_dir: Path, phases: list[str]) -> None:
+    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
         vars_generators = self.machine.vars_generators()
         if "users" in phases or "services" in phases:
             key_name = f"{self.machine.name}-age.key"
@@ -192,7 +194,7 @@ class SecretStore(StoreBase):
                 return
             key = decrypt_secret(
                 sops_secrets_folder(self.machine.flake_dir) / key_name,
-                age_plugins=load_age_plugins(self.machine.flake),
+                age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
             )
             (output_dir / "key.txt").touch(mode=0o600)
             (output_dir / "key.txt").write_text(key)
@@ -210,7 +212,7 @@ class SecretStore(StoreBase):
                         )
                         # chmod after in case it doesn't have u+w
                         target_path.touch(mode=0o600)
-                        target_path.write_bytes(self.get(generator, file.name))
+                        target_path.write_bytes(self.get(generator, file.name, nix_options=nix_options))
                         target_path.chmod(file.mode)
 
         if "partitioning" in phases:
@@ -224,24 +226,24 @@ class SecretStore(StoreBase):
                         )
                         # chmod after in case it doesn't have u+w
                         target_path.touch(mode=0o600)
-                        target_path.write_bytes(self.get(generator, file.name))
+                        target_path.write_bytes(self.get(generator, file.name, nix_options=nix_options))
                         target_path.chmod(file.mode)
 
     @override
-    def upload(self, host: Remote, phases: list[str]) -> None:
+    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
         if "partitioning" in phases:
             msg = "Cannot upload partitioning secrets"
             raise NotImplementedError(msg)
         with TemporaryDirectory(prefix="sops-upload-") as _tempdir:
             sops_upload_dir = Path(_tempdir).resolve()
-            self.populate_dir(sops_upload_dir, phases)
+            self.populate_dir(sops_upload_dir, phases, nix_options=nix_options)
             upload(host, sops_upload_dir, Path("/var/lib/sops-nix"))
 
     def exists(self, generator: Generator, name: str) -> bool:
         secret_folder = self.secret_path(generator, name)
         return (secret_folder / "secret").exists()
 
-    def ensure_machine_has_access(self, generator: Generator, name: str) -> None:
+    def ensure_machine_has_access(self, generator: Generator, name: str, nix_options: list[str] | None) -> None:
         if self.machine_has_access(generator, name):
             return
         secret_folder = self.secret_path(generator, name)
@@ -249,7 +251,7 @@ class SecretStore(StoreBase):
             self.machine.flake_dir,
             self.machine.name,
             secret_folder,
-            age_plugins=load_age_plugins(self.machine.flake),
+            age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
 
     def collect_keys_for_secret(self, path: Path) -> set[sops.SopsKey]:
@@ -290,7 +292,7 @@ class SecretStore(StoreBase):
 
     @override
     def fix(
-        self, generator: Generator | None = None, file_name: str | None = None
+        self, generator: Generator | None = None, file_name: str | None = None, *, nix_options: list[str] | None
     ) -> None:
         from clan_cli.secrets.secrets import update_keys
 
@@ -312,7 +314,7 @@ class SecretStore(StoreBase):
 
                 secret_path = self.secret_path(generator, file.name)
 
-                age_plugins = load_age_plugins(self.machine.flake)
+                age_plugins = load_age_plugins(self.machine.flake, nix_options=nix_options)
 
                 for group in self.machine.deployment["sops"]["defaultGroups"]:
                     allow_member(

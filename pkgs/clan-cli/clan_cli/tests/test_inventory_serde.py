@@ -45,7 +45,7 @@ def test_inventory_deserialize_variants(
     inventory_store = InventoryStore(Flake(str(test_flake_with_core.path)))
 
     # Cast the inventory to a dict for the following assertions
-    inventory = cast(dict[str, Any], inventory_store.read())
+    inventory = cast(dict[str, Any], inventory_store.read(nix_options=None))
 
     # Check that the inventory is a dict
     assert isinstance(inventory, dict)

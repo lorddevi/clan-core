@@ -111,7 +111,11 @@ def upload_sources(machine: Machine, ssh: Remote) -> str:
 
 @API.register
 def deploy_machine(
-    machine: Machine, target_host: Remote, build_host: Remote | None
+    machine: Machine,
+    target_host: Remote,
+    build_host: Remote | None,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     with ExitStack() as stack:
         target_host = stack.enter_context(target_host.ssh_control_master())
@@ -123,13 +127,16 @@ def deploy_machine(
 
         sudo_host = stack.enter_context(target_host.become_root())
 
-        generate_facts([machine], service=None, regenerate=False)
+        generate_facts([machine], service=None, regenerate=False, nix_options=nix_options)
         generate_vars([machine], generator_name=None, regenerate=False)
 
-        upload_secrets(machine, sudo_host)
-        upload_secret_vars(machine, sudo_host)
+        upload_secrets(machine, sudo_host, nix_options=nix_options)
+        upload_secret_vars(machine, sudo_host, nix_options=nix_options)
 
         path = upload_sources(machine, sudo_host)
+
+        if nix_options is None:
+            nix_options = []
 
         nix_options = [
             "--show-trace",
@@ -140,7 +147,7 @@ def deploy_machine(
             "accept-flake-config",
             "true",
             "-L",
-            *machine.nix_options,
+            *nix_options,
             "--flake",
             f"{path}#{machine.name}",
         ]
@@ -219,9 +226,7 @@ def update_command(args: argparse.Namespace) -> None:
         )
 
         for machine_name in selected_machines:
-            machine = Machine(
-                name=machine_name, flake=args.flake, nix_options=args.option
-            )
+            machine = Machine(name=machine_name, flake=args.flake)
             machines.append(machine)
 
         if args.target_host is not None and len(machines) > 1:
@@ -290,6 +295,7 @@ def update_command(args: argparse.Namespace) -> None:
                         machine=machine,
                         target_host=target_host,
                         build_host=machine.build_host(),
+                        nix_options=args.option,
                     )
                 runtime.join_all()
                 runtime.check_all()

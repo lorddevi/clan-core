@@ -33,7 +33,9 @@ class SecretStore(StoreBase):
 
     @property
     def _store_backend(self) -> str:
-        backend = self.machine.eval_nix("config.clan.core.vars.settings.passBackend")
+        backend = self.machine.eval_nix(
+            "config.clan.core.vars.settings.passBackend", nix_options=None
+        )
         return backend
 
     @property
@@ -58,12 +60,14 @@ class SecretStore(StoreBase):
         generator: Generator,
         var: Var,
         value: bytes,
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         pass_call = ["insert", "-m", str(self.entry_dir(generator, var.name))]
         self._run_pass(*pass_call, options=RunOpts(input=value, check=True))
         return None  # we manage the files outside of the git repo
 
-    def get(self, generator: Generator, name: str) -> bytes:
+    def get(self, generator: Generator, name: str, *, nix_options: list[str] | None) -> bytes:
         pass_name = str(self.entry_dir(generator, name))
         return self._run_pass("show", pass_name).stdout.encode()
 
@@ -164,7 +168,7 @@ class SecretStore(StoreBase):
 
         return local_hash.decode() != remote_hash
 
-    def populate_dir(self, output_dir: Path, phases: list[str]) -> None:
+    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
         vars_generators = self.machine.vars_generators()
         if "users" in phases:
             with tarfile.open(
@@ -178,7 +182,7 @@ class SecretStore(StoreBase):
                         if not file.secret:
                             continue
                         tar_file = tarfile.TarInfo(name=f"{generator.name}/{file.name}")
-                        content = self.get(generator, file.name)
+                        content = self.get(generator, file.name, nix_options=nix_options)
                         tar_file.size = len(content)
                         tar_file.mode = file.mode
                         user_tar.addfile(tarinfo=tar_file, fileobj=io.BytesIO(content))
@@ -199,7 +203,7 @@ class SecretStore(StoreBase):
                             tar.addfile(tarinfo=tar_dir)
                             dir_exists = True
                         tar_file = tarfile.TarInfo(name=f"{generator.name}/{file.name}")
-                        content = self.get(generator, file.name)
+                        content = self.get(generator, file.name, nix_options=nix_options)
                         tar_file.size = len(content)
                         tar_file.mode = file.mode
                         tar_file.uname = file.owner
@@ -213,7 +217,7 @@ class SecretStore(StoreBase):
                             output_dir / "activation" / generator.name / file.name
                         )
                         out_file.parent.mkdir(parents=True, exist_ok=True)
-                        out_file.write_bytes(self.get(generator, file.name))
+                        out_file.write_bytes(self.get(generator, file.name, nix_options=nix_options))
         if "partitioning" in phases:
             for generator in vars_generators:
                 for file in generator.files:
@@ -222,11 +226,11 @@ class SecretStore(StoreBase):
                             output_dir / "partitioning" / generator.name / file.name
                         )
                         out_file.parent.mkdir(parents=True, exist_ok=True)
-                        out_file.write_bytes(self.get(generator, file.name))
+                        out_file.write_bytes(self.get(generator, file.name, nix_options=nix_options))
 
         (output_dir / f".{self._store_backend}_info").write_bytes(self.generate_hash())
 
-    def upload(self, host: Remote, phases: list[str]) -> None:
+    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
         if "partitioning" in phases:
             msg = "Cannot upload partitioning secrets"
             raise NotImplementedError(msg)
@@ -235,7 +239,7 @@ class SecretStore(StoreBase):
             return
         with TemporaryDirectory(prefix="vars-upload-") as _tempdir:
             pass_dir = Path(_tempdir).resolve()
-            self.populate_dir(pass_dir, phases)
+            self.populate_dir(pass_dir, phases, nix_options=nix_options)
             upload_dir = Path(
                 self.machine.deployment["password-store"]["secretLocation"]
             )

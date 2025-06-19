@@ -160,13 +160,13 @@ class ModuleLists(TypedDict):
 
 
 @API.register
-def list_modules(base_path: str) -> ModuleLists:
+def list_modules(base_path: str, *, nix_options:list[str] | None) -> ModuleLists:
     """
     Show information about a module
     """
     flake = Flake(base_path)
     modules = flake.select(
-        "clanInternals.inventoryClass.{?modulesPerSource,?localModules}"
+        "clanInternals.inventoryClass.{?modulesPerSource,?localModules}", nix_options=nix_options
     )
     print("Modules found:", modules)
 

@@ -89,7 +89,8 @@ class FlakeInterface(Protocol):
     def select(
         self,
         selector: str,
-        nix_options: list[str] | None = None,
+        *,
+        nix_options: list[str] | None,
     ) -> Any: ...
 
     def invalidate_cache(self) -> None: ...
@@ -140,7 +141,7 @@ class InventoryStore:
 
         self._keys = _keys
 
-    def _load_merged_inventory(self) -> InventorySnapshot:
+    def _load_merged_inventory(self, *, nix_options: list[str] | None) -> InventorySnapshot:
         """
         Loads the evaluated inventory.
         After all merge operations with eventual nix code in buildClan.
@@ -151,7 +152,7 @@ class InventoryStore:
         - Contains all machines
         - and more
         """
-        raw_value = self.get_readonly_raw()
+        raw_value = self.get_readonly_raw(nix_options=nix_options)
         if self._keys:
             filtered = cast(
                 InventorySnapshot,
@@ -163,8 +164,8 @@ class InventoryStore:
 
         return sanitized
 
-    def get_readonly_raw(self) -> Inventory:
-        return self._flake.select("clanInternals.inventoryClass.inventory")
+    def get_readonly_raw(self, *, nix_options: list[str] | None) -> Inventory:
+        return self._flake.select("clanInternals.inventoryClass.inventory", nix_options=nix_options)
 
     def _get_persisted(self) -> InventorySnapshot:
         """
@@ -186,7 +187,7 @@ class InventoryStore:
 
         return inventory
 
-    def _get_inventory_current_priority(self) -> dict:
+    def _get_inventory_current_priority(self, *, nix_options: list[str] | None) -> dict:
         """
         Returns the current priority of the inventory values
 
@@ -204,18 +205,18 @@ class InventoryStore:
             };
         }
         """
-        return self._flake.select("clanInternals.inventoryClass.introspection")
+        return self._flake.select("clanInternals.inventoryClass.introspection", nix_options=nix_options)
 
-    def _write_info(self) -> WriteInfo:
+    def _write_info(self,  *, nix_options: list[str] | None) -> WriteInfo:
         """
         Get the paths of the writeable keys in the inventory
 
         Load the inventory and determine the writeable keys
         Performs 2 nix evaluations to get the current priority and the inventory
         """
-        current_priority = self._get_inventory_current_priority()
+        current_priority = self._get_inventory_current_priority(nix_options=nix_options)
 
-        data_eval: InventorySnapshot = self._load_merged_inventory()
+        data_eval: InventorySnapshot = self._load_merged_inventory(nix_options=nix_options)
         data_disk: InventorySnapshot = self._get_persisted()
 
         writeables = determine_writeability(
@@ -224,14 +225,14 @@ class InventoryStore:
 
         return WriteInfo(writeables, data_eval, data_disk)
 
-    def read(self) -> InventorySnapshot:
+    def read(self, *, nix_options: list[str] | None) -> InventorySnapshot:
         """
         Accessor to the merged inventory
 
         Side Effects:
             Runs 'nix eval' through the '_flake' member of this class
         """
-        return self._load_merged_inventory()
+        return self._load_merged_inventory(nix_options=nix_options)
 
     def delete(self, delete_set: set[str], commit: bool = True) -> None:
         """
@@ -253,14 +254,14 @@ class InventoryStore:
             )
 
     def write(
-        self, update: InventorySnapshot, message: str, commit: bool = True
+        self, update: InventorySnapshot, message: str, commit: bool = True, *, nix_options: list[str] | None
     ) -> None:
         """
         Write the inventory to the flake directory
         and commit it to git with the given message
         """
 
-        write_info = self._write_info()
+        write_info = self._write_info(nix_options=nix_options)
         patchset, delete_set = calc_patches(
             dict(write_info.data_disk),
             dict(update),

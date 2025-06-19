@@ -50,12 +50,10 @@ def facts_to_nixos_config(facts: dict[str, dict[str, bytes]]) -> dict:
 
 # TODO move this to the Machines class
 def build_vm(
-    machine: Machine, tmpdir: Path, nix_options: list[str] | None = None
+    machine: Machine, tmpdir: Path, nix_options: list[str] | None
 ) -> dict[str, str]:
-    # TODO pass prompt here for the GTK gui
-    if nix_options is None:
-        nix_options = []
-    secrets_dir = get_secrets(machine, tmpdir)
+
+    secrets_dir = get_secrets(machine, tmpdir, nix_options=nix_options)
 
     public_facts = machine.public_facts_store.get_all()
 
@@ -77,15 +75,16 @@ def build_vm(
 def get_secrets(
     machine: Machine,
     tmpdir: Path,
+    nix_options: list[str] | None,
 ) -> Path:
     secrets_dir = tmpdir / "secrets"
     secrets_dir.mkdir(parents=True, exist_ok=True)
 
-    generate_facts([machine])
+    generate_facts([machine], nix_options=nix_options)
     generate_vars([machine])
 
-    machine.secret_facts_store.upload(secrets_dir)
-    populate_secret_vars(machine, secrets_dir)
+    machine.secret_facts_store.upload(secrets_dir, nix_options=nix_options)
+    populate_secret_vars(machine, secrets_dir, nix_options=nix_options)
     return secrets_dir
 
 

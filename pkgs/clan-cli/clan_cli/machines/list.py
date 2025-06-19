@@ -25,7 +25,7 @@ def list_full_machines(
     """
     Like `list_machines`, but returns a full 'machine' instance for each machine.
     """
-    machines = list_machines(flake)
+    machines = list_machines(flake, nix_options=nix_options)
 
     res: dict[str, Machine] = {}
 
@@ -39,17 +39,13 @@ def list_full_machines(
             msg = "InternalError: Machine name is required. But got a machine without a name."
             raise ClanError(msg)
 
-        machine = Machine(
-            name=name,
-            flake=flake,
-            nix_options=nix_options,
-        )
+        machine = Machine(name=name, flake=flake)
         res[machine.name] = machine
 
     return res
 
 
-def query_machines_by_tags(flake: Flake, tags: list[str]) -> dict[str, Machine]:
+def query_machines_by_tags(flake: Flake, tags: list[str], *, nix_options:list[str] | None) -> dict[str, Machine]:
     """
     Query machines by their respective tags, if multiple tags are specified
     then only machines that have those respective tags specified will be listed.
@@ -59,7 +55,7 @@ def query_machines_by_tags(flake: Flake, tags: list[str]) -> dict[str, Machine]:
 
     filtered_machines = {}
     for machine in machines.values():
-        inv_machine = get_machine(machine.flake, machine.name)
+        inv_machine = get_machine(machine.flake, machine.name, nix_options=nix_options)
         machine_tags = inv_machine.get("tags", [])
         if all(tag in machine_tags for tag in tags):
             filtered_machines[machine.name] = machine
@@ -86,8 +82,8 @@ def extract_header(c: str) -> str:
 
 
 @API.register
-def get_machine_details(machine: Machine) -> MachineDetails:
-    machine_inv = get_machine(machine.flake, machine.name)
+def get_machine_details(machine: Machine, *, nix_options:list[str] | None) -> MachineDetails:
+    machine_inv = get_machine(machine.flake, machine.name, nix_options=nix_options)
     hw_config = HardwareConfig.detect_type(machine)
 
     machine_dir = specific_machine_dir(machine)
@@ -112,7 +108,7 @@ def list_command(args: argparse.Namespace) -> None:
     flake: Flake = args.flake
 
     if args.tags:
-        for name in query_machines_by_tags(flake, args.tags):
+        for name in query_machines_by_tags(flake, args.tags, nix_options=args.option):
             print(name)
     else:
         for name in list_full_machines(flake):

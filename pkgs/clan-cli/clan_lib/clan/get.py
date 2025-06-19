@@ -11,7 +11,7 @@ def show_clan_meta(flake: Flake) -> Meta:
         msg = f"Path {flake} does not exist"
         raise ClanError(msg, description="clan directory does not exist")
     inventory_store = InventoryStore(flake)
-    inventory = inventory_store.read()
+    inventory = inventory_store.read( nix_options=None)
 
     meta = inventory.get("meta")
     if not meta:

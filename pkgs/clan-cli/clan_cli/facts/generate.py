@@ -76,6 +76,8 @@ def generate_service_facts(
     public_facts_store: FactStoreBase,
     tmpdir: Path,
     prompt: Callable[[str, str], str],
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     service_dir = tmpdir / service
     # check if all secrets exist and generate them if at least one is missing
@@ -125,7 +127,11 @@ def generate_service_facts(
             msg += generator
             raise ClanError(msg)
         secret_path = secret_facts_store.set(
-            service, secret_name, secret_file.read_bytes(), groups
+            service,
+            secret_name,
+            secret_file.read_bytes(),
+            groups,
+            nix_options=nix_options,
         )
         if secret_path:
             files_to_commit.append(secret_path)
@@ -159,6 +165,8 @@ def _generate_facts_for_machine(
     regenerate: bool,
     tmpdir: Path,
     prompt: Callable[[str, str], str] = prompt_func,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     local_temp = tmpdir / machine.name
     local_temp.mkdir()
@@ -184,6 +192,7 @@ def _generate_facts_for_machine(
             public_facts_store=machine.public_facts_store,
             tmpdir=local_temp,
             prompt=prompt,
+            nix_options=nix_options,
         )
     if machine_updated:
         # flush caches to make sure the new secrets are available in evaluation
@@ -196,6 +205,8 @@ def generate_facts(
     service: str | None = None,
     regenerate: bool = False,
     prompt: Callable[[str, str], str] = prompt_func,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     was_regenerated = False
     with TemporaryDirectory(prefix="facts-generate-") as _tmpdir:
@@ -205,7 +216,12 @@ def generate_facts(
             errors = 0
             try:
                 was_regenerated |= _generate_facts_for_machine(
-                    machine, service, regenerate, tmpdir, prompt
+                    machine,
+                    service,
+                    regenerate,
+                    tmpdir,
+                    prompt,
+                    nix_options=nix_options,
                 )
             except (OSError, ClanError) as e:
                 machine.error(f"Failed to generate facts: {e}")
@@ -235,7 +251,7 @@ def generate_command(args: argparse.Namespace) -> None:
                 machines,
             )
         )
-    generate_facts(machines, args.service, args.regenerate)
+    generate_facts(machines, args.service, args.regenerate, nix_options=args.option)
 
 
 def register_generate_parser(parser: argparse.ArgumentParser) -> None:

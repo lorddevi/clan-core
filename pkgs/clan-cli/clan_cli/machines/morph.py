@@ -42,7 +42,7 @@ def random_hostname() -> str:
 
 
 def morph_machine(
-    flake: Flake, template: str, ask_confirmation: bool, name: str | None = None
+    flake: Flake, template: str, ask_confirmation: bool, name: str | None = None,*, nix_options: list[str] | None
 ) -> None:
     cmd = nix_command(
         [
@@ -70,20 +70,20 @@ def morph_machine(
         if name is None:
             name = random_hostname()
 
-        if name not in list_machines(flake):
+        if name not in list_machines(flake, nix_options=nix_options):
             create_opts = CreateOptions(
                 template=template,
                 machine=InventoryMachine(name=name),
                 clan_dir=Flake(str(flakedir)),
             )
-            create_machine(create_opts, commit=False)
+            create_machine(create_opts, commit=False, nix_options=nix_options)
 
         machine = Machine(name=name, flake=Flake(str(flakedir)))
 
         generate_vars([machine], generator_name=None, regenerate=False)
 
         machine.secret_vars_store.populate_dir(
-            output_dir=Path("/run/secrets"), phases=["activation", "users", "services"]
+            output_dir=Path("/run/secrets"), phases=["activation", "users", "services"], nix_options=nix_options
         )
 
         # run(["nixos-facter", "-o", f"{flakedir}/machines/{name}/facter.json"]).stdout
@@ -154,6 +154,7 @@ def morph_command(args: argparse.Namespace) -> None:
         template=args.template,
         ask_confirmation=args.confirm_firing,
         name=args.name,
+        nix_options=args.option
     )
 
 

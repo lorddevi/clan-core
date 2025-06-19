@@ -56,7 +56,7 @@ def test_generate_secret(
     cli.run(cmd)
 
     store1 = SecretStore(
-        Machine(name="vm1", flake=Flake(str(test_flake_with_core.path)))
+        Machine(name="vm1", flake=Flake(str(test_flake_with_core.path))), nix_options=None
     )
 
     assert store1.exists("", "age.key")
@@ -85,7 +85,7 @@ def test_generate_secret(
     secret1_mtime = identity_secret.lstat().st_mtime_ns
 
     # Assert that the age key is valid
-    age_secret = store1.get("", "age.key").decode()
+    age_secret = store1.get("", "age.key", nix_options=None).decode()
     assert is_valid_age_key(age_secret)
 
     # test idempotency for vm1 and also generate for vm2
@@ -103,7 +103,7 @@ def test_generate_secret(
     assert identity_secret.lstat().st_mtime_ns == secret1_mtime
 
     store2 = SecretStore(
-        Machine(name="vm2", flake=Flake(str(test_flake_with_core.path)))
+        Machine(name="vm2", flake=Flake(str(test_flake_with_core.path))), nix_options=None
     )
 
     assert store2.exists("", "age.key")
@@ -129,5 +129,5 @@ def test_generate_secret(
     assert ipaddress.IPv6Address(ip).is_private
 
     # Assert that the age key is valid
-    age_secret = store2.get("", "age.key").decode()
+    age_secret = store2.get("", "age.key", nix_options=None).decode()
     assert is_valid_age_key(age_secret)

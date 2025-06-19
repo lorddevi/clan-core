@@ -11,21 +11,21 @@ from clan_lib.persist.util import set_value_by_path
 
 
 @API.register
-def list_machines(flake: Flake) -> dict[str, InventoryMachine]:
+def list_machines(flake: Flake, *, nix_options:list[str] | None) -> dict[str, InventoryMachine]:
     """
     List machines in the inventory for the UI.
     """
     inventory_store = InventoryStore(flake=flake)
-    inventory = inventory_store.read()
+    inventory = inventory_store.read(nix_options=nix_options)
 
     machines = inventory.get("machines", {})
     return machines
 
 
 @API.register
-def get_machine(flake: Flake, name: str) -> InventoryMachine:
+def get_machine(flake: Flake, name: str, *, nix_options:list[str] | None) -> InventoryMachine:
     inventory_store = InventoryStore(flake=flake)
-    inventory = inventory_store.read()
+    inventory = inventory_store.read(nix_options=nix_options)
 
     machine_inv = inventory.get("machines", {}).get(name)
     if machine_inv is None:
@@ -44,16 +44,16 @@ class MachineID:
 
 
 @API.register
-def set_machine(machine: MachineID, update: InventoryMachine) -> None:
+def set_machine(machine: MachineID, update: InventoryMachine, *, nix_options: list[str] | None) -> None:
     """
     Update the machine information in the inventory.
     """
     assert machine.name == update.get("name", machine.name), "Machine name mismatch"
 
     inventory_store = InventoryStore(flake=machine.flake)
-    inventory = inventory_store.read()
+    inventory = inventory_store.read(nix_options=nix_options)
 
     set_value_by_path(inventory, f"machines.{machine.name}", update)
     inventory_store.write(
-        inventory, message=f"Update information about machine {machine.name}"
+        inventory, message=f"Update information about machine {machine.name}", nix_options=nix_options
     )

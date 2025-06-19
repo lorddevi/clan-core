@@ -57,7 +57,7 @@ def import_sops(args: argparse.Namespace) -> None:
                 add_groups=args.group,
                 add_machines=args.machine,
                 add_users=args.user,
-                age_plugins=load_age_plugins(args.flake),
+                age_plugins=load_age_plugins(args.flake, nix_options=args.option),
             )
 
 

@@ -6,7 +6,7 @@ from clan_lib.flake import Flake
 
 def select_command(args: argparse.Namespace) -> None:
     flake: Flake = args.flake
-    print(json.dumps(flake.select(args.selector), indent=4))
+    print(json.dumps(flake.select(args.selector, nix_options=args.option), indent=4))
 
 
 def register_parser(parser: argparse.ArgumentParser) -> None:

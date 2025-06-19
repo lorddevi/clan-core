@@ -15,14 +15,20 @@ class SecretStore(SecretStoreBase):
         self.dir.mkdir(parents=True, exist_ok=True)
 
     def set(
-        self, service: str, name: str, value: bytes, groups: list[str]
+        self,
+        service: str,
+        name: str,
+        value: bytes,
+        groups: list[str],
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         secret_file = self.dir / service / name
         secret_file.parent.mkdir(parents=True, exist_ok=True)
         secret_file.write_bytes(value)
         return None  # we manage the files outside of the git repo
 
-    def get(self, service: str, name: str) -> bytes:
+    def get(self, service: str, name: str, *, nix_options: list[str] | None) -> bytes:
         secret_file = self.dir / service / name
         return secret_file.read_bytes()
 
@@ -30,7 +36,7 @@ class SecretStore(SecretStoreBase):
         return (self.dir / service / name).exists()
 
     @override
-    def upload(self, output_dir: Path) -> None:
+    def upload(self, output_dir: Path, *, nix_options: list[str] | None) -> None:
         if output_dir.exists():
             shutil.rmtree(output_dir)
         shutil.copytree(self.dir, output_dir)
