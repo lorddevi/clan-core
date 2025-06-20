@@ -118,11 +118,15 @@ class SecretStore(SecretStoreBase):
     def upload(self, output_dir: Path, nix_options: list[str] | None) -> None:
         os.umask(0o077)
         for service in self.machine.facts_data(nix_options=nix_options):
-            for secret in self.machine.facts_data(nix_options=nix_options)[service]["secret"]:
+            for secret in self.machine.facts_data(nix_options=nix_options)[service][
+                "secret"
+            ]:
                 if isinstance(secret, dict):
                     secret_name = secret["name"]
                 else:
                     # TODO: drop old format soon
                     secret_name = secret
-                (output_dir / secret_name).write_bytes(self.get(service, secret_name, nix_options=nix_options))
+                (output_dir / secret_name).write_bytes(
+                    self.get(service, secret_name, nix_options=nix_options)
+                )
         (output_dir / ".pass_info").write_bytes(self.generate_hash())

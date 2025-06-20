@@ -27,12 +27,12 @@ def fix_vars(
             raise ClanError(err_msg)
 
     for generator in generators:
-        machine.public_vars_store(
-            nix_options=nix_options
-        ).fix(generator=generator, nix_options=nix_options)
-        machine.secret_vars_store(
-            nix_options=nix_options
-        ).fix(generator=generator, nix_options=nix_options)
+        machine.public_vars_store(nix_options=nix_options).fix(
+            generator=generator, nix_options=nix_options
+        )
+        machine.secret_vars_store(nix_options=nix_options).fix(
+            generator=generator, nix_options=nix_options
+        )
 
 
 def fix_command(args: argparse.Namespace) -> None:

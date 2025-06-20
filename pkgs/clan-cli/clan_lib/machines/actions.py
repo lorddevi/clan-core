@@ -11,7 +11,9 @@ from clan_lib.persist.util import set_value_by_path
 
 
 @API.register
-def list_machines(flake: Flake, *, nix_options:list[str] | None) -> dict[str, InventoryMachine]:
+def list_machines(
+    flake: Flake, *, nix_options: list[str] | None
+) -> dict[str, InventoryMachine]:
     """
     List machines in the inventory for the UI.
     """
@@ -23,7 +25,9 @@ def list_machines(flake: Flake, *, nix_options:list[str] | None) -> dict[str, In
 
 
 @API.register
-def get_machine(flake: Flake, name: str, *, nix_options:list[str] | None) -> InventoryMachine:
+def get_machine(
+    flake: Flake, name: str, *, nix_options: list[str] | None
+) -> InventoryMachine:
     inventory_store = InventoryStore(flake=flake)
     inventory = inventory_store.read(nix_options=nix_options)
 
@@ -44,7 +48,9 @@ class MachineID:
 
 
 @API.register
-def set_machine(machine: MachineID, update: InventoryMachine, *, nix_options: list[str] | None) -> None:
+def set_machine(
+    machine: MachineID, update: InventoryMachine, *, nix_options: list[str] | None
+) -> None:
     """
     Update the machine information in the inventory.
     """
@@ -55,5 +61,7 @@ def set_machine(machine: MachineID, update: InventoryMachine, *, nix_options: li
 
     set_value_by_path(inventory, f"machines.{machine.name}", update)
     inventory_store.write(
-        inventory, message=f"Update information about machine {machine.name}", nix_options=nix_options
+        inventory,
+        message=f"Update information about machine {machine.name}",
+        nix_options=nix_options,
     )

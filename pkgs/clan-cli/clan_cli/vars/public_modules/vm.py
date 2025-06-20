@@ -38,7 +38,7 @@ class FactStore(StoreBase):
         var: Var,
         value: bytes,
         *,
-        nix_options: list[str] | None
+        nix_options: list[str] | None,
     ) -> Path | None:
         fact_path = self.dir / generator.name / var.name
         fact_path.parent.mkdir(parents=True, exist_ok=True)
@@ -46,8 +46,9 @@ class FactStore(StoreBase):
         return None
 
     # get a single fact
-    def get(self, generator: Generator, name: str  ,    *,
-        nix_options: list[str] | None) -> bytes:
+    def get(
+        self, generator: Generator, name: str, *, nix_options: list[str] | None
+    ) -> bytes:
         fact_path = self.dir / generator.name / name
         if fact_path.exists():
             return fact_path.read_bytes()
@@ -69,10 +70,14 @@ class FactStore(StoreBase):
         shutil.rmtree(self.dir)
         return [self.dir]
 
-    def populate_dir(self, output_dir: Path, phases: list[str],  *, nix_options:list[str] | None) -> None:
+    def populate_dir(
+        self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         msg = "populate_dir is not implemented for public vars stores"
         raise NotImplementedError(msg)
 
-    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def upload(
+        self, host: Remote, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         msg = "upload is not implemented for public vars stores"
         raise NotImplementedError(msg)

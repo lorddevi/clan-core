@@ -16,7 +16,11 @@ log = logging.getLogger(__name__)
 
 @contextmanager
 def machine_template(
-    flake: Flake, template_ident: str, dst_machine_name: str, *, nix_options: list[str] | None
+    flake: Flake,
+    template_ident: str,
+    dst_machine_name: str,
+    *,
+    nix_options: list[str] | None,
 ) -> Iterator[Path]:
     """
     Create a machine from a template.

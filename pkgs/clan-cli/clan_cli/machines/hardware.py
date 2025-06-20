@@ -171,7 +171,9 @@ def update_hardware_config_command(args: argparse.Namespace) -> None:
             machine_name=machine.name, address=args.target_host
         ).override(host_key_check=host_key_check)
     else:
-        target_host = machine.target_host(nix_options=args.option).override(host_key_check=host_key_check)
+        target_host = machine.target_host(nix_options=args.option).override(
+            host_key_check=host_key_check
+        )
 
     generate_machine_hardware_info(opts, target_host)
 

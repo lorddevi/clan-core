@@ -29,7 +29,7 @@ class Var:
     def generator(self, generator: "Generator") -> None:
         self._generator = generator
 
-    def value(self, *, nix_options:list[str] | None) -> bytes:
+    def value(self, *, nix_options: list[str] | None) -> bytes:
         assert self._store is not None
         assert self._generator is not None
         if not self._store.exists(self._generator, self.name):
@@ -38,13 +38,13 @@ class Var:
         # try decode the value or return <binary blob>
         return self._store.get(self._generator, self.name, nix_options=nix_options)
 
-    def printable_value(self, *, nix_options:list[str] | None) -> str:
+    def printable_value(self, *, nix_options: list[str] | None) -> str:
         try:
             return self.value(nix_options=nix_options).decode()
         except UnicodeDecodeError:
             return "<binary blob>"
 
-    def set(self, value: bytes, *, nix_options:list[str] | None) -> Path | None:
+    def set(self, value: bytes, *, nix_options: list[str] | None) -> Path | None:
         assert self._store is not None
         assert self._generator is not None
         return self._store.set(self._generator, self, value, nix_options=nix_options)

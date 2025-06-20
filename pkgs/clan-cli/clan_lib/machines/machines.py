@@ -29,7 +29,6 @@ class Machine:
     name: str
     flake: Flake
 
-
     def get_inv_machine(self, *, nix_options: list[str] | None) -> "InventoryMachine":
         return get_machine(self.flake, self.name, nix_options=nix_options)
 
@@ -61,12 +60,12 @@ class Machine:
         kwargs.update({"extra": {"command_prefix": self.name}})
         log.error(msg, *args, **kwargs)
 
-
     # `class` is a keyword, `_class` triggers `SLF001` so we use a sunder name
     def _class_(self, *, nix_options: list[str] | None) -> str:
         try:
             return self.flake.select(
-                f'clanInternals.inventoryClass.inventory.machines."{self.name}".machineClass', nix_options=nix_options
+                f'clanInternals.inventoryClass.inventory.machines."{self.name}".machineClass',
+                nix_options=nix_options,
             )
         except ClanCmdError as e:
             if re.search(f"error: attribute '{self.name}' missing", e.cmd.stderr):
@@ -75,47 +74,52 @@ class Machine:
 
     def system(self, *, nix_options: list[str] | None) -> str:
         return self.flake.select(
-            f'{self._class_}Configurations."{self.name}".pkgs.hostPlatform.system', nix_options=nix_options
+            f'{self._class_}Configurations."{self.name}".pkgs.hostPlatform.system',
+            nix_options=nix_options,
         )
 
-
-    def deployment(self,  *, nix_options: list[str] | None) -> dict:
+    def deployment(self, *, nix_options: list[str] | None) -> dict:
         deployment = json.loads(
-            self.build_nix("config.system.clan.deployment.file", nix_options=nix_options).read_text()
+            self.build_nix(
+                "config.system.clan.deployment.file", nix_options=nix_options
+            ).read_text()
         )
         return deployment
-
 
     def secret_facts_store(
         self, *, nix_options: list[str] | None
     ) -> facts_secret_modules.SecretStoreBase:
-        module = importlib.import_module(self.deployment(nix_options=nix_options)["facts"]["secretModule"])
+        module = importlib.import_module(
+            self.deployment(nix_options=nix_options)["facts"]["secretModule"]
+        )
         return module.SecretStore(machine=self, nix_options=nix_options)
-
 
     def public_facts_store(
         self, *, nix_options: list[str] | None
     ) -> facts_public_modules.FactStoreBase:
-        module = importlib.import_module(self.deployment(nix_options=nix_options)["facts"]["publicModule"])
-        return module.FactStore(machine=self, nix_options=nix_options)
-
+        module = importlib.import_module(
+            self.deployment(nix_options=nix_options)["facts"]["publicModule"]
+        )
+        return module.FactStore(machine=self)
 
     def secret_vars_store(self, *, nix_options: list[str] | None) -> StoreBase:
-        module = importlib.import_module(self.deployment(nix_options=nix_options)["vars"]["secretModule"])
+        module = importlib.import_module(
+            self.deployment(nix_options=nix_options)["vars"]["secretModule"]
+        )
         return module.SecretStore(machine=self, nix_options=nix_options)
 
-
     def public_vars_store(self, *, nix_options: list[str] | None) -> StoreBase:
-        module = importlib.import_module(self.deployment(nix_options=nix_options)["vars"]["publicModule"])
-        return module.FactStore(machine=self, nix_options=nix_options)
-
+        module = importlib.import_module(
+            self.deployment(nix_options=nix_options)["vars"]["publicModule"]
+        )
+        return module.FactStore(machine=self)
 
     def facts_data(self, *, nix_options: list[str] | None) -> dict[str, dict[str, Any]]:
         if self.deployment(nix_options=nix_options)["facts"]["services"]:
             return self.deployment(nix_options=nix_options)["facts"]["services"]
         return {}
 
-    def vars_generators(self, nix_options:list[str] | None) -> list["Generator"]:
+    def vars_generators(self, nix_options: list[str] | None) -> list["Generator"]:
         from clan_cli.vars.generate import Generator
 
         clan_vars = self.deployment(nix_options=nix_options).get("vars")
@@ -124,22 +128,28 @@ class Machine:
         generators: dict[str, Any] = clan_vars.get("generators")
         if generators is None:
             return []
-        _generators = [Generator.from_json(gen, nix_options=nix_options) for gen in generators.values()]
+        _generators = [
+            Generator.from_json(gen, nix_options=nix_options)
+            for gen in generators.values()
+        ]
         for gen in _generators:
             gen.machine(self)
 
         return _generators
 
-
-    def secrets_upload_directory(self, nix_options:list[str] | None) -> str:
-        return self.deployment(nix_options=nix_options)["facts"]["secretUploadDirectory"]
+    def secrets_upload_directory(self, nix_options: list[str] | None) -> str:
+        return self.deployment(nix_options=nix_options)["facts"][
+            "secretUploadDirectory"
+        ]
 
     @property
     def flake_dir(self) -> Path:
         return self.flake.path
 
     def target_host(self, *, nix_options: list[str] | None) -> Remote:
-        remote = get_host(self.name, self.flake, field="targetHost", nix_options=nix_options)
+        remote = get_host(
+            self.name, self.flake, field="targetHost", nix_options=nix_options
+        )
         if remote is None:
             msg = f"'targetHost' is not set for machine '{self.name}'"
             raise ClanError(
@@ -154,7 +164,9 @@ class Machine:
         The host where the machine is built and deployed from.
         Can be the same as the target host.
         """
-        remote = get_host(self.name, self.flake, field="buildHost", nix_options=nix_options)
+        remote = get_host(
+            self.name, self.flake, field="buildHost", nix_options=nix_options
+        )
 
         if remote:
             data = remote.data
@@ -238,7 +250,11 @@ class RemoteSource:
 
 @API.register
 def get_host(
-    name: str, flake: Flake, field: Literal["targetHost", "buildHost"], *, nix_options: list[str] | None
+    name: str,
+    flake: Flake,
+    field: Literal["targetHost", "buildHost"],
+    *,
+    nix_options: list[str] | None,
 ) -> RemoteSource | None:
     """
     Get the build or target host for a machine.

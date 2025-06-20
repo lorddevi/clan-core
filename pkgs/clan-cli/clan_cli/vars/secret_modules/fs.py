@@ -38,16 +38,22 @@ class SecretStore(StoreBase):
     def exists(self, generator: "Generator", name: str) -> bool:
         return (self.dir / generator.name / name).exists()
 
-    def get(self, generator: Generator, name: str, *, nix_options: list[str] | None) -> bytes:
+    def get(
+        self, generator: Generator, name: str, *, nix_options: list[str] | None
+    ) -> bytes:
         secret_file = self.dir / generator.name / name
         return secret_file.read_bytes()
 
-    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def populate_dir(
+        self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         if output_dir.exists():
             shutil.rmtree(output_dir)
         shutil.copytree(self.dir, output_dir)
         shutil.rmtree(self.dir)
 
-    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def upload(
+        self, host: Remote, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         msg = "Cannot upload secrets with FS backend"
         raise NotImplementedError(msg)

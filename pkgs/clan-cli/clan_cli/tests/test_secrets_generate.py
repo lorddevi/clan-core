@@ -56,7 +56,8 @@ def test_generate_secret(
     cli.run(cmd)
 
     store1 = SecretStore(
-        Machine(name="vm1", flake=Flake(str(test_flake_with_core.path))), nix_options=None
+        Machine(name="vm1", flake=Flake(str(test_flake_with_core.path))),
+        nix_options=None,
     )
 
     assert store1.exists("", "age.key")
@@ -103,7 +104,8 @@ def test_generate_secret(
     assert identity_secret.lstat().st_mtime_ns == secret1_mtime
 
     store2 = SecretStore(
-        Machine(name="vm2", flake=Flake(str(test_flake_with_core.path))), nix_options=None
+        Machine(name="vm2", flake=Flake(str(test_flake_with_core.path))),
+        nix_options=None,
     )
 
     assert store2.exists("", "age.key")

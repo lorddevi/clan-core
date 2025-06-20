@@ -12,7 +12,7 @@ class DummyFlake:
     def __init__(self, path: str) -> None:
         self.path: Path = Path(path)
 
-    def get_input_names(self, *, nix_options:list[str]  | None) -> list[str]:
+    def get_input_names(self, *, nix_options: list[str] | None) -> list[str]:
         return ["locked-input"]
 
 
@@ -23,7 +23,9 @@ def test_transform_url_self_explizit_dot() -> None:
     user_input = ".#new-machine"
     expected_selector = 'clan.templates.machine."new-machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -32,7 +34,9 @@ def test_transform_url_self_no_dot() -> None:
     user_input = "#new-machine"
     expected_selector = 'clan.templates.machine."new-machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -41,7 +45,9 @@ def test_transform_url_builtin_template() -> None:
     user_input = "new-machine"
     expected_selector = 'clanInternals.templates.machine."new-machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -50,7 +56,9 @@ def test_transform_url_remote_template() -> None:
     user_input = "github:/org/repo#new-machine"
     expected_selector = 'clan.templates.machine."new-machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
 
     assert flake_ref == "github:/org/repo"
     assert selector == expected_selector
@@ -60,7 +68,9 @@ def test_transform_url_explicit_path() -> None:
     user_input = ".#clan.templates.machine.new-machine"
     expected_selector = "clan.templates.machine.new-machine"
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -69,7 +79,9 @@ def test_transform_url_explicit_path() -> None:
 def test_transform_url_quoted_selector() -> None:
     user_input = '.#"new.machine"'
     expected_selector = '"new.machine"'
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -77,7 +89,9 @@ def test_transform_url_quoted_selector() -> None:
 def test_single_quote_selector() -> None:
     user_input = ".#'new.machine'"
     expected_selector = "'new.machine'"
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -86,7 +100,9 @@ def test_custom_template_path() -> None:
     user_input = "github:/org/repo#my.templates.custom.machine"
     expected_selector = "my.templates.custom.machine"
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == "github:/org/repo"
     assert selector == expected_selector
 
@@ -96,7 +112,9 @@ def test_full_url_query_and_fragment() -> None:
     expected_flake_ref = "github:/org/repo?query=param"
     expected_selector = "my.templates.custom.machine"
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == expected_flake_ref
     assert selector == expected_selector
 
@@ -105,7 +123,9 @@ def test_custom_template_type() -> None:
     user_input = "#my.templates.custom.machine"
     expected_selector = "my.templates.custom.machine"
 
-    flake_ref, selector = transform_url("custom", user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        "custom", user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -128,7 +148,9 @@ def test_locked_input_template() -> None:
     user_input = "locked-input#new-machine"
     expected_selector = 'inputs.locked-input.clan.templates.machine."new-machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert flake_ref == str(local_path.path)
     assert selector == expected_selector
 
@@ -137,7 +159,9 @@ def test_locked_input_template_no_quotes() -> None:
     user_input = 'locked-input#"new.machine"'
     expected_selector = 'inputs.locked-input."new.machine"'
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert selector == expected_selector
     assert flake_ref == str(local_path.path)
 
@@ -146,6 +170,8 @@ def test_locked_input_template_no_dot() -> None:
     user_input = "locked-input#new.machine"
     expected_selector = "inputs.locked-input.new.machine"
 
-    flake_ref, selector = transform_url(template_type, user_input, flake=local_path, nix_options=None)
+    flake_ref, selector = transform_url(
+        template_type, user_input, flake=local_path, nix_options=None
+    )
     assert selector == expected_selector
     assert flake_ref == str(local_path.path)

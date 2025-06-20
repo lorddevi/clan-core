@@ -149,7 +149,8 @@ def test_clan_create_api(
     clan_cli.clan.create.create_clan(
         clan_cli.clan.create.CreateOptions(
             template_name="minimal", dest=dest_clan_dir, update_clan=False
-        ), nix_options=None
+        ),
+        nix_options=None,
     )
     assert dest_clan_dir.is_dir()
     assert (dest_clan_dir / "flake.nix").is_file()
@@ -189,7 +190,8 @@ def test_clan_create_api(
     create_machine(
         ClanCreateOptions(
             clan_dir_flake, inv_machine, target_host=f"{host.target}:{ssh_port_var}"
-        ), nix_options=None
+        ),
+        nix_options=None,
     )
     machine = Machine(name=vm_name, flake=clan_dir_flake)
     machines.append(machine)
@@ -224,16 +226,14 @@ def test_clan_create_api(
 
     set_value_by_path(inventory, "services", inventory_conf.services)
     set_value_by_path(inventory, "instances", inventory_conf.instances)
-    store.write(
-        inventory,
-        "base config",
-        nix_options=None
-    )
+    store.write(inventory, "base config", nix_options=None)
 
     # Invalidate cache because of new inventory
     clan_dir_flake.invalidate_cache()
 
-    generators = get_generators_closure(machine.name, machine.flake.path, nix_options=None)
+    generators = get_generators_closure(
+        machine.name, machine.flake.path, nix_options=None
+    )
     all_prompt_values = {}
     for generator in generators:
         prompt_values = {}
@@ -251,7 +251,7 @@ def test_clan_create_api(
         base_dir=machine.flake.path,
         generators=[gen.name for gen in generators],
         all_prompt_values=all_prompt_values,
-        nix_options=None
+        nix_options=None,
     )
 
     clan_dir_flake.invalidate_cache()

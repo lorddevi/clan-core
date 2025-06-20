@@ -14,10 +14,14 @@ class UpdateOptions:
 
 
 @API.register
-def update_clan_meta(options: UpdateOptions, *, nix_options: list[str] | None) -> InventorySnapshot:
+def update_clan_meta(
+    options: UpdateOptions, *, nix_options: list[str] | None
+) -> InventorySnapshot:
     inventory_store = InventoryStore(options.flake)
     inventory = inventory_store.read(nix_options=nix_options)
     set_value_by_path(inventory, "meta", options.meta)
-    inventory_store.write(inventory, message="Update clan metadata", nix_options=nix_options)
+    inventory_store.write(
+        inventory, message="Update clan metadata", nix_options=nix_options
+    )
 
     return inventory

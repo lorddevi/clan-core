@@ -8,26 +8,39 @@ from clan_cli.completions import add_dynamic_completer, complete_machines
 log = logging.getLogger(__name__)
 
 
-def check_secrets(machine: Machine, service: None | str = None, *, nix_options: list[str] | None) -> bool:
+def check_secrets(
+    machine: Machine, service: None | str = None, *, nix_options: list[str] | None
+) -> bool:
     missing_secret_facts = []
     missing_public_facts = []
-    services = [service] if service else list(machine.facts_data(nix_options=nix_options).keys())
-
+    services = (
+        [service]
+        if service
+        else list(machine.facts_data(nix_options=nix_options).keys())
+    )
 
     for service in services:
-        for secret_fact in machine.facts_data(nix_options=nix_options)[service]["secret"]:
+        for secret_fact in machine.facts_data(nix_options=nix_options)[service][
+            "secret"
+        ]:
             if isinstance(secret_fact, str):
                 secret_name = secret_fact
             else:
                 secret_name = secret_fact["name"]
-            if not machine.secret_facts_store(nix_options=nix_options).exists(service, secret_name):
+            if not machine.secret_facts_store(nix_options=nix_options).exists(
+                service, secret_name
+            ):
                 machine.info(
                     f"Secret fact '{secret_fact}' for service '{service}' is missing."
                 )
                 missing_secret_facts.append((service, secret_name))
 
-        for public_fact in machine.facts_data(nix_options=nix_options)[service]["public"]:
-            if not machine.public_facts_store(nix_options=nix_options).exists(service, public_fact):
+        for public_fact in machine.facts_data(nix_options=nix_options)[service][
+            "public"
+        ]:
+            if not machine.public_facts_store(nix_options=nix_options).exists(
+                service, public_fact
+            ):
                 machine.info(
                     f"Public fact '{public_fact}' for service '{service}' is missing."
                 )

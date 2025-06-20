@@ -31,7 +31,9 @@ class SecretStore(SecretStoreBase):
             sops_secrets_folder(self.machine.flake_dir)
             / f"{self.machine.name}-age.key",
             priv_key,
-            add_groups=self.machine.deployment(nix_options=nix_options)["sops"]["defaultGroups"],
+            add_groups=self.machine.deployment(nix_options=nix_options)["sops"][
+                "defaultGroups"
+            ],
             age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         add_machine(self.machine.flake_dir, self.machine.name, pub_key, False)
@@ -74,5 +76,5 @@ class SecretStore(SecretStoreBase):
         return False
 
     # We rely now on the vars backend to upload the age key
-    def upload(self, output_dir: Path, * , nix_options: list[str] | None) -> None:
+    def upload(self, output_dir: Path, *, nix_options: list[str] | None) -> None:
         pass

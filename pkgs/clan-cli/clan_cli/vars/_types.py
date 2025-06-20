@@ -39,7 +39,9 @@ class StoreBase(ABC):
 
     # get a single fact
     @abstractmethod
-    def get(self, generator: "Generator", name: str, *, nix_options: list[str] | None) -> bytes:
+    def get(
+        self, generator: "Generator", name: str, *, nix_options: list[str] | None
+    ) -> bytes:
         pass
 
     @abstractmethod
@@ -68,7 +70,8 @@ class StoreBase(ABC):
         self,
         generator: "Generator | None" = None,
         file_name: str | None = None,
-        *, nix_options: list[str] | None
+        *,
+        nix_options: list[str] | None,
     ) -> str | None:
         return None
 
@@ -76,7 +79,8 @@ class StoreBase(ABC):
         self,
         generator: "Generator | None" = None,
         file_name: str | None = None,
-        *, nix_options: list[str] | None
+        *,
+        nix_options: list[str] | None,
     ) -> None:
         return None
 
@@ -186,9 +190,13 @@ class StoreBase(ABC):
         return stored_hash == target_hash
 
     @abstractmethod
-    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options:list[str] | None) -> None:
+    def populate_dir(
+        self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         pass
 
     @abstractmethod
-    def upload(self, host: Remote, phases: list[str],  *, nix_options: list[str] | None) -> None:
+    def upload(
+        self, host: Remote, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         pass

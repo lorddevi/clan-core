@@ -28,7 +28,8 @@ class SecretStore(StoreBase):
         generator: Generator,
         var: Var,
         value: bytes,
-        *, nix_options: list[str] | None
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         secret_file = self.dir / generator.name / var.name
         secret_file.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +39,9 @@ class SecretStore(StoreBase):
     def exists(self, generator: "Generator", name: str) -> bool:
         return (self.dir / generator.name / name).exists()
 
-    def get(self, generator: Generator, name: str, *, nix_options: list[str] | None) -> bytes:
+    def get(
+        self, generator: Generator, name: str, *, nix_options: list[str] | None
+    ) -> bytes:
         secret_file = self.dir / generator.name / name
         return secret_file.read_bytes()
 
@@ -57,11 +60,15 @@ class SecretStore(StoreBase):
         shutil.rmtree(self.dir)
         return [self.dir]
 
-    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def populate_dir(
+        self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         if output_dir.exists():
             shutil.rmtree(output_dir)
         shutil.copytree(self.dir, output_dir)
 
-    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def upload(
+        self, host: Remote, phases: list[str], *, nix_options: list[str] | None
+    ) -> None:
         msg = "Cannot upload secrets to VMs"
         raise NotImplementedError(msg)

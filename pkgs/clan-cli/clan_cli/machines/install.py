@@ -49,7 +49,9 @@ class InstallOptions:
 
 
 @API.register
-def install_machine(opts: InstallOptions, target_host: Remote, *, nix_options: list[str] | None) -> None:
+def install_machine(
+    opts: InstallOptions, target_host: Remote, *, nix_options: list[str] | None
+) -> None:
     machine = opts.machine
 
     machine.debug(f"installing {machine.name}")
@@ -62,11 +64,17 @@ def install_machine(opts: InstallOptions, target_host: Remote, *, nix_options: l
     ):
         base_directory = Path(_base_directory).resolve()
         activation_secrets = base_directory / "activation_secrets"
-        upload_dir = activation_secrets / machine.secrets_upload_directory(nix_options=nix_options).lstrip("/")
+        upload_dir = activation_secrets / machine.secrets_upload_directory(
+            nix_options=nix_options
+        ).lstrip("/")
         upload_dir.mkdir(parents=True)
-        machine.secret_facts_store(nix_options=nix_options).upload(upload_dir, nix_options=nix_options)
+        machine.secret_facts_store(nix_options=nix_options).upload(
+            upload_dir, nix_options=nix_options
+        )
         machine.secret_vars_store(nix_options=nix_options).populate_dir(
-            upload_dir, phases=["activation", "users", "services"], nix_options=nix_options
+            upload_dir,
+            phases=["activation", "users", "services"],
+            nix_options=nix_options,
         )
 
         partitioning_secrets = base_directory / "partitioning_secrets"
@@ -192,7 +200,9 @@ def install_command(args: argparse.Namespace) -> None:
                 machine_name=machine.name, address=target_host_str
             ).override(host_key_check=host_key_check)
         else:
-            target_host = machine.target_host(nix_options=args.option).override(host_key_check=host_key_check)
+            target_host = machine.target_host(nix_options=args.option).override(
+                host_key_check=host_key_check
+            )
 
         if machine._class_ == "darwin":
             msg = "Installing macOS machines is not yet supported"

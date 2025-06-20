@@ -53,7 +53,9 @@ def run_cmd(cmd: list[str]) -> str:
     return proc.stdout.strip()
 
 
-def inspect_flake(flake_url: str | Path, machine_name: str, *, nix_options:list[str] | None) -> FlakeConfig:
+def inspect_flake(
+    flake_url: str | Path, machine_name: str, *, nix_options: list[str] | None
+) -> FlakeConfig:
     config = nix_config()
     system = config["system"]
 
@@ -129,7 +131,9 @@ def inspect_command(args: argparse.Namespace) -> None:
         flake=args.flake or Flake(str(Path.cwd())),
     )
     res = inspect_flake(
-        flake_url=str(inspect_options.flake), machine_name=inspect_options.machine, nix_options=args.option
+        flake_url=str(inspect_options.flake),
+        machine_name=inspect_options.machine,
+        nix_options=args.option,
     )
     print("Clan name:", res.clan_name)
     print("Icon:", res.icon)

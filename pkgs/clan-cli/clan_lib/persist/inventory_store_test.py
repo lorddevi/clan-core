@@ -170,7 +170,9 @@ def test_simple_deferred(setup_test_files: Path) -> None:
     set_value_by_path(data, "foo.c", {"timeout": "1s"})
     store.write(data, "test", commit=False)  # type: ignore
 
-    assert store.read(nix_options=None) == {"foo": {"a": {}, "b": {}, "c": {"timeout": "1s"}}}
+    assert store.read(nix_options=None) == {
+        "foo": {"a": {}, "b": {}, "c": {"timeout": "1s"}}
+    }
 
     # Remove the "deferredModle" "C" along with its settings
     delete_by_path(data, "foo.c")  # type: ignore

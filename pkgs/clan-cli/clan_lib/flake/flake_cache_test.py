@@ -11,7 +11,7 @@ from clan_lib.flake.flake import Flake, FlakeCache, FlakeCacheEntry, parse_selec
 
 
 @pytest.mark.with_core
-def test_flake_caching(flake: ClanFlake, *, nix_options:list[str] | None) -> None:
+def test_flake_caching(flake: ClanFlake, *, nix_options: list[str] | None) -> None:
     m1 = flake.machines["machine1"]
     m1["nixpkgs"]["hostPlatform"] = "x86_64-linux"
     flake.machines["machine2"] = m1.copy()
@@ -19,7 +19,9 @@ def test_flake_caching(flake: ClanFlake, *, nix_options:list[str] | None) -> Non
     flake.refresh()
 
     flake_ = Flake(str(flake.path))
-    hostnames = flake_.select("nixosConfigurations.*.config.networking.hostName", nix_options=nix_options)
+    hostnames = flake_.select(
+        "nixosConfigurations.*.config.networking.hostName", nix_options=nix_options
+    )
     assert hostnames == {
         "machine1": "machine1",
         "machine2": "machine2",
@@ -43,7 +45,9 @@ def test_cache_persistance(flake: ClanFlake) -> None:
         "nixosConfigurations.*.config.networking.hostName"
     )
     flake1.select("nixosConfigurations.*.config.networking.hostName", nix_options=None)
-    flake1.select("nixosConfigurations.*.config.networking.{hostName,hostId}", nix_options=None)
+    flake1.select(
+        "nixosConfigurations.*.config.networking.{hostName,hostId}", nix_options=None
+    )
     flake2.invalidate_cache()
     assert flake2._cache.is_cached(  # noqa: SLF001
         "nixosConfigurations.*.config.networking.{hostName,hostId}"

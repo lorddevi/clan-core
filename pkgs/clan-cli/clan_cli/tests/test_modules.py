@@ -94,9 +94,7 @@ def test_add_module_to_inventory(
         )
 
         inventory_store.write(
-            inventory,
-            message="Add borgbackup service",
-            commit=False, nix_options=None
+            inventory, message="Add borgbackup service", commit=False, nix_options=None
         )
 
         # cmd = ["facts", "generate", "--flake", str(test_flake_with_core.path), "machine1"]
@@ -123,7 +121,9 @@ def test_add_module_to_inventory(
 
         assert generator
 
-        ssh_key = machine.public_vars_store(nix_options=None).get(generator, "borgbackup.ssh.pub", nix_options=None)
+        ssh_key = machine.public_vars_store(nix_options=None).get(
+            generator, "borgbackup.ssh.pub", nix_options=None
+        )
 
         cmd = nix_eval(
             [

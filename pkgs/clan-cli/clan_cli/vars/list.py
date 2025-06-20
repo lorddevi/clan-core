@@ -14,7 +14,9 @@ log = logging.getLogger(__name__)
 
 
 @API.register
-def get_vars(base_dir: str, machine_name: str, *, nix_options: list[str] | None) -> list[Var]:
+def get_vars(
+    base_dir: str, machine_name: str, *, nix_options: list[str] | None
+) -> list[Var]:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
     pub_store = machine.public_vars_store(nix_options=nix_options)
     sec_store = machine.secret_vars_store(nix_options=nix_options)
@@ -50,12 +52,16 @@ def _get_previous_value(
 
 
 @API.register
-def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] | None) -> list[Generator]:
+def get_generators(
+    base_dir: str, machine_name: str, *, nix_options: list[str] | None
+) -> list[Generator]:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
     generators: list[Generator] = machine.vars_generators(nix_options=nix_options)
     for generator in generators:
         for prompt in generator.prompts:
-            prompt.previous_value = _get_previous_value(machine, generator, prompt, nix_options=nix_options)
+            prompt.previous_value = _get_previous_value(
+                machine, generator, prompt, nix_options=nix_options
+            )
     return generators
 
 
@@ -64,7 +70,10 @@ def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] |
 # TODO: raise error if mandatory prompt not provided
 @API.register
 def set_prompts(
-    base_dir: str, machine_name: str, updates: list[GeneratorUpdate], nix_options: list[str] | None
+    base_dir: str,
+    machine_name: str,
+    updates: list[GeneratorUpdate],
+    nix_options: list[str] | None,
 ) -> None:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
     for update in updates:
@@ -80,7 +89,7 @@ def set_prompts(
             secret_vars_store=machine.secret_vars_store(nix_options=nix_options),
             public_vars_store=machine.public_vars_store(nix_options=nix_options),
             prompt_values=update.prompt_values,
-            nix_options=nix_options
+            nix_options=nix_options,
         )
 
 
@@ -88,8 +97,10 @@ def stringify_vars(_vars: list[Var]) -> str:
     return "\n".join([str(var) for var in _vars])
 
 
-def stringify_all_vars(machine: Machine, *, nix_options:list[str] | None) -> str:
-    return stringify_vars(get_vars(str(machine.flake), machine.name, nix_options=nix_options))
+def stringify_all_vars(machine: Machine, *, nix_options: list[str] | None) -> str:
+    return stringify_vars(
+        get_vars(str(machine.flake), machine.name, nix_options=nix_options)
+    )
 
 
 def list_command(args: argparse.Namespace) -> None:

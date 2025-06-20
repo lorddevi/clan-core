@@ -86,7 +86,9 @@ def get_secrets(
     generate_facts([machine], nix_options=nix_options)
     generate_vars([machine], nix_options=nix_options)
 
-    machine.secret_facts_store(nix_options=nix_options).upload(secrets_dir, nix_options=nix_options)
+    machine.secret_facts_store(nix_options=nix_options).upload(
+        secrets_dir, nix_options=nix_options
+    )
     populate_secret_vars(machine, secrets_dir, nix_options=nix_options)
     return secrets_dir
 

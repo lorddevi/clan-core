@@ -12,6 +12,7 @@ from clan_lib.async_run import AsyncContext, AsyncOpts, AsyncRuntime, is_async_c
 from clan_lib.cmd import Log, MsgColor, RunOpts, run
 from clan_lib.colors import AnsiColor
 from clan_lib.errors import ClanError
+from clan_lib.flake import Flake
 from clan_lib.machines.machines import Machine
 from clan_lib.nix import nix_command, nix_config, nix_metadata
 from clan_lib.ssh.remote import HostKeyCheck, Remote
@@ -111,7 +112,11 @@ def upload_sources(machine: Machine, ssh: Remote) -> str:
 
 @API.register
 def deploy_machine(
-    machine: Machine, target_host: Remote, build_host: Remote | None, *, nix_options: list[str] | None
+    machine: Machine,
+    target_host: Remote,
+    build_host: Remote | None,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     with ExitStack() as stack:
         target_host = stack.enter_context(target_host.ssh_control_master())
@@ -123,8 +128,12 @@ def deploy_machine(
 
         sudo_host = stack.enter_context(target_host.become_root())
 
-        generate_facts([machine], service=None, regenerate=False, nix_options=nix_options)
-        generate_vars([machine], generator_name=None, regenerate=False, nix_options=nix_options)
+        generate_facts(
+            [machine], service=None, regenerate=False, nix_options=nix_options
+        )
+        generate_vars(
+            [machine], generator_name=None, regenerate=False, nix_options=nix_options
+        )
 
         upload_secrets(machine, sudo_host, nix_options=nix_options)
         upload_secret_vars(machine, sudo_host, nix_options=nix_options)
@@ -192,7 +201,9 @@ def deploy_machine(
 
         # retry nixos-rebuild switch if the first attempt failed
         if ret.returncode != 0:
-            is_mobile = machine.deployment(nix_options=nix_options).get("nixosMobileWorkaround", False)
+            is_mobile = machine.deployment(nix_options=nix_options).get(
+                "nixosMobileWorkaround", False
+            )
             # if the machine is mobile, we retry to deploy with the mobile workaround method
             if is_mobile:
                 machine.info(
@@ -222,9 +233,7 @@ def update_command(args: argparse.Namespace) -> None:
         )
 
         for machine_name in selected_machines:
-            machine = Machine(
-                name=machine_name, flake=args.flake
-            )
+            machine = Machine(name=machine_name, flake=args.flake)
             machines.append(machine)
 
         if args.target_host is not None and len(machines) > 1:
@@ -232,7 +241,9 @@ def update_command(args: argparse.Namespace) -> None:
             raise ClanError(msg)
 
         def filter_machine(m: Machine, *, nix_options: list[str] | None) -> bool:
-            if m.deployment(nix_options=nix_options).get("requireExplicitUpdate", False):
+            if m.deployment(nix_options=nix_options).get(
+                "requireExplicitUpdate", False
+            ):
                 return False
 
             try:
@@ -246,7 +257,9 @@ def update_command(args: argparse.Namespace) -> None:
         machines_to_update = machines
         implicit_all: bool = len(args.machines) == 0
         if implicit_all:
-            machines_to_update = list(filter(lambda m: filter_machine(m, nix_options=args.option), machines))
+            machines_to_update = list(
+                filter(lambda m: filter_machine(m, nix_options=args.option), machines)
+            )
 
         # machines that are in the list but not included in the update list
         ignored_machines = {m.name for m in machines if m not in machines_to_update}
@@ -267,11 +280,13 @@ def update_command(args: argparse.Namespace) -> None:
             config = nix_config()
             system = config["system"]
             machine_names = [machine.name for machine in machines_to_update]
-            args.flake.precache(
+            flake: Flake = args.flake
+            flake.precache(
                 [
                     f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.clan.core.vars.generators.*.validationHash",
                     f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.system.clan.deployment.file",
-                ]
+                ],
+                nix_options=args.option,
             )
 
             host_key_check = HostKeyCheck.from_str(args.host_key_check)
@@ -293,7 +308,7 @@ def update_command(args: argparse.Namespace) -> None:
                         machine=machine,
                         target_host=target_host,
                         build_host=machine.build_host(nix_options=args.option),
-                        nix_options=args.option
+                        nix_options=args.option,
                     )
                 runtime.join_all()
                 runtime.check_all()

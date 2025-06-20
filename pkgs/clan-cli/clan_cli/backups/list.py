@@ -17,7 +17,9 @@ def list_command(args: argparse.Namespace) -> None:
         raise ClanError(msg)
 
     machine = Machine(name=args.machine, flake=args.flake)
-    backups = list_backups(machine=machine, provider=args.provider, nix_options=args.option)
+    backups = list_backups(
+        machine=machine, provider=args.provider, nix_options=args.option
+    )
     for backup in backups:
         print(backup.name)
 

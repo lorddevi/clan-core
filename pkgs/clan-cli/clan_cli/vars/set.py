@@ -15,7 +15,14 @@ from .prompt import ask
 log = logging.getLogger(__name__)
 
 
-def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake, *, nix_options:list[str] | None) -> None:
+def set_var(
+    machine: str | Machine,
+    var: str | Var,
+    value: bytes,
+    flake: Flake,
+    *,
+    nix_options: list[str] | None,
+) -> None:
     if isinstance(machine, str):
         _machine = Machine(name=machine, flake=flake)
     else:
@@ -33,7 +40,9 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake, 
         )
 
 
-def set_via_stdin(machine_name: str, var_id: str, flake: Flake,  *, nix_options:list[str] | None) -> None:
+def set_via_stdin(
+    machine_name: str, var_id: str, flake: Flake, *, nix_options: list[str] | None
+) -> None:
     machine = Machine(name=machine_name, flake=flake)
     var = get_var(str(flake.path), machine_name, var_id, nix_options=nix_options)
     if sys.stdin.isatty():

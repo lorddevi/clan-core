@@ -23,7 +23,7 @@ def restore_command(args: argparse.Namespace) -> None:
         provider=args.provider,
         name=args.name,
         service=args.service,
-        nix_options=args.option
+        nix_options=args.option,
     )
 
 

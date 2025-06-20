@@ -66,7 +66,7 @@ def create_machine(
         flake=opts.clan_dir,
         template_ident=opts.template,
         dst_machine_name=machine_name,
-        nix_options=nix_options
+        nix_options=nix_options,
     ) as _machine_dir:
         # Write to the inventory if persist is true
         target_host = opts.target_host
@@ -88,7 +88,9 @@ def create_machine(
             f"machines.{machine_name}",
             new_machine,
         )
-        inventory_store.write(inventory, message=f"machine '{machine_name}'", nix_options=nix_options)
+        inventory_store.write(
+            inventory, message=f"machine '{machine_name}'", nix_options=nix_options
+        )
 
         if commit:
             commit_file(

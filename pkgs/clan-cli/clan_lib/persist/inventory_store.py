@@ -141,7 +141,9 @@ class InventoryStore:
 
         self._keys = _keys
 
-    def _load_merged_inventory(self, *, nix_options: list[str] | None) -> InventorySnapshot:
+    def _load_merged_inventory(
+        self, *, nix_options: list[str] | None
+    ) -> InventorySnapshot:
         """
         Loads the evaluated inventory.
         After all merge operations with eventual nix code in buildClan.
@@ -165,7 +167,9 @@ class InventoryStore:
         return sanitized
 
     def get_readonly_raw(self, *, nix_options: list[str] | None) -> Inventory:
-        return self._flake.select("clanInternals.inventoryClass.inventory", nix_options=nix_options)
+        return self._flake.select(
+            "clanInternals.inventoryClass.inventory", nix_options=nix_options
+        )
 
     def _get_persisted(self) -> InventorySnapshot:
         """
@@ -205,9 +209,11 @@ class InventoryStore:
             };
         }
         """
-        return self._flake.select("clanInternals.inventoryClass.introspection", nix_options=nix_options)
+        return self._flake.select(
+            "clanInternals.inventoryClass.introspection", nix_options=nix_options
+        )
 
-    def _write_info(self,  *, nix_options: list[str] | None) -> WriteInfo:
+    def _write_info(self, *, nix_options: list[str] | None) -> WriteInfo:
         """
         Get the paths of the writeable keys in the inventory
 
@@ -216,7 +222,9 @@ class InventoryStore:
         """
         current_priority = self._get_inventory_current_priority(nix_options=nix_options)
 
-        data_eval: InventorySnapshot = self._load_merged_inventory(nix_options=nix_options)
+        data_eval: InventorySnapshot = self._load_merged_inventory(
+            nix_options=nix_options
+        )
         data_disk: InventorySnapshot = self._get_persisted()
 
         writeables = determine_writeability(
@@ -254,7 +262,12 @@ class InventoryStore:
             )
 
     def write(
-        self, update: InventorySnapshot, message: str, commit: bool = True, *, nix_options: list[str] | None
+        self,
+        update: InventorySnapshot,
+        message: str,
+        commit: bool = True,
+        *,
+        nix_options: list[str] | None,
     ) -> None:
         """
         Write the inventory to the flake directory

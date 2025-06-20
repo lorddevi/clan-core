@@ -42,7 +42,12 @@ def random_hostname() -> str:
 
 
 def morph_machine(
-    flake: Flake, template: str, ask_confirmation: bool, name: str | None = None, *, nix_options: list[str] | None
+    flake: Flake,
+    template: str,
+    ask_confirmation: bool,
+    name: str | None = None,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     cmd = nix_command(
         [
@@ -80,10 +85,14 @@ def morph_machine(
 
         machine = Machine(name=name, flake=Flake(str(flakedir)))
 
-        generate_vars([machine], generator_name=None, regenerate=False, nix_options=nix_options)
+        generate_vars(
+            [machine], generator_name=None, regenerate=False, nix_options=nix_options
+        )
 
         machine.secret_vars_store(nix_options=nix_options).populate_dir(
-            output_dir=Path("/run/secrets"), phases=["activation", "users", "services"], nix_options=nix_options
+            output_dir=Path("/run/secrets"),
+            phases=["activation", "users", "services"],
+            nix_options=nix_options,
         )
 
         # run(["nixos-facter", "-o", f"{flakedir}/machines/{name}/facter.json"]).stdout

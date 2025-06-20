@@ -77,7 +77,9 @@ def apply_fallback_structure(attrset: dict[str, Any]) -> ClanAttrset:
     return cast(ClanAttrset, result)
 
 
-def get_clan_nix_attrset(clan_dir: Flake | None = None, *, nix_options:list[str] | None) -> ClanExports:
+def get_clan_nix_attrset(
+    clan_dir: Flake | None = None, *, nix_options: list[str] | None
+) -> ClanExports:
     """
     Get the clan nix attrset from a flake, with fallback structure applied.
     Path inside the attrsets have NOT YET been realized in the nix store.
@@ -173,7 +175,10 @@ class TemplateList:
 
 
 def list_templates(
-    template_type: TemplateType, clan_dir: Flake | None = None, *, nix_options: list[str] | None
+    template_type: TemplateType,
+    clan_dir: Flake | None = None,
+    *,
+    nix_options: list[str] | None,
 ) -> TemplateList:
     """
     List all templates of a specific type from a flake, without a path attribute.

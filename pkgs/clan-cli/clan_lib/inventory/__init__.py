@@ -17,7 +17,7 @@ from clan_lib.persist.inventory_store import InventorySnapshot, InventoryStore
 
 
 @API.register
-def get_inventory(flake: Flake, nix_options:list[str] | None) -> InventorySnapshot:
+def get_inventory(flake: Flake, nix_options: list[str] | None) -> InventorySnapshot:
     inventory_store = InventoryStore(flake)
     inventory = inventory_store.read(nix_options=nix_options)
     return inventory
