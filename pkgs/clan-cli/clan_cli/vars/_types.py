@@ -29,7 +29,7 @@ class GeneratorUpdate:
 
 
 class StoreBase(ABC):
-    def __init__(self, machine: "machines.Machine", *, nix_options: list[str] | None) -> None:
+    def __init__(self, machine: "machines.Machine") -> None:
         self.machine = machine
 
     @property
@@ -39,7 +39,7 @@ class StoreBase(ABC):
 
     # get a single fact
     @abstractmethod
-    def get(self, generator: "Generator", name: str,  *, nix_options: list[str] | None) -> bytes:
+    def get(self, generator: "Generator", name: str, *, nix_options: list[str] | None) -> bytes:
         pass
 
     @abstractmethod
@@ -101,7 +101,8 @@ class StoreBase(ABC):
         var: "Var",
         value: bytes,
         is_migration: bool = False,
-        *, nix_options: list[str] | None
+        *,
+        nix_options: list[str] | None,
     ) -> Path | None:
         if self.exists(generator, var.name):
             if self.is_secret_store:
@@ -171,23 +172,23 @@ class StoreBase(ABC):
         hash_file.write_text(hash_str)
         return hash_file
 
-    def hash_is_valid(self, generator: "Generator", *, nix_options: list[str] | None) -> bool:
+    def hash_is_valid(self, generator: "Generator") -> bool:
         """
         Check if the invalidation hash is up to date
         If the hash is not set in nix and hasn't been stored before, it is considered valid
             -> this provides backward and forward compatibility
         """
         stored_hash = self.get_validation(generator)
-        target_hash = generator.validation(nix_options=nix_options)
+        target_hash = generator.validation()
         # if the hash is neither set in nix nor on disk, it is considered valid (provides backwards compat)
         if target_hash is None and stored_hash is None:
             return True
         return stored_hash == target_hash
 
     @abstractmethod
-    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options:list[str] | None) -> None:
         pass
 
     @abstractmethod
-    def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
+    def upload(self, host: Remote, phases: list[str],  *, nix_options: list[str] | None) -> None:
         pass

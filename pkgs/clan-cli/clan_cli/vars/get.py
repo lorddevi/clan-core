@@ -14,8 +14,8 @@ log = logging.getLogger(__name__)
 
 
 @API.register
-def get_var(base_dir: str, machine_name: str, var_id: str) -> Var:
-    vars_ = get_vars(base_dir=base_dir, machine_name=machine_name)
+def get_var(base_dir: str, machine_name: str, var_id: str, *, nix_options: list[str] | None) -> Var:
+    vars_ = get_vars(base_dir=base_dir, machine_name=machine_name, nix_options=nix_options)
     results = []
     for var in vars_:
         if var.id == var_id:
@@ -40,8 +40,8 @@ def get_var(base_dir: str, machine_name: str, var_id: str) -> Var:
     raise ClanError(msg)
 
 
-def get_command(machine_name: str, var_id: str, flake: Flake, *, nix_options:list[str] | None) -> None:
-    var = get_var(str(flake.path), machine_name, var_id)
+def get_command(machine_name: str, var_id: str, flake: Flake, *, nix_options: list[str] | None) -> None:
+    var = get_var(str(flake.path), machine_name, var_id, nix_options=nix_options)
     if not var.exists:
         msg = f"Var {var.id} has not been generated yet"
         raise ClanError(msg)
@@ -58,7 +58,7 @@ def _get_command(
         machine_name=args.machine,
         var_id=args.var_id,
         flake=args.flake,
-        nix_options=args.option,
+        nix_options=args.option
     )
 
 

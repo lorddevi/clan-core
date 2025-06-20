@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 @dataclass
 class Generator:
     name: str
+    nix_options: list[str] | None
     files: list[Var] = field(default_factory=list)
     share: bool = False
     prompts: list[Prompt] = field(default_factory=list)
@@ -57,10 +58,10 @@ class Generator:
     @cached_property
     def exists(self) -> bool:
         assert self._machine is not None
-        return check_vars(self._machine, generator_name=self.name, nix_options=None) # TODO: propagate nix_options
+        return check_vars(self._machine, generator_name=self.name, nix_options=self.nix_options)
 
     @classmethod
-    def from_json(cls: type["Generator"], data: dict[str, Any]) -> "Generator":
+    def from_json(cls: type["Generator"], data: dict[str, Any], *, nix_options: list[str] | None) -> "Generator":
         return cls(
             name=data["name"],
             share=data["share"],
@@ -68,21 +69,20 @@ class Generator:
             dependencies=data["dependencies"],
             migrate_fact=data["migrateFact"],
             prompts=[Prompt.from_json(p) for p in data["prompts"].values()],
+            nix_options=nix_options,
         )
 
-    def final_script(self,  *, nix_options: list[str] | None) -> Path:
+    def final_script(self, *, nix_options: list[str] | None) -> Path:
         assert self._machine is not None
         final_script = self._machine.build_nix(
-            f'config.clan.core.vars.generators."{self.name}".finalScript',
-            nix_options=nix_options,
+            f'config.clan.core.vars.generators."{self.name}".finalScript', nix_options=nix_options
         )
         return final_script
 
-    def validation(self, *, nix_options: list[str] | None) -> str | None:
+    def validation(self) -> str | None:
         assert self._machine is not None
         return self._machine.eval_nix(
-            f'config.clan.core.vars.generators."{self.name}".validationHash',
-            nix_options=nix_options,
+            f'config.clan.core.vars.generators."{self.name}".validationHash'
         )
 
 
@@ -130,11 +130,13 @@ def decrypt_dependencies(
     generator: Generator,
     secret_vars_store: StoreBase,
     public_vars_store: StoreBase,
+    *,
+    nix_options: list[str] | None,
 ) -> dict[str, dict[str, bytes]]:
     decrypted_dependencies: dict[str, Any] = {}
     for generator_name in set(generator.dependencies):
         decrypted_dependencies[generator_name] = {}
-        for dep_generator in machine.vars_generators():
+        for dep_generator in machine.vars_generators(nix_options=nix_options):
             if generator_name == dep_generator.name:
                 break
         else:
@@ -144,11 +146,11 @@ def decrypt_dependencies(
         for file in dep_files:
             if file.secret:
                 decrypted_dependencies[generator_name][file.name] = (
-                    secret_vars_store.get(dep_generator, file.name, nix_options=None)
+                    secret_vars_store.get(dep_generator, file.name, nix_options=nix_options)
                 )
             else:
                 decrypted_dependencies[generator_name][file.name] = (
-                    public_vars_store.get(dep_generator, file.name, nix_options=None)
+                    public_vars_store.get(dep_generator, file.name, nix_options=nix_options)
                 )
     return decrypted_dependencies
 
@@ -192,6 +194,7 @@ def execute_generator(
         generator,
         secret_vars_store,
         public_vars_store,
+        nix_options=nix_options
     )
 
     def get_prompt_value(prompt_name: str) -> str:
@@ -257,7 +260,7 @@ def execute_generator(
                     generator,
                     file,
                     secret_file.read_bytes(),
-                    nix_options=nix_options,
+                    nix_options=nix_options
                 )
                 secret_changed = True
             else:
@@ -265,12 +268,12 @@ def execute_generator(
                     generator,
                     file,
                     secret_file.read_bytes(),
-                    nix_options=nix_options,
+                    nix_options=nix_options
                 )
                 public_changed = True
             if file_path:
                 files_to_commit.append(file_path)
-            validation = generator.validation(nix_options=nix_options)
+            validation = generator.validation()
             if validation is not None:
                 if public_changed:
                     files_to_commit.append(
@@ -331,10 +334,10 @@ def _get_previous_value(
     if not prompt.persist:
         return None
 
-    pub_store = machine.public_vars_store
+    pub_store = machine.public_vars_store(nix_options=nix_options)
     if pub_store.exists(generator, prompt.name):
         return pub_store.get(generator, prompt.name, nix_options=nix_options).decode()
-    sec_store = machine.secret_vars_store
+    sec_store = machine.secret_vars_store(nix_options=nix_options)
     if sec_store.exists(generator, prompt.name):
         return sec_store.get(generator, prompt.name, nix_options=nix_options).decode()
     return None
@@ -350,7 +353,7 @@ def get_closure(
 ) -> list[Generator]:
     from . import graph
 
-    vars_generators = machine.vars_generators()
+    vars_generators = machine.vars_generators(nix_options=nix_options)
     generators: dict[str, Generator] = {
         generator.name: generator for generator in vars_generators
     }
@@ -374,7 +377,9 @@ def get_closure(
     if include_previous_values:
         for generator in result_closure:
             for prompt in generator.prompts:
-                prompt.previous_value = _get_previous_value(machine, generator, prompt, nix_options=nix_options)
+                prompt.previous_value = _get_previous_value(
+                    machine, generator, prompt, nix_options=nix_options
+                )
 
     return result_closure
 
@@ -408,17 +413,21 @@ def _generate_vars_for_machine(
     nix_options: list[str] | None,
 ) -> bool:
     for generator in generators:
-        if check_can_migrate(machine, generator):
-            migrate_files(machine, generator)
+        if check_can_migrate(machine, generator, nix_options=nix_options):
+            migrate_files(machine, generator, nix_options=nix_options)
         else:
             execute_generator(
                 machine=machine,
                 generator=generator,
-                secret_vars_store=machine.secret_vars_store,
-                public_vars_store=machine.public_vars_store,
+                secret_vars_store=machine.secret_vars_store(
+                    nix_options=nix_options
+                ),
+                public_vars_store=machine.public_vars_store(
+                    nix_options=nix_options
+                ),
                 prompt_values=all_prompt_values.get(generator.name, {}),
                 no_sandbox=no_sandbox,
-                nix_options=nix_options,
+                nix_options=nix_options
             )
     return True
 
@@ -437,7 +446,7 @@ def generate_vars_for_machine(
 
     machine = Machine(name=machine_name, flake=Flake(str(base_dir)))
     generators_set = set(generators)
-    generators_ = [g for g in machine.vars_generators() if g.name in generators_set]
+    generators_ = [g for g in machine.vars_generators(nix_options=nix_options) if g.name in generators_set]
 
     return _generate_vars_for_machine(
         machine=machine,
@@ -459,13 +468,18 @@ def generate_vars_for_machine_interactive(
 ) -> bool:
     _generator = None
     if generator_name:
-        for generator in machine.vars_generators():
+        for generator in machine.vars_generators(nix_options=nix_options):
             if generator.name == generator_name:
                 _generator = generator
                 break
 
-    pub_healtcheck_msg = machine.public_vars_store.health_check(_generator, nix_options=None)
-    sec_healtcheck_msg = machine.secret_vars_store.health_check(_generator, nix_options=None)
+
+    pub_healtcheck_msg = machine.public_vars_store(
+        nix_options=nix_options
+    ).health_check(_generator, nix_options=nix_options)
+    sec_healtcheck_msg = machine.secret_vars_store(
+        nix_options=nix_options
+    ).health_check(_generator, nix_options=nix_options)
 
     if pub_healtcheck_msg or sec_healtcheck_msg:
         msg = f"Health check failed for machine {machine.name}:\n"
@@ -475,7 +489,9 @@ def generate_vars_for_machine_interactive(
             msg += f"Secret vars store: {sec_healtcheck_msg}"
         raise ClanError(msg)
 
-    generators = get_closure(machine, generator_name, regenerate, nix_options=nix_options)
+    generators = get_closure(
+        machine, generator_name, regenerate, nix_options=nix_options
+    )
     if len(generators) == 0:
         return False
     all_prompt_values = {}
@@ -489,7 +505,7 @@ def generate_vars_for_machine_interactive(
         generators,
         all_prompt_values,
         no_sandbox=no_sandbox,
-        nix_options=None,
+        nix_options=nix_options,
     )
 
 
@@ -499,6 +515,8 @@ def generate_vars(
     regenerate: bool = False,
     no_sandbox: bool = False,
     fake_prompts: bool = False,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     was_regenerated = False
     for machine in machines:
@@ -510,7 +528,7 @@ def generate_vars(
                 regenerate,
                 no_sandbox=no_sandbox,
                 fake_prompts=fake_prompts,
-                nix_options=None,
+                nix_options=nix_options,
             )
         except Exception as exc:
             errors += [(machine, exc)]
@@ -533,8 +551,8 @@ def generate_command(args: argparse.Namespace) -> None:
     if args.flake is None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
-    flake: Flake = args.flake
-    machines: list[Machine] = list(list_full_machines(flake, args.option).values())
+
+    machines: list[Machine] = list(list_full_machines(args.flake, args.option).values())
 
     if len(args.machines) > 0:
         machines = list(
@@ -549,12 +567,11 @@ def generate_command(args: argparse.Namespace) -> None:
     system = config["system"]
     machine_names = [machine.name for machine in machines]
     # test
-
-    flake.precache(
+    args.flake.precache(
         [
             f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.clan.core.vars.generators.*.validationHash",
             f"clanInternals.machines.{system}.{{{','.join(machine_names)}}}.config.system.clan.deployment.file",
-        ], nix_options=args.option
+        ]
     )
     has_changed = generate_vars(
         machines,
@@ -562,9 +579,10 @@ def generate_command(args: argparse.Namespace) -> None:
         args.regenerate,
         no_sandbox=args.no_sandbox,
         fake_prompts=args.fake_prompts,
+        nix_options=args.option,
     )
     if has_changed:
-        flake.invalidate_cache()
+        args.flake.invalidate_cache()
 
 
 def register_generate_parser(parser: argparse.ArgumentParser) -> None:

@@ -57,7 +57,7 @@ def flash_machine(
         system_config_nix: dict[str, Any] = {}
 
         generate_facts([machine], nix_options=nix_options)
-        generate_vars([machine])
+        generate_vars([machine], nix_options=nix_options)
 
         if system_config.language:
             if system_config.language not in list_possible_languages():
@@ -92,7 +92,7 @@ def flash_machine(
                 "users": {"root": {"openssh": {"authorizedKeys": {"keys": root_keys}}}}
             }
 
-        for generator in machine.vars_generators():
+        for generator in machine.vars_generators(nix_options=nix_options):
             for file in generator.files:
                 if file.needed_for == "partitioning":
                     msg = f"Partitioning time secrets are not supported with `clan flash write`: clan.core.vars.generators.{generator.name}.files.{file.name}"
@@ -100,7 +100,7 @@ def flash_machine(
 
         with TemporaryDirectory(prefix="disko-install-") as _tmpdir:
             tmpdir = Path(_tmpdir)
-            upload_dir = machine.secrets_upload_directory
+            upload_dir = machine.secrets_upload_directory(nix_options=nix_options)
 
             if upload_dir.startswith("/"):
                 local_dir = tmpdir / upload_dir[1:]
@@ -108,7 +108,7 @@ def flash_machine(
                 local_dir = tmpdir / upload_dir
 
             local_dir.mkdir(parents=True)
-            machine.secret_facts_store.upload(local_dir, nix_options=nix_options)
+            machine.secret_facts_store(nix_options=nix_options).upload(local_dir, nix_options=nix_options)
             populate_secret_vars(machine, local_dir, nix_options=nix_options)
             disko_install = []
 

@@ -33,9 +33,7 @@ class SecretStore(StoreBase):
 
     @property
     def _store_backend(self) -> str:
-        backend = self.machine.eval_nix(
-            "config.clan.core.vars.settings.passBackend", nix_options=None
-        )
+        backend = self.machine.eval_nix("config.clan.core.vars.settings.passBackend")
         return backend
 
     @property
@@ -61,13 +59,14 @@ class SecretStore(StoreBase):
         var: Var,
         value: bytes,
         *,
-        nix_options: list[str] | None,
+        nix_options: list[str] | None
     ) -> Path | None:
         pass_call = ["insert", "-m", str(self.entry_dir(generator, var.name))]
         self._run_pass(*pass_call, options=RunOpts(input=value, check=True))
         return None  # we manage the files outside of the git repo
 
-    def get(self, generator: Generator, name: str, *, nix_options: list[str] | None) -> bytes:
+    def get(self, generator: Generator, name: str,         *,
+        nix_options: list[str] | None) -> bytes:
         pass_name = str(self.entry_dir(generator, name))
         return self._run_pass("show", pass_name).stdout.encode()
 
@@ -91,7 +90,7 @@ class SecretStore(StoreBase):
         self._run_pass(*pass_call, options=RunOpts(check=True))
         return []
 
-    def generate_hash(self) -> bytes:
+    def generate_hash(self, *, nix_options: list[str] | None) -> bytes:
         hashes = []
         hashes.append(
             run(
@@ -145,19 +144,19 @@ class SecretStore(StoreBase):
         hashes.sort()
 
         manifest = []
-        for generator in self.machine.vars_generators():
+        for generator in self.machine.vars_generators(nix_options=nix_options):
             for file in generator.files:
                 manifest.append(f"{generator.name}/{file.name}".encode())
         manifest += hashes
         return b"\n".join(manifest)
 
-    def needs_upload(self, host: Remote) -> bool:
-        local_hash = self.generate_hash()
+    def needs_upload(self, host: Remote, *, nix_options:list[str] | None) -> bool:
+        local_hash = self.generate_hash(nix_options=nix_options)
         remote_hash = host.run(
             # TODO get the path to the secrets from the machine
             [
                 "cat",
-                f"{self.machine.deployment['password-store']['secretLocation']}/.{self._store_backend}_info",
+                f"{self.machine.deployment(nix_options=nix_options)['password-store']['secretLocation']}/.{self._store_backend}_info",
             ],
             RunOpts(log=Log.STDERR, check=False),
         ).stdout.strip()
@@ -168,8 +167,8 @@ class SecretStore(StoreBase):
 
         return local_hash.decode() != remote_hash
 
-    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options: list[str] | None) -> None:
-        vars_generators = self.machine.vars_generators()
+    def populate_dir(self, output_dir: Path, phases: list[str], *, nix_options:list[str] | None) -> None:
+        vars_generators = self.machine.vars_generators(nix_options=nix_options)
         if "users" in phases:
             with tarfile.open(
                 output_dir / "secrets_for_users.tar.gz", "w:gz"
@@ -228,19 +227,19 @@ class SecretStore(StoreBase):
                         out_file.parent.mkdir(parents=True, exist_ok=True)
                         out_file.write_bytes(self.get(generator, file.name, nix_options=nix_options))
 
-        (output_dir / f".{self._store_backend}_info").write_bytes(self.generate_hash())
+        (output_dir / f".{self._store_backend}_info").write_bytes(self.generate_hash(nix_options=nix_options))
 
     def upload(self, host: Remote, phases: list[str], *, nix_options: list[str] | None) -> None:
         if "partitioning" in phases:
             msg = "Cannot upload partitioning secrets"
             raise NotImplementedError(msg)
-        if not self.needs_upload(host):
+        if not self.needs_upload(host, nix_options=nix_options):
             log.info("Secrets already uploaded")
             return
         with TemporaryDirectory(prefix="vars-upload-") as _tempdir:
             pass_dir = Path(_tempdir).resolve()
             self.populate_dir(pass_dir, phases, nix_options=nix_options)
             upload_dir = Path(
-                self.machine.deployment["password-store"]["secretLocation"]
+                self.machine.deployment(nix_options=nix_options)["password-store"]["secretLocation"]
             )
             upload(host, pass_dir, upload_dir)

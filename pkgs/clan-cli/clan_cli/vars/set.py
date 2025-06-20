@@ -21,10 +21,10 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake, 
     else:
         _machine = machine
     if isinstance(var, str):
-        _var = get_var(str(flake.path), _machine.name, var)
+        _var = get_var(str(flake.path), _machine.name, var, nix_options=nix_options)
     else:
         _var = var
-    path = _var.set(value,nix_options=nix_options)
+    path = _var.set(value, nix_options=nix_options)
     if path:
         commit_files(
             [path],
@@ -33,9 +33,9 @@ def set_var(machine: str | Machine, var: str | Var, value: bytes, flake: Flake, 
         )
 
 
-def set_via_stdin(machine_name: str, var_id: str, flake: Flake, *, nix_options: list[str] | None) -> None:
+def set_via_stdin(machine_name: str, var_id: str, flake: Flake,  *, nix_options:list[str] | None) -> None:
     machine = Machine(name=machine_name, flake=flake)
-    var = get_var(str(flake.path), machine_name, var_id)
+    var = get_var(str(flake.path), machine_name, var_id, nix_options=nix_options)
     if sys.stdin.isatty():
         new_value = ask(
             var.id,

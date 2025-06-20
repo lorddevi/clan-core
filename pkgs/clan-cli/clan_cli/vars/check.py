@@ -27,13 +27,18 @@ class VarStatus:
         self.invalid_generators = invalid_generators
 
 
-def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_options: list[str] | None) -> VarStatus:
+def vars_status(
+    machine: Machine,
+    generator_name: None | str = None,
+    *,
+    nix_options: list[str] | None,
+) -> VarStatus:
     missing_secret_vars = []
     missing_public_vars = []
     # signals if a var needs to be updated (eg. needs re-encryption due to new users added)
     unfixed_secret_vars = []
     invalid_generators = []
-    generators = machine.vars_generators()
+    generators = machine.vars_generators(nix_options=nix_options)
     if generator_name:
         for generator in generators:
             if generator_name == generator.name:
@@ -47,20 +52,27 @@ def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_opt
 
     for generator in generators:
         generator.machine(machine)
+
         for file in generator.files:
             file.store(
-                machine.secret_vars_store if file.secret else machine.public_vars_store
+                machine.secret_vars_store(nix_options=nix_options)
+                if file.secret
+                else machine.public_vars_store(nix_options=nix_options)
             )
             file.generator(generator)
 
             if file.secret:
-                if not machine.secret_vars_store.exists(generator, file.name):
+                if not machine.secret_vars_store(
+                    nix_options=nix_options
+                ).exists(generator, file.name):
                     machine.info(
                         f"Secret var '{file.name}' for service '{generator.name}' in machine {machine.name} is missing."
                     )
                     missing_secret_vars.append(file)
                 else:
-                    msg = machine.secret_vars_store.health_check(
+                    msg = machine.secret_vars_store(
+                        nix_options=nix_options
+                    ).health_check(
                         generator=generator,
                         file_name=file.name,
                         nix_options=nix_options,
@@ -71,15 +83,21 @@ def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_opt
                         )
                         unfixed_secret_vars.append(file)
 
-            elif not machine.public_vars_store.exists(generator, file.name):
+            elif not machine.public_vars_store(nix_options=nix_options).exists(
+                generator, file.name
+            ):
                 machine.info(
                     f"Public var '{file.name}' for service '{generator.name}' in machine {machine.name} is missing."
                 )
                 missing_public_vars.append(file)
         # check if invalidation hash is up to date
         if not (
-            machine.secret_vars_store.hash_is_valid(generator,nix_options=nix_options)
-            and machine.public_vars_store.hash_is_valid(generator, nix_options=nix_options)
+            machine.secret_vars_store(nix_options=nix_options).hash_is_valid(
+                generator
+            )
+            and machine.public_vars_store(
+                nix_options=nix_options
+            ).hash_is_valid(generator)
         ):
             invalid_generators.append(generator.name)
             machine.info(
@@ -97,7 +115,7 @@ def vars_status(machine: Machine, generator_name: None | str = None,  *, nix_opt
     )
 
 
-def check_vars(machine: Machine, generator_name: None | str = None, *, nix_options: list[str] | None) -> bool:
+def check_vars(machine: Machine, generator_name: None | str = None, *, nix_options:list[str] | None) -> bool:
     status = vars_status(machine, generator_name=generator_name, nix_options=nix_options)
     return not (
         status.missing_secret_vars

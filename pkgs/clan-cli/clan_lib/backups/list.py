@@ -40,10 +40,10 @@ def list_provider(machine: Machine, host: Remote, provider: str) -> list[Backup]
     return results
 
 
-def list_backups(machine: Machine, provider: str | None = None) -> list[Backup]:
+def list_backups(machine: Machine, provider: str | None = None, *, nix_options: list[str] | None) -> list[Backup]:
     backup_metadata = machine.eval_nix("config.clan.core.backups", nix_options=None)
     results = []
-    with machine.target_host().ssh_control_master() as host:
+    with machine.target_host(nix_options=nix_options).ssh_control_master() as host:
         if provider is None:
             for _provider in backup_metadata["providers"]:
                 results += list_provider(machine, host, _provider)

@@ -39,13 +39,16 @@ def list_full_machines(
             msg = "InternalError: Machine name is required. But got a machine without a name."
             raise ClanError(msg)
 
-        machine = Machine(name=name, flake=flake)
+        machine = Machine(
+            name=name,
+            flake=flake
+        )
         res[machine.name] = machine
 
     return res
 
 
-def query_machines_by_tags(flake: Flake, tags: list[str], *, nix_options:list[str] | None) -> dict[str, Machine]:
+def query_machines_by_tags(flake: Flake, tags: list[str], *, nix_options: list[str] | None) -> dict[str, Machine]:
     """
     Query machines by their respective tags, if multiple tags are specified
     then only machines that have those respective tags specified will be listed.
@@ -82,7 +85,7 @@ def extract_header(c: str) -> str:
 
 
 @API.register
-def get_machine_details(machine: Machine, *, nix_options:list[str] | None) -> MachineDetails:
+def get_machine_details(machine: Machine, *, nix_options: list[str] | None) -> MachineDetails:
     machine_inv = get_machine(machine.flake, machine.name, nix_options=nix_options)
     hw_config = HardwareConfig.detect_type(machine)
 

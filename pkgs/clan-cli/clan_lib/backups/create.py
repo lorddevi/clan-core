@@ -2,10 +2,10 @@ from clan_lib.errors import ClanError
 from clan_lib.machines.machines import Machine
 
 
-def create_backup(machine: Machine, provider: str | None = None) -> None:
+def create_backup(machine: Machine, provider: str | None = None, *, nix_options: list[str] | None) -> None:
     machine.info(f"creating backup for {machine.name}")
     backup_scripts = machine.eval_nix("config.clan.core.backups", nix_options=None)
-    host = machine.target_host()
+    host = machine.target_host(nix_options=nix_options)
     if provider is None:
         if not backup_scripts["providers"]:
             msg = "No providers specified"

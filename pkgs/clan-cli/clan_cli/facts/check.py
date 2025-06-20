@@ -8,24 +8,26 @@ from clan_cli.completions import add_dynamic_completer, complete_machines
 log = logging.getLogger(__name__)
 
 
-def check_secrets(machine: Machine, service: None | str = None) -> bool:
+def check_secrets(machine: Machine, service: None | str = None, *, nix_options: list[str] | None) -> bool:
     missing_secret_facts = []
     missing_public_facts = []
-    services = [service] if service else list(machine.facts_data.keys())
+    services = [service] if service else list(machine.facts_data(nix_options=nix_options).keys())
+
+
     for service in services:
-        for secret_fact in machine.facts_data[service]["secret"]:
+        for secret_fact in machine.facts_data(nix_options=nix_options)[service]["secret"]:
             if isinstance(secret_fact, str):
                 secret_name = secret_fact
             else:
                 secret_name = secret_fact["name"]
-            if not machine.secret_facts_store.exists(service, secret_name):
+            if not machine.secret_facts_store(nix_options=nix_options).exists(service, secret_name):
                 machine.info(
                     f"Secret fact '{secret_fact}' for service '{service}' is missing."
                 )
                 missing_secret_facts.append((service, secret_name))
 
-        for public_fact in machine.facts_data[service]["public"]:
-            if not machine.public_facts_store.exists(service, public_fact):
+        for public_fact in machine.facts_data(nix_options=nix_options)[service]["public"]:
+            if not machine.public_facts_store(nix_options=nix_options).exists(service, public_fact):
                 machine.info(
                     f"Public fact '{public_fact}' for service '{service}' is missing."
                 )
@@ -41,7 +43,7 @@ def check_command(args: argparse.Namespace) -> None:
         name=args.machine,
         flake=args.flake,
     )
-    check_secrets(machine, service=args.service)
+    check_secrets(machine, service=args.service, nix_options=args.option)
 
 
 def register_check_parser(parser: argparse.ArgumentParser) -> None:

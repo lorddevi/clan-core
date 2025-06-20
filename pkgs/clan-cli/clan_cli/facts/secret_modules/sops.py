@@ -20,7 +20,7 @@ class SecretStore(SecretStoreBase):
         if not hasattr(self.machine, "facts_data"):
             return
 
-        if not self.machine.facts_data:
+        if not self.machine.facts_data(nix_options=nix_options):
             return
 
         if has_machine(self.machine.flake_dir, self.machine.name):
@@ -31,7 +31,7 @@ class SecretStore(SecretStoreBase):
             sops_secrets_folder(self.machine.flake_dir)
             / f"{self.machine.name}-age.key",
             priv_key,
-            add_groups=self.machine.deployment["sops"]["defaultGroups"],
+            add_groups=self.machine.deployment(nix_options=nix_options)["sops"]["defaultGroups"],
             age_plugins=load_age_plugins(self.machine.flake, nix_options=nix_options),
         )
         add_machine(self.machine.flake_dir, self.machine.name, pub_key, False)

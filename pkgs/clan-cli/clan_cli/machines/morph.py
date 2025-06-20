@@ -42,7 +42,7 @@ def random_hostname() -> str:
 
 
 def morph_machine(
-    flake: Flake, template: str, ask_confirmation: bool, name: str | None = None,*, nix_options: list[str] | None
+    flake: Flake, template: str, ask_confirmation: bool, name: str | None = None, *, nix_options: list[str] | None
 ) -> None:
     cmd = nix_command(
         [
@@ -80,9 +80,9 @@ def morph_machine(
 
         machine = Machine(name=name, flake=Flake(str(flakedir)))
 
-        generate_vars([machine], generator_name=None, regenerate=False)
+        generate_vars([machine], generator_name=None, regenerate=False, nix_options=nix_options)
 
-        machine.secret_vars_store.populate_dir(
+        machine.secret_vars_store(nix_options=nix_options).populate_dir(
             output_dir=Path("/run/secrets"), phases=["activation", "users", "services"], nix_options=nix_options
         )
 
@@ -154,7 +154,7 @@ def morph_command(args: argparse.Namespace) -> None:
         template=args.template,
         ask_confirmation=args.confirm_firing,
         name=args.name,
-        nix_options=args.option
+        nix_options=args.option,
     )
 
 

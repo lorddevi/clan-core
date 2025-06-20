@@ -2,8 +2,9 @@ import argparse
 
 from clan_lib.backups.restore import restore_backup
 from clan_lib.errors import ClanError
-from clan_lib.machines.machines import Machine
 from clan_lib.flake import Flake
+from clan_lib.machines.machines import Machine
+
 from clan_cli.completions import (
     add_dynamic_completer,
     complete_backup_providers_for_machine,
@@ -22,6 +23,7 @@ def restore_command(args: argparse.Namespace) -> None:
         provider=args.provider,
         name=args.name,
         service=args.service,
+        nix_options=args.option
     )
 
 

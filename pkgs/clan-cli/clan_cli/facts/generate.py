@@ -77,11 +77,11 @@ def generate_service_facts(
     tmpdir: Path,
     prompt: Callable[[str, str], str],
     *,
-    nix_options: list[str] | None,
+    nix_options: list[str] | None
 ) -> bool:
     service_dir = tmpdir / service
     # check if all secrets exist and generate them if at least one is missing
-    needs_regeneration = not check_secrets(machine, service=service)
+    needs_regeneration = not check_secrets(machine, service=service, nix_options=nix_options)
     machine.debug(f"{service} needs_regeneration: {needs_regeneration}")
     if not (needs_regeneration or regenerate):
         return False
@@ -97,13 +97,13 @@ def generate_service_facts(
     secrets_dir.mkdir(parents=True)
     env["secrets"] = str(secrets_dir)
     # compatibility for old outputs.nix users
-    if isinstance(machine.facts_data[service]["generator"], str):
-        generator = machine.facts_data[service]["generator"]
+    if isinstance(machine.facts_data(nix_options=nix_options)[service]["generator"], str):
+        generator = machine.facts_data(nix_options=nix_options)[service]["generator"]
     else:
-        generator = machine.facts_data[service]["generator"]["finalScript"]
-        if machine.facts_data[service]["generator"]["prompt"]:
+        generator = machine.facts_data(nix_options=nix_options)[service]["generator"]["finalScript"]
+        if machine.facts_data(nix_options=nix_options)[service]["generator"]["prompt"]:
             prompt_value = prompt(
-                service, machine.facts_data[service]["generator"]["prompt"]
+                service, machine.facts_data(nix_options=nix_options)[service]["generator"]["prompt"]
             )
             env["prompt_value"] = prompt_value
     from clan_lib import bwrap
@@ -118,7 +118,7 @@ def generate_service_facts(
     )
     files_to_commit = []
     # store secrets
-    for secret_name, secret in machine.facts_data[service]["secret"].items():
+    for secret_name, secret in machine.facts_data(nix_options=nix_options)[service]["secret"].items():
         groups = secret.get("groups", [])
 
         secret_file = secrets_dir / secret_name
@@ -127,21 +127,17 @@ def generate_service_facts(
             msg += generator
             raise ClanError(msg)
         secret_path = secret_facts_store.set(
-            service,
-            secret_name,
-            secret_file.read_bytes(),
-            groups,
-            nix_options=nix_options,
+            service, secret_name, secret_file.read_bytes(), groups, nix_options=nix_options
         )
         if secret_path:
             files_to_commit.append(secret_path)
 
     # store facts
-    for name in machine.facts_data[service]["public"]:
+    for name in machine.facts_data(nix_options=nix_options)[service]["public"]:
         fact_file = facts_dir / name
         if not fact_file.is_file():
             msg = f"did not generate a file for '{name}' when running the following command:\n"
-            msg += machine.facts_data[service]["generator"]
+            msg += machine.facts_data(nix_options=nix_options)[service]["generator"]
             raise ClanError(msg)
         fact_file = public_facts_store.set(service, name, fact_file.read_bytes())
         if fact_file:
@@ -173,23 +169,23 @@ def _generate_facts_for_machine(
 
     machine_updated = False
 
-    if service and service not in machine.facts_data:
-        services = list(machine.facts_data.keys())
+    if service and service not in machine.facts_data(nix_options=nix_options):
+        services = list(machine.facts_data(nix_options=nix_options).keys())
         msg = f"Could not find service with name: {service}. The following services are available: {services}"
         raise ClanError(msg)
 
     if service:
-        machine_service_facts = {service: machine.facts_data[service]}
+        machine_service_facts = {service: machine.facts_data(nix_options=nix_options)[service]}
     else:
-        machine_service_facts = machine.facts_data
+        machine_service_facts = machine.facts_data(nix_options=nix_options)
 
     for service in machine_service_facts:
         machine_updated |= generate_service_facts(
             machine=machine,
             service=service,
             regenerate=regenerate,
-            secret_facts_store=machine.secret_facts_store,
-            public_facts_store=machine.public_facts_store,
+            secret_facts_store=machine.secret_facts_store(nix_options=nix_options),
+            public_facts_store=machine.public_facts_store(nix_options=nix_options),
             tmpdir=local_temp,
             prompt=prompt,
             nix_options=nix_options,
@@ -216,12 +212,7 @@ def generate_facts(
             errors = 0
             try:
                 was_regenerated |= _generate_facts_for_machine(
-                    machine,
-                    service,
-                    regenerate,
-                    tmpdir,
-                    prompt,
-                    nix_options=nix_options,
+                    machine, service, regenerate, tmpdir, prompt, nix_options=nix_options
                 )
             except (OSError, ClanError) as e:
                 machine.error(f"Failed to generate facts: {e}")

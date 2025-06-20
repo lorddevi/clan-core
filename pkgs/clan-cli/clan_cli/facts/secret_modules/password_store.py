@@ -117,8 +117,8 @@ class SecretStore(SecretStoreBase):
 
     def upload(self, output_dir: Path, nix_options: list[str] | None) -> None:
         os.umask(0o077)
-        for service in self.machine.facts_data:
-            for secret in self.machine.facts_data[service]["secret"]:
+        for service in self.machine.facts_data(nix_options=nix_options):
+            for secret in self.machine.facts_data(nix_options=nix_options)[service]["secret"]:
                 if isinstance(secret, dict):
                     secret_name = secret["name"]
                 else:

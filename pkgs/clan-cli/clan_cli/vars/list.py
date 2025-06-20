@@ -14,12 +14,12 @@ log = logging.getLogger(__name__)
 
 
 @API.register
-def get_vars(base_dir: str, machine_name: str) -> list[Var]:
+def get_vars(base_dir: str, machine_name: str, *, nix_options: list[str] | None) -> list[Var]:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
-    pub_store = machine.public_vars_store
-    sec_store = machine.secret_vars_store
+    pub_store = machine.public_vars_store(nix_options=nix_options)
+    sec_store = machine.secret_vars_store(nix_options=nix_options)
     all_vars = []
-    for generator in machine.vars_generators():
+    for generator in machine.vars_generators(nix_options=nix_options):
         for var in generator.files:
             if var.secret:
                 var.store(sec_store)
@@ -40,19 +40,19 @@ def _get_previous_value(
     if not prompt.persist:
         return None
 
-    pub_store = machine.public_vars_store
+    pub_store = machine.public_vars_store(nix_options=nix_options)
     if pub_store.exists(generator, prompt.name):
-        return pub_store.get(generator, prompt.name, nix_options=nix_options ).decode()
-    sec_store = machine.secret_vars_store
+        return pub_store.get(generator, prompt.name, nix_options=nix_options).decode()
+    sec_store = machine.secret_vars_store(nix_options=nix_options)
     if sec_store.exists(generator, prompt.name):
         return sec_store.get(generator, prompt.name, nix_options=nix_options).decode()
     return None
 
 
 @API.register
-def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] | None ) -> list[Generator]:
+def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] | None) -> list[Generator]:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
-    generators: list[Generator] = machine.vars_generators()
+    generators: list[Generator] = machine.vars_generators(nix_options=nix_options)
     for generator in generators:
         for prompt in generator.prompts:
             prompt.previous_value = _get_previous_value(machine, generator, prompt, nix_options=nix_options)
@@ -64,11 +64,11 @@ def get_generators(base_dir: str, machine_name: str, *, nix_options: list[str] |
 # TODO: raise error if mandatory prompt not provided
 @API.register
 def set_prompts(
-    base_dir: str, machine_name: str, updates: list[GeneratorUpdate]
+    base_dir: str, machine_name: str, updates: list[GeneratorUpdate], nix_options: list[str] | None
 ) -> None:
     machine = Machine(name=machine_name, flake=Flake(base_dir))
     for update in updates:
-        for generator in machine.vars_generators():
+        for generator in machine.vars_generators(nix_options=nix_options):
             if generator.name == update.generator:
                 break
         else:
@@ -77,10 +77,10 @@ def set_prompts(
         execute_generator(
             machine,
             generator,
-            secret_vars_store=machine.secret_vars_store,
-            public_vars_store=machine.public_vars_store,
+            secret_vars_store=machine.secret_vars_store(nix_options=nix_options),
+            public_vars_store=machine.public_vars_store(nix_options=nix_options),
             prompt_values=update.prompt_values,
-            nix_options=None,
+            nix_options=nix_options
         )
 
 
@@ -88,13 +88,13 @@ def stringify_vars(_vars: list[Var]) -> str:
     return "\n".join([str(var) for var in _vars])
 
 
-def stringify_all_vars(machine: Machine) -> str:
-    return stringify_vars(get_vars(str(machine.flake), machine.name))
+def stringify_all_vars(machine: Machine, *, nix_options:list[str] | None) -> str:
+    return stringify_vars(get_vars(str(machine.flake), machine.name, nix_options=nix_options))
 
 
 def list_command(args: argparse.Namespace) -> None:
     machine = Machine(name=args.machine, flake=args.flake)
-    print(stringify_all_vars(machine))
+    print(stringify_all_vars(machine, nix_options=args.option))
 
 
 def register_list_parser(parser: argparse.ArgumentParser) -> None:

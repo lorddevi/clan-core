@@ -10,11 +10,11 @@ log = logging.getLogger(__name__)
 
 
 def upload_secret_vars(machine: Machine, host: Remote, *, nix_options: list[str] | None) -> None:
-    machine.secret_vars_store.upload(host, phases=["activation", "users", "services"], nix_options=nix_options)
+    machine.secret_vars_store(nix_options=nix_options).upload(host, phases=["activation", "users", "services"], nix_options=nix_options)
 
 
-def populate_secret_vars(machine: Machine, directory: Path, *, nix_options: list[str] | None) -> None:
-    machine.secret_vars_store.populate_dir(
+def populate_secret_vars(machine: Machine, directory: Path, *, nix_options:list[str] | None) -> None:
+    machine.secret_vars_store(nix_options=nix_options).populate_dir(
         directory, phases=["activation", "users", "services"], nix_options=nix_options
     )
 
@@ -28,7 +28,7 @@ def upload_command(args: argparse.Namespace) -> None:
         populate_secret_vars(machine, directory, nix_options=args.option)
         return
 
-    with machine.target_host().ssh_control_master() as host, host.become_root() as host:
+    with machine.target_host(nix_options=args.option).ssh_control_master() as host, host.become_root() as host:
         upload_secret_vars(machine, host, nix_options=args.option)
 
 

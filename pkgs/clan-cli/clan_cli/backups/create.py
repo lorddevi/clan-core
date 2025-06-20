@@ -19,7 +19,7 @@ def create_command(args: argparse.Namespace) -> None:
         msg = "Could not find clan flake toplevel directory"
         raise ClanError(msg)
     machine = Machine(name=args.machine, flake=args.flake)
-    create_backup(machine=machine, provider=args.provider)
+    create_backup(machine=machine, provider=args.provider, nix_options=args.option)
 
 
 def register_create_parser(parser: argparse.ArgumentParser) -> None:

@@ -13,7 +13,7 @@ def get_command(args: argparse.Namespace) -> None:
     machine = Machine(name=args.machine, flake=args.flake)
 
     # the raw_facts are bytestrings making them not json serializable
-    raw_facts = machine.public_facts_store.get_all()
+    raw_facts = machine.public_facts_store(nix_options=args.option).get_all()
     facts = {}
     for key in raw_facts["TODO"]:
         facts[key] = raw_facts["TODO"][key].decode("utf8")

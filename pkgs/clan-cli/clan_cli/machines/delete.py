@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 
 @API.register
-def delete_machine(machine: Machine) -> None:
+def delete_machine(machine: Machine, *, nix_options: list[str] | None) -> None:
     inventory_store = inventory.InventoryStore(machine.flake)
     try:
         inventory_store.delete(
@@ -50,15 +50,15 @@ def delete_machine(machine: Machine) -> None:
         changed_paths.append(secret_path)
         shutil.rmtree(secret_path)
 
-    changed_paths.extend(machine.public_vars_store.delete_store())
-    changed_paths.extend(machine.secret_vars_store.delete_store())
+    changed_paths.extend(machine.public_vars_store(nix_options=nix_options).delete_store())
+    changed_paths.extend(machine.secret_vars_store(nix_options=nix_options).delete_store())
     # Remove the machine's key, and update secrets & vars that referenced it:
     if secrets_has_machine(machine.flake.path, machine.name):
         secrets_machine_remove(machine.flake.path, machine.name)
 
 
 def delete_command(args: argparse.Namespace) -> None:
-    delete_machine(Machine(flake=args.flake, name=args.name))
+    delete_machine(Machine(flake=args.flake, name=args.name), nix_options=args.option)
 
 
 def register_delete_parser(parser: argparse.ArgumentParser) -> None:

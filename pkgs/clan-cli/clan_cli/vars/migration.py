@@ -16,6 +16,8 @@ def _migration_file_exists(
     machine: "Machine",
     generator: "Generator",
     fact_name: str,
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     for file in generator.files:
         if file.name == fact_name:
@@ -26,13 +28,13 @@ def _migration_file_exists(
 
     is_secret = file.secret
     if is_secret:
-        if machine.secret_facts_store.exists(generator.name, fact_name):
+        if machine.secret_facts_store(nix_options=nix_options).exists(generator.name, fact_name):
             return True
         machine.debug(
             f"Cannot migrate fact {fact_name} for service {generator.name}, as it does not exist in the secret fact store"
         )
     if not is_secret:
-        if machine.public_facts_store.exists(generator.name, fact_name):
+        if machine.public_facts_store(nix_options=nix_options).exists(generator.name, fact_name):
             return True
         machine.debug(
             f"Cannot migrate fact {fact_name} for service {generator.name}, as it does not exist in the public fact store"
@@ -46,6 +48,8 @@ def _migrate_file(
     var_name: str,
     service_name: str,
     fact_name: str,
+    *,
+    nix_options: list[str] | None,
 ) -> list[Path]:
     for file in generator.files:
         if file.name == var_name:
@@ -57,16 +61,16 @@ def _migrate_file(
     paths = []
 
     if file.secret:
-        old_value = machine.secret_facts_store.get(service_name, fact_name, nix_options=None)
-        maybe_path = machine.secret_vars_store.set(
-            generator, file, old_value, is_migration=True, nix_options=None
+        old_value = machine.secret_facts_store(nix_options=nix_options).get(service_name, fact_name, nix_options=nix_options)
+        maybe_path = machine.secret_vars_store(nix_options=nix_options).set(
+            generator, file, old_value, is_migration=True, nix_options=nix_options
         )
         if maybe_path:
             paths.append(maybe_path)
     else:
-        old_value = machine.public_facts_store.get(service_name, fact_name)
-        maybe_path = machine.public_vars_store.set(
-            generator, file, old_value, is_migration=True, nix_options=None
+        old_value = machine.public_facts_store(nix_options=nix_options).get(service_name, fact_name)
+        maybe_path = machine.public_vars_store(nix_options=nix_options).set(
+            generator, file, old_value, is_migration=True, nix_options=nix_options
         )
         if maybe_path:
             paths.append(maybe_path)
@@ -77,14 +81,16 @@ def _migrate_file(
 def migrate_files(
     machine: "Machine",
     generator: "Generator",
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     not_found = []
     files_to_commit = []
     for file in generator.files:
-        if _migration_file_exists(machine, generator, file.name):
+        if _migration_file_exists(machine, generator, file.name, nix_options=nix_options):
             assert generator.migrate_fact is not None
             files_to_commit += _migrate_file(
-                machine, generator, file.name, generator.migrate_fact, file.name
+                machine, generator, file.name, generator.migrate_fact, file.name, nix_options=nix_options
             )
         else:
             not_found.append(file.name)
@@ -101,6 +107,8 @@ def migrate_files(
 def check_can_migrate(
     machine: "Machine",
     generator: "Generator",
+    *,
+    nix_options: list[str] | None,
 ) -> bool:
     service_name = generator.migrate_fact
     if not service_name:
@@ -110,12 +118,12 @@ def check_can_migrate(
     all_files_present = True
     for file in generator.files:
         if file.secret:
-            if machine.secret_vars_store.exists(generator, file.name):
+            if machine.secret_vars_store(nix_options=nix_options).exists(generator, file.name):
                 all_files_missing = False
             else:
                 all_files_present = False
         else:
-            if machine.public_vars_store.exists(generator, file.name):
+            if machine.public_vars_store(nix_options=nix_options).exists(generator, file.name):
                 all_files_missing = False
             else:
                 all_files_present = False
@@ -130,7 +138,7 @@ def check_can_migrate(
     # ensure that all files can be migrated (exists in the corresponding fact store)
     return bool(
         all(
-            _migration_file_exists(machine, generator, file.name)
+            _migration_file_exists(machine, generator, file.name, nix_options=nix_options)
             for file in generator.files
         )
     )

@@ -95,7 +95,7 @@ def flash_command(args: argparse.Namespace) -> None:
         debug=opts.debug,
         write_efi_boot_entries=opts.write_efi_boot_entries,
         extra_args=opts.nix_options,
-        nix_options=args.option
+        nix_options=args.option,
     )
 
 

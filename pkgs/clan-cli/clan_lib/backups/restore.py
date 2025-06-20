@@ -56,9 +56,11 @@ def restore_backup(
     provider: str,
     name: str,
     service: str | None = None,
+    *,
+    nix_options: list[str] | None,
 ) -> None:
     errors = []
-    with machine.target_host().ssh_control_master() as host:
+    with machine.target_host(nix_options=nix_options).ssh_control_master() as host:
         if service is None:
             backup_folders = machine.eval_nix(
                 "config.clan.core.state", nix_options=None

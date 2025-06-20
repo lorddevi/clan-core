@@ -53,10 +53,10 @@ def test_dependencies_as_files(temp_dir: Path) -> None:
 
 
 def test_required_generators() -> None:
-    gen_1 = Generator(name="gen_1", dependencies=[])
-    gen_2 = Generator(name="gen_2", dependencies=["gen_1"])
-    gen_2a = Generator(name="gen_2a", dependencies=["gen_2"])
-    gen_2b = Generator(name="gen_2b", dependencies=["gen_2"])
+    gen_1 = Generator(name="gen_1", dependencies=[], nix_options=None)
+    gen_2 = Generator(name="gen_2", dependencies=["gen_1"], nix_options=None)
+    gen_2a = Generator(name="gen_2a", dependencies=["gen_2"], nix_options=None)
+    gen_2b = Generator(name="gen_2b", dependencies=["gen_2"], nix_options=None)
 
     gen_1.exists = True
     gen_2.exists = False
@@ -141,7 +141,7 @@ def test_generate_public_and_secret_vars(
 
     machine = Machine(name="my_machine", flake=Flake(str(flake.path)))
     assert not check_vars(machine, nix_options=None)
-    vars_text = stringify_all_vars(machine)
+    vars_text = stringify_all_vars(machine, nix_options=None)
     assert "my_generator/my_value: <not set>" in vars_text
     assert "my_generator/my_secret: <not set>" in vars_text
     assert "my_shared_generator/my_shared_value: <not set>" in vars_text
@@ -173,29 +173,29 @@ def test_generate_public_and_secret_vars(
     )
     assert (
         get_var(
-            str(machine.flake.path), machine.name, "my_generator/my_value"
+            str(machine.flake.path), machine.name, "my_generator/my_value", nix_options=None
         ).printable_value
         == "public"
     )
     assert (
         get_var(
-            str(machine.flake.path), machine.name, "my_shared_generator/my_shared_value"
+            str(machine.flake.path), machine.name, "my_shared_generator/my_shared_value", nix_options=None
         ).printable_value
         == "shared"
     )
-    vars_text = stringify_all_vars(machine)
+    vars_text = stringify_all_vars(machine, nix_options=None)
     in_repo_store = in_repo.FactStore(
         Machine(name="my_machine", flake=Flake(str(flake.path)))
     )
-    assert not in_repo_store.exists(Generator("my_generator"), "my_secret")
+    assert not in_repo_store.exists(Generator("my_generator", nix_options=None), "my_secret")
     sops_store = sops.SecretStore(
         Machine(name="my_machine", flake=Flake(str(flake.path))), nix_options=None
     )
-    assert sops_store.exists(Generator("my_generator"), "my_secret")
-    assert sops_store.get(Generator("my_generator"), "my_secret", nix_options=None).decode() == "secret"
-    assert sops_store.exists(Generator("dependent_generator"), "my_secret")
+    assert sops_store.exists(Generator("my_generator", nix_options=None), "my_secret")
+    assert sops_store.get(Generator("my_generator", nix_options=None), "my_secret", nix_options=None).decode() == "secret"
+    assert sops_store.exists(Generator("dependent_generator", nix_options=None), "my_secret")
     assert (
-        sops_store.get(Generator("dependent_generator"), "my_secret", nix_options=None).decode()
+        sops_store.get(Generator("dependent_generator", nix_options=None), "my_secret", nix_options=None).decode()
         == "shared"
     )
 
@@ -267,17 +267,17 @@ def test_generate_secret_var_sops_with_default_group(
     in_repo_store = in_repo.FactStore(
         Machine(name="my_machine", flake=Flake(str(flake.path)))
     )
-    assert not in_repo_store.exists(Generator("first_generator"), "my_secret")
+    assert not in_repo_store.exists(Generator("first_generator", nix_options=None), "my_secret")
     sops_store = sops.SecretStore(
         Machine(name="my_machine", flake=Flake(str(flake.path))), nix_options=None
     )
-    assert sops_store.exists(Generator("first_generator"), "my_secret")
+    assert sops_store.exists(Generator("first_generator", nix_options=None), "my_secret")
     assert (
-        sops_store.get(Generator("first_generator"), "my_secret", nix_options=None).decode() == "hello\n"
+        sops_store.get(Generator("first_generator", nix_options=None), "my_secret", nix_options=None).decode() == "hello\n"
     )
-    assert sops_store.exists(Generator("second_generator"), "my_secret")
+    assert sops_store.exists(Generator("second_generator", nix_options=None), "my_secret")
     assert (
-        sops_store.get(Generator("second_generator"), "my_secret", nix_options=None).decode() == "hello\n"
+        sops_store.get(Generator("second_generator", nix_options=None), "my_secret", nix_options=None).decode() == "hello\n"
     )
 
     # add another user to the group and check if secret gets re-encrypted
@@ -297,10 +297,10 @@ def test_generate_secret_var_sops_with_default_group(
     # check if new user can access the secret
     monkeypatch.setenv("USER", "user2")
     assert sops_store.user_has_access(
-        "user2", Generator("first_generator", share=False), "my_secret"
+        "user2", Generator("first_generator", share=False, nix_options=None), "my_secret"
     )
     assert sops_store.user_has_access(
-        "user2", Generator("second_generator", share=False), "my_secret"
+        "user2", Generator("second_generator", share=False, nix_options=None), "my_secret"
     )
 
     # Rotate key of a user
@@ -319,10 +319,10 @@ def test_generate_secret_var_sops_with_default_group(
     )
     monkeypatch.setenv("USER", "user2")
     assert sops_store.user_has_access(
-        "user2", Generator("first_generator", share=False), "my_secret"
+        "user2", Generator("first_generator", share=False, nix_options=None), "my_secret"
     )
     assert sops_store.user_has_access(
-        "user2", Generator("second_generator", share=False), "my_secret"
+        "user2", Generator("second_generator", share=False, nix_options=None), "my_secret"
     )
 
 
@@ -358,16 +358,16 @@ def test_generated_shared_secret_sops(
     m1_sops_store = sops.SecretStore(machine1, nix_options=None)
     m2_sops_store = sops.SecretStore(machine2, nix_options=None)
     assert m1_sops_store.exists(
-        Generator("my_shared_generator", share=True), "my_shared_secret"
+        Generator("my_shared_generator", share=True, nix_options=None), "my_shared_secret"
     )
     assert m2_sops_store.exists(
-        Generator("my_shared_generator", share=True), "my_shared_secret"
+        Generator("my_shared_generator", share=True, nix_options=None), "my_shared_secret"
     )
     assert m1_sops_store.machine_has_access(
-        Generator("my_shared_generator", share=True), "my_shared_secret"
+        Generator("my_shared_generator", share=True, nix_options=None), "my_shared_secret"
     )
     assert m2_sops_store.machine_has_access(
-        Generator("my_shared_generator", share=True), "my_shared_secret"
+        Generator("my_shared_generator", share=True, nix_options=None), "my_shared_secret"
     )
 
 
@@ -410,36 +410,36 @@ def test_generate_secret_var_password_store(
     store = password_store.SecretStore(
         Machine(name="my_machine", flake=Flake(str(flake.path)))
     )
-    assert store.exists(Generator("my_generator", share=False, files=[]), "my_secret")
+    assert store.exists(Generator("my_generator", share=False, files=[], nix_options=None), "my_secret")
     assert not store.exists(
-        Generator("my_generator", share=True, files=[]), "my_secret"
+        Generator("my_generator", share=True, files=[], nix_options=None), "my_secret"
     )
     assert store.exists(
-        Generator("my_shared_generator", share=True, files=[]), "my_shared_secret"
+        Generator("my_shared_generator", share=True, files=[], nix_options=None), "my_shared_secret"
     )
     assert not store.exists(
-        Generator("my_shared_generator", share=False, files=[]), "my_shared_secret"
+        Generator("my_shared_generator", share=False, files=[], nix_options=None), "my_shared_secret"
     )
 
-    generator = Generator(name="my_generator", share=False, files=[])
+    generator = Generator(name="my_generator", share=False, files=[], nix_options=None)
     assert store.get(generator, "my_secret", nix_options=None).decode() == "hello\n"
-    vars_text = stringify_all_vars(machine)
+    vars_text = stringify_all_vars(machine, nix_options=None)
     assert "my_generator/my_secret" in vars_text
 
-    my_generator = Generator("my_generator", share=False, files=[])
+    my_generator = Generator("my_generator", share=False, files=[], nix_options=None)
     var_name = "my_secret"
     store.delete(my_generator, var_name)
     assert not store.exists(my_generator, var_name)
 
     store.delete_store()
     store.delete_store()  # check idempotency
-    my_generator2 = Generator("my_generator2", share=False, files=[])
+    my_generator2 = Generator("my_generator2", share=False, files=[], nix_options=None)
     var_name = "my_secret2"
     assert not store.exists(my_generator2, var_name)
 
     # The shared secret should still be there,
     # not sure if we can delete those automatically:
-    my_shared_generator = Generator("my_shared_generator", share=True, files=[])
+    my_shared_generator = Generator("my_shared_generator", share=True, files=[], nix_options=None)
     var_name = "my_shared_secret"
     assert store.exists(my_shared_generator, var_name)
 
@@ -489,14 +489,14 @@ def test_generate_secret_for_multiple_machines(
     in_repo_store2 = in_repo.FactStore(
         Machine(name="machine2", flake=Flake(str(flake.path)))
     )
-    assert in_repo_store1.exists(Generator("my_generator"), "my_value")
-    assert in_repo_store2.exists(Generator("my_generator"), "my_value")
+    assert in_repo_store1.exists(Generator("my_generator", nix_options=None), "my_value")
+    assert in_repo_store2.exists(Generator("my_generator", nix_options=None), "my_value")
     assert (
-        in_repo_store1.get(Generator("my_generator"), "my_value", nix_options=None).decode()
+        in_repo_store1.get(Generator("my_generator", nix_options=None), "my_value", nix_options=None).decode()
         == "machine1\n"
     )
     assert (
-        in_repo_store2.get(Generator("my_generator"), "my_value", nix_options=None).decode()
+        in_repo_store2.get(Generator("my_generator", nix_options=None), "my_value", nix_options=None).decode()
         == "machine2\n"
     )
     # check if secret vars have been created correctly
@@ -506,13 +506,13 @@ def test_generate_secret_for_multiple_machines(
     sops_store2 = sops.SecretStore(
         Machine(name="machine2", flake=Flake(str(flake.path))), nix_options=None
     )
-    assert sops_store1.exists(Generator("my_generator"), "my_secret")
-    assert sops_store2.exists(Generator("my_generator"), "my_secret")
+    assert sops_store1.exists(Generator("my_generator", nix_options=None), "my_secret")
+    assert sops_store2.exists(Generator("my_generator", nix_options=None), "my_secret")
     assert (
-        sops_store1.get(Generator("my_generator"), "my_secret", nix_options=None).decode() == "machine1\n"
+        sops_store1.get(Generator("my_generator", nix_options=None), "my_secret", nix_options=None).decode() == "machine1\n"
     )
     assert (
-        sops_store2.get(Generator("my_generator"), "my_secret", nix_options=None).decode() == "machine2\n"
+        sops_store2.get(Generator("my_generator", nix_options=None), "my_secret", nix_options=None).decode() == "machine2\n"
     )
 
 
@@ -552,25 +552,25 @@ def test_prompt(
     in_repo_store = in_repo.FactStore(
         Machine(name="my_machine", flake=Flake(str(flake.path)))
     )
-    assert in_repo_store.exists(Generator("my_generator"), "line_value")
+    assert in_repo_store.exists(Generator("my_generator", nix_options=None), "line_value")
     assert (
-        in_repo_store.get(Generator("my_generator"), "line_value", nix_options=None).decode()
+        in_repo_store.get(Generator("my_generator", nix_options=None), "line_value", nix_options=None).decode()
         == "line input"
     )
 
-    assert in_repo_store.exists(Generator("my_generator"), "multiline_value")
+    assert in_repo_store.exists(Generator("my_generator", nix_options=None), "multiline_value")
     assert (
-        in_repo_store.get(Generator("my_generator"), "multiline_value", nix_options=None).decode()
+        in_repo_store.get(Generator("my_generator", nix_options=None), "multiline_value", nix_options=None).decode()
         == "my\nmultiline\ninput\n"
     )
     sops_store = sops.SecretStore(
         Machine(name="my_machine", flake=Flake(str(flake.path))), nix_options=None
     )
     assert sops_store.exists(
-        Generator(name="my_generator", share=False, files=[]), "prompt_persist"
+        Generator(name="my_generator", share=False, files=[], nix_options=None), "prompt_persist"
     )
     assert (
-        sops_store.get(Generator(name="my_generator"), "prompt_persist", nix_options=None).decode()
+        sops_store.get(Generator(name="my_generator", nix_options=None), "prompt_persist", nix_options=None).decode()
         == "prompt_persist"
     )
 
@@ -611,7 +611,7 @@ def test_multi_machine_shared_vars(
     sops_store_2 = sops.SecretStore(machine2, nix_options=None)
     in_repo_store_1 = in_repo.FactStore(machine1)
     in_repo_store_2 = in_repo.FactStore(machine2)
-    generator = Generator("shared_generator", share=True)
+    generator = Generator("shared_generator", share=True, nix_options=None)
     # generate for machine 1
     cli.run(["vars", "generate", "--flake", str(flake.path), "machine1"])
     # read out values for machine 1
@@ -663,13 +663,12 @@ def test_api_set_prompts(
             "my_generator": {
                 "prompt1": "input1",
             }
-        },
-        nix_options=None
+        }, nix_options=None
     )
     machine = Machine(name="my_machine", flake=Flake(str(flake.path)))
     store = in_repo.FactStore(machine)
-    assert store.exists(Generator("my_generator"), "prompt1")
-    assert store.get(Generator("my_generator"), "prompt1", nix_options=None).decode() == "input1"
+    assert store.exists(Generator("my_generator", nix_options=None), "prompt1")
+    assert store.get(Generator("my_generator", nix_options=None), "prompt1", nix_options=None).decode() == "input1"
     generate_vars_for_machine(
         machine_name="my_machine",
         base_dir=flake.path,
@@ -678,17 +677,15 @@ def test_api_set_prompts(
             "my_generator": {
                 "prompt1": "input2",
             }
-        },
-        nix_options=None
+        }, nix_options=None
     )
-    assert store.get(Generator("my_generator"), "prompt1", nix_options=None).decode() == "input2"
+    assert store.get(Generator("my_generator", nix_options=None), "prompt1", nix_options=None).decode() == "input2"
 
     generators = get_generators_closure(
         machine_name="my_machine",
         base_dir=flake.path,
         full_closure=True,
-        include_previous_values=True,
-        nix_options=None,
+        include_previous_values=True, nix_options=None
     )
     assert len(generators) == 1
     assert generators[0].name == "my_generator"
@@ -724,8 +721,7 @@ def test_stdout_of_generate(
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=flake),
             "my_generator",
-            regenerate=False,
-            nix_options=None,
+            regenerate=False, nix_options=None
         )
 
     assert "Updated var my_generator/my_value" in caplog.text
@@ -738,8 +734,7 @@ def test_stdout_of_generate(
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=flake),
             "my_generator",
-            regenerate=True,
-            nix_options=None,
+            regenerate=True, nix_options=None
         )
     assert "Updated var my_generator/my_value" in caplog.text
     assert "old: world" in caplog.text
@@ -750,8 +745,7 @@ def test_stdout_of_generate(
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=flake),
             "my_generator",
-            regenerate=True,
-            nix_options=None,
+            regenerate=True, nix_options=None
         )
     assert "Updated var" not in caplog.text
     assert "hello" in caplog.text
@@ -760,8 +754,7 @@ def test_stdout_of_generate(
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=flake),
             "my_secret_generator",
-            regenerate=False,
-            nix_options=None,
+            regenerate=False, nix_options=None
         )
     assert "Updated secret var my_secret_generator/my_secret" in caplog.text
     assert "hello" not in caplog.text
@@ -770,15 +763,13 @@ def test_stdout_of_generate(
         "my_machine",
         "my_secret_generator/my_secret",
         b"world",
-        Flake(str(flake.path)),
-        nix_options=None,
+        Flake(str(flake.path)), nix_options=None
     )
     with caplog.at_level(logging.INFO):
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=flake),
             "my_secret_generator",
-            regenerate=True,
-            nix_options=None,
+            regenerate=True, nix_options=None
         )
     assert "Updated secret var my_secret_generator/my_secret" in caplog.text
     assert "world" not in caplog.text
@@ -831,14 +822,14 @@ def test_migration(
     sops_store = sops.SecretStore(
         Machine(name="my_machine", flake=Flake(str(flake.path))), nix_options=None
     )
-    assert in_repo_store.exists(Generator("my_generator"), "my_value")
-    assert in_repo_store.get(Generator("my_generator"), "my_value", nix_options=None).decode() == "hello"
-    assert sops_store.exists(Generator("my_generator"), "my_secret")
-    assert sops_store.get(Generator("my_generator"), "my_secret", nix_options=None).decode() == "hello"
+    assert in_repo_store.exists(Generator("my_generator", nix_options=None), "my_value")
+    assert in_repo_store.get(Generator("my_generator", nix_options=None), "my_value", nix_options=None).decode() == "hello"
+    assert sops_store.exists(Generator("my_generator", nix_options=None), "my_secret")
+    assert sops_store.get(Generator("my_generator", nix_options=None), "my_secret", nix_options=None).decode() == "hello"
 
-    assert in_repo_store.exists(Generator("other_generator"), "other_value")
+    assert in_repo_store.exists(Generator("other_generator", nix_options=None), "other_value")
     assert (
-        in_repo_store.get(Generator("other_generator"), "other_value", nix_options=None).decode()
+        in_repo_store.get(Generator("other_generator", nix_options=None), "other_value", nix_options=None).decode()
         == "value-from-vars"
     )
 
@@ -868,8 +859,7 @@ def test_fails_when_files_are_left_from_other_backend(
         generate_vars_for_machine_interactive(
             Machine(name="my_machine", flake=Flake(str(flake.path))),
             generator,
-            regenerate=False,
-            nix_options=None,
+            regenerate=False, nix_options=None
         )
     # Will raise. It was secret before, but now it's not.
     my_secret_generator["files"]["my_secret"]["secret"] = (
@@ -886,15 +876,13 @@ def test_fails_when_files_are_left_from_other_backend(
                 generate_vars_for_machine_interactive(
                     Machine(name="my_machine", flake=Flake(str(flake.path))),
                     generator,
-                    regenerate=False,
-                    nix_options=None,
+                    regenerate=False, nix_options=None
                 )
         else:
             generate_vars_for_machine_interactive(
                 Machine(name="my_machine", flake=Flake(str(flake.path))),
                 generator,
-                regenerate=False,
-                nix_options=None,
+                regenerate=False, nix_options=None
             )
 
 
@@ -930,12 +918,12 @@ def test_invalidation(
     cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
     machine = Machine(name="my_machine", flake=Flake(str(flake.path)))
     value1 = get_var(
-        str(machine.flake.path), machine.name, "my_generator/my_value"
+        str(machine.flake.path), machine.name, "my_generator/my_value", nix_options=None
     ).printable_value
     # generate again and make sure nothing changes without the invalidation data being set
     cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
     value1_new = get_var(
-        str(machine.flake.path), machine.name, "my_generator/my_value"
+        str(machine.flake.path), machine.name, "my_generator/my_value", nix_options=None
     ).printable_value
     assert value1 == value1_new
     # set the invalidation data of the generator
@@ -944,13 +932,13 @@ def test_invalidation(
     # generate again and make sure the value changes
     cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
     value2 = get_var(
-        str(machine.flake.path), machine.name, "my_generator/my_value"
+        str(machine.flake.path), machine.name, "my_generator/my_value", nix_options=None
     ).printable_value
     assert value1 != value2
     # generate again without changing invalidation data -> value should not change
     cli.run(["vars", "generate", "--flake", str(flake.path), "my_machine"])
     value2_new = get_var(
-        str(machine.flake.path), machine.name, "my_generator/my_value"
+        str(machine.flake.path), machine.name, "my_generator/my_value", nix_options=None
     ).printable_value
     assert value2 == value2_new
 
@@ -1004,9 +992,7 @@ def test_dynamic_invalidation(
     # before generating, dependent generator validation should be empty; see bogus hardware-configuration.nix above
     # we have to avoid `*.files.value` in this initial select because the generators haven't been run yet
     # Generators 0: The initial generators before any 'vars generate'
-    generators_0 = machine.eval_nix(
-        f"{gen_prefix}.*.{{validationHash}}", nix_options=None
-    )
+    generators_0 = machine.eval_nix(f"{gen_prefix}.*.{{validationHash}}")
     assert generators_0["dependent_generator"]["validationHash"] is None
 
     # generate both my_generator and (the dependent) dependent_generator
@@ -1015,7 +1001,7 @@ def test_dynamic_invalidation(
 
     # after generating once, dependent generator validation should be set
     # Generators_1: The generators after the first 'vars generate'
-    generators_1 = machine.eval_nix(gen_prefix, nix_options=None)
+    generators_1 = machine.eval_nix(gen_prefix)
     assert generators_1["dependent_generator"]["validationHash"] is not None
 
     # @tangential: after generating once, neither generator should want to run again because `clan vars generate` should have re-evaluated the dependent generator's validationHash after executing the parent generator but before executing the dependent generator
@@ -1028,7 +1014,7 @@ def test_dynamic_invalidation(
     cli.run(["vars", "generate", "--flake", str(flake.path), machine.name])
     clan_flake.invalidate_cache()
     # Generators_2: The generators after the second 'vars generate'
-    generators_2 = machine.eval_nix(gen_prefix, nix_options=None)
+    generators_2 = machine.eval_nix(gen_prefix)
     assert (
         generators_1["dependent_generator"]["validationHash"]
         == generators_2["dependent_generator"]["validationHash"]

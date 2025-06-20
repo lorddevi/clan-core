@@ -12,21 +12,21 @@ from clan_cli.ssh.upload import upload
 log = logging.getLogger(__name__)
 
 
-def upload_secrets(machine: Machine, host: Remote, nix_options: list[str] | None) -> None:
-    if not machine.secret_facts_store.needs_upload(host):
+def upload_secrets(machine: Machine, host: Remote, *, nix_options: list[str] | None) -> None:
+    if not machine.secret_facts_store(nix_options=nix_options).needs_upload(host):
         machine.info("Secrets already uploaded")
         return
 
     with TemporaryDirectory(prefix="facts-upload-") as _tempdir:
         local_secret_dir = Path(_tempdir).resolve()
-        machine.secret_facts_store.upload(local_secret_dir, nix_options=nix_options)
-        remote_secret_dir = Path(machine.secrets_upload_directory)
+        machine.secret_facts_store(nix_options=nix_options).upload(local_secret_dir, nix_options=nix_options)
+        remote_secret_dir = Path(machine.secrets_upload_directory(nix_options=nix_options))
         upload(host, local_secret_dir, remote_secret_dir)
 
 
 def upload_command(args: argparse.Namespace) -> None:
     machine = Machine(name=args.machine, flake=args.flake)
-    with machine.target_host().ssh_control_master() as host:
+    with machine.target_host(nix_options=args.option).ssh_control_master() as host:
         upload_secrets(machine, host, nix_options=args.option)
 
 

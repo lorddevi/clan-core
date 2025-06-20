@@ -198,7 +198,7 @@ def test_clan_create_api(
     # Invalidate cache because of new machine creation
     clan_dir_flake.invalidate_cache()
 
-    target_host = machine.target_host().override(
+    target_host = machine.target_host(nix_options=None).override(
         private_key=private_key, host_key_check=HostKeyCheck.NONE
     )
     result = check_machine_online(target_host)
