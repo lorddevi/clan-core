@@ -4,6 +4,7 @@
     [
       ./backups.nix
       ./machine-id
+      ./state-version
       ./defaults.nix
       ./facts
       ./inventory
