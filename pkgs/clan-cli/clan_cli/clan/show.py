@@ -7,8 +7,8 @@ log = logging.getLogger(__name__)
 
 
 def show_command(args: argparse.Namespace) -> None:
-    flake_path = args.flake.path
-    meta = show_clan_meta(flake_path)
+    flake = args.flake
+    meta = show_clan_meta(flake)
 
     print(f"Name: {meta.get('name')}")
     print(f"Description: {meta.get('description', '-')}")
