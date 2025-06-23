@@ -33,6 +33,7 @@
 
             users.users.root.openssh.authorizedKeys.keys = builtins.attrValues settings.allowedKeys;
           };
+        _globals.vars.generators.foo = {};
       };
   };
 }

@@ -2,6 +2,7 @@
   lib,
   config,
   _ctx,
+  _globals,
   ...
 }:
 let
@@ -383,7 +384,11 @@ in
                   '';
                   type = types.deferredModuleWith {
                     staticModules = [
-                      ({
+                      ({ instanceName, ...}: {
+                        options._globals = mkOption {
+                          type = types.deferredModule;
+                          default = { };
+                        };
                         options.nixosModule = mkOption {
                           type = types.deferredModule;
                           default = { };
@@ -450,6 +455,7 @@ in
                           roles = applySettings instanceName config.instances.${instanceName};
                         in
                         {
+                          inherit _globals;
                           inherit instanceName roles;
                           machine = {
                             name = machineName;
@@ -712,6 +718,44 @@ in
         lib.mapAttrs config.perMachine allMachines;
     };
 
+    _globals = mkOption {
+      type = types.deferredModule;
+      default = {
+        imports = lib.concatLists (
+          lib.mapAttrsToList (
+            machineName: machine:
+            let
+              instanceResults =
+                lib.foldlAttrs
+                  (
+                    roleAcc: roleName: role:
+                    roleAcc
+                    // lib.foldlAttrs (
+                      instanceAcc: instanceName: instance:
+                      instanceAcc
+                      // {
+                        _globals = {
+                          imports = instanceAcc._globals.imports ++ [
+                            (instance.allMachines.${machineName}._globals or {})
+                          ];
+                        };
+                      }
+                    ) roleAcc role.allInstances
+                  )
+                  {
+                    _globals = {
+                      imports = [ ];
+                    };
+                  }
+                  config.result.allRoles;
+
+            in
+            instanceResults._globals.imports
+          ) config.result.allMachines
+        );
+      };
+    };
+
     result.final = mkOption {
       visible = false;
       readOnly = true;
@@ -747,7 +791,6 @@ in
                           else
                             serviceModule.result.final.${machineName}.nixosModule
                         ) instance.allMachines.${machineName}.services or { })
-
                       )
                       ++ (
                         if instance.allMachines.${machineName}.nixosModule or { } != { } then

@@ -55,6 +55,14 @@
       {
         clan = {
           meta.name = "clan-core";
+
+          inventory.instances = {
+            "A" = {
+              module.name = "admin";
+
+              roles.default.tags.all = {};
+            };
+          };
         };
 
         systems = import systems;

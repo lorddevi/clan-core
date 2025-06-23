@@ -51,6 +51,7 @@ let
 in
 {
   resolve_module_spec = import ./import_module_spec.nix { inherit lib callInventoryAdapter; };
+  globals = import ./globals.nix { inherit lib clanLib; };
   test_simple =
     let
       res = callInventoryAdapter {
