@@ -1,18 +1,14 @@
-{ config, lib, ... }:
-let
-  var = config.clan.core.vars.generators.state-version.files.version or { };
-in
+{ ... }:
 {
-  system.stateVersion = lib.mkDefault (lib.removeSuffix "\n" var.value);
+  assertions = [
+    {
+      assertion = true;
+      message = ''
+        The state-version module is deprecated and has been migrated to a clan option.
+        Migrate your configuration to use it directly by setting:
 
-  clan.core.vars.generators.state-version = {
-    files.version = {
-      secret = false;
-      value = lib.mkDefault config.system.nixos.release;
-    };
-    runtimeInputs = [ ];
-    script = ''
-      echo -n ${config.system.stateVersion} > "$out"/version
-    '';
-  };
+        `clan.core.settings.state-version = true`
+      '';
+    }
+  ];
 }
