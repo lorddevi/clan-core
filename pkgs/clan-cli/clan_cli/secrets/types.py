@@ -22,6 +22,7 @@ def public_or_private_age_key_type(arg_value: str) -> str:
     if Path(arg_value).is_file():
         arg_value = Path(arg_value).read_text().strip()
 
+    print(f"Callded get_public_age_keys: {arg_value}")
     public_keys = get_public_age_keys(arg_value)
 
     match len(public_keys):

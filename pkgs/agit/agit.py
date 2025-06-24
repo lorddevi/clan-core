@@ -2,6 +2,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,50 @@ from pathlib import Path
 # HEAD: The local branch containing the changes you are proposing
 TARGET_REMOTE_REPOSITORY = "origin"
 DEFAULT_TARGET_BRANCH = "main"
+
+
+def sanitize_topic_for_git_ref(topic: str) -> str:
+    """
+    Sanitize a topic name to be a valid Git reference name.
+
+    This function ensures the topic can be used as a Git branch name by:
+    - Replacing colons (:) with hyphens (-)
+    - Replacing spaces with hyphens (-)
+    - Replacing other invalid Git ref characters
+    - Removing or replacing problematic sequences
+    - Ensuring it doesn't start/end with invalid characters
+
+    The transformation is deterministic and predictable.
+    """
+    if not topic:
+        print("Please provide an AGit topic")
+        sys.exit(1)
+
+    sanitized = re.sub(r"[:\s~^?*\[\]]", "-", topic)
+    sanitized = re.sub(r"[\x00-\x1f\x7f]", "-", sanitized)
+
+    # Remove sequences that are invalid in Git refs
+    sanitized = re.sub(r"\.\.", "-", sanitized)
+    sanitized = re.sub(r"@\{", "-", sanitized)
+    sanitized = re.sub(r"\\", "-", sanitized)
+
+    sanitized = re.sub(r"-+", "-", sanitized)
+
+    sanitized = sanitized.strip(".-/")
+
+    if sanitized.startswith("."):
+        sanitized = "topic-" + sanitized[1:]
+
+    if sanitized == "@":
+        sanitized = "at-topic"
+
+    if not sanitized:
+        print(
+            "Could not sanitize the AGit topic automatically, please provide one on the cli through --topic"
+        )
+        sys.exit(1)
+
+    return sanitized
 
 
 def get_gitea_api_url(remote: str = "origin") -> str:
@@ -331,10 +376,21 @@ def create_agit_push(
             commit_title, _ = get_latest_commit_info()
             topic = commit_title
 
+    # Sanitize the topic for Git reference use
+    # This ensures the topic can be checked out as a valid Git branch name
+    sanitized_topic = sanitize_topic_for_git_ref(topic)
+
+    if topic != sanitized_topic:
+        print(f"  Original topic: {topic}")
+        print(f"  Git ref topic: {sanitized_topic}")
+    else:
+        print(f"  Topic: {topic}")
+
     refspec = f"{local_branch}:refs/for/{branch}"
     push_cmd = ["git", "push", remote, refspec]
 
-    push_cmd.extend(["-o", f"topic={topic}"])
+    # Use the sanitized topic for the Git operation
+    push_cmd.extend(["-o", f"topic={sanitized_topic}"])
 
     if title:
         push_cmd.extend(["-o", f"title={title}"])

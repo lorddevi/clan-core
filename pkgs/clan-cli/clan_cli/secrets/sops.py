@@ -286,11 +286,14 @@ def get_public_age_keys(contents: str) -> set[str]:
     keys: set[str] = set()
     recipient: str | None = None
 
+    print(contents)
     for line_number, line in enumerate(contents.splitlines()):
         match = AGE_RECIPIENT_REGEX.match(line)
+        print(line)
 
         if match:
             recipient = match[1]
+            print(f"Recipient: {recipient}")
             if not recipient:
                 msg = (
                     f"Empty or invalid recipient on line {line_number}. "
@@ -299,6 +302,10 @@ def get_public_age_keys(contents: str) -> set[str]:
                 raise ClanError(msg)
 
             keys.add(recipient)
+        else:
+            print("Not a recipient")
+            print(f"line {line}")
+            print(f"line# {line_number}")
 
         if line.startswith("#"):
             continue
