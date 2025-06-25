@@ -115,15 +115,13 @@
           clanModulesViaService
           ;
       };
-      devShells.docs = pkgs.callPackage ./shell.nix {
-        inherit (self'.packages) docs clan-cli-docs inventory-api-docs;
-        inherit
-          asciinema-player-js
-          asciinema-player-css
-          module-docs
-          self'
-          ;
-      };
+      devShells.docs = self'.packages.docs.overrideAttrs (_old: {
+        shellHook = ''
+          git_root=$(git rev-parse --show-toplevel)
+          cd "$git_root"
+          runPhase configurePhase
+        '';
+      });
       packages = {
         docs = pkgs.python3.pkgs.callPackage ./default.nix {
           clan-core = self;
