@@ -13,6 +13,9 @@ let
     (evalModules {
       # Static modules
       modules = [
+        {
+          inherit clanLib;
+        }
         clanLib.inventory.interface
         {
           tags.all = [ ];

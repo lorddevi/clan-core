@@ -1,9 +1,4 @@
 {
-  clanLib,
-  # workaround for docs rendering to include fake instance options
-  noInstanceOptions ? false,
-}:
-{
   lib,
   config,
   options,
@@ -101,6 +96,7 @@ in
     ./assertions.nix
   ];
   options = {
+    # Internal things
     _inventoryFile = lib.mkOption {
       type = types.path;
       readOnly = true;
@@ -112,6 +108,17 @@ in
       visible = false;
       default = { };
     };
+    clanLib = lib.mkOption {
+      type = types.raw;
+      internal = true;
+      visible = false;
+    };
+    noInstanceOptions = lib.mkOption {
+      type = types.bool;
+      internal = true;
+      visible = false;
+      default = false;
+    };
 
     options = lib.mkOption {
       internal = true;
@@ -119,6 +126,8 @@ in
       type = types.raw;
       default = options;
     };
+    # ---------------------------
+
     modules = lib.mkOption {
       # Don't define the type yet
       # We manually transform the value with types.deferredModule.merge later to keep them serializable
@@ -375,7 +384,7 @@ in
     };
 
     instances =
-      if noInstanceOptions then
+      if config.noInstanceOptions then
         { }
       else
         lib.mkOption {
@@ -414,7 +423,14 @@ in
                         default = { };
                         type = types.attrsOf (
                           types.submodule {
-                            imports = [ (import ./roles-interface.nix { inherit clanLib; }) ];
+                            imports = [
+                              {
+                                _module.args = {
+                                  inherit (config) clanLib;
+                                };
+                              }
+                              (import ./roles-interface.nix { })
+                            ];
                           }
                         );
                       };
