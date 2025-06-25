@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  clanLib,
   ...
 }:
 let
@@ -43,7 +42,8 @@ let
 
   checkService =
     modulepath: serviceName:
-    builtins.elem "inventory" (clanLib.modules.getFrontmatter modulepath serviceName).features or [ ];
+    builtins.elem "inventory"
+      (config.clanLib.modules.getFrontmatter modulepath serviceName).features or [ ];
 
   compileMachine =
     { machineConfig }:
@@ -112,7 +112,8 @@ let
         );
 
         features =
-          (clanLib.modules.getFrontmatter inventory.modules.${serviceName} serviceName).features or [ ];
+          (config.clanLib.modules.getFrontmatter inventory.modules.${serviceName} serviceName).features
+            or [ ];
         deprecationWarning = lib.optionalAttrs (builtins.elem "deprecated" features) {
           warnings = [
             ''
@@ -171,10 +172,10 @@ in
             in
             {
               _module.args = {
+                inherit (config) clanLib;
                 inherit
                   resolveTags
                   inventory
-                  clanLib
                   machineName
                   serviceConfigs
                   ;

@@ -5,6 +5,7 @@ let
 
 in
 {
+  # TODO: move these options into clan.inventoryClass module
   options = {
     directory = mkOption {
       type = types.path;

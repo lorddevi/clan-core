@@ -16,10 +16,6 @@ let
       localModuleSet ? { },
     }:
     (lib.evalModules {
-      # TODO: move clanLib from specialArgs to options
-      specialArgs = {
-        inherit clanLib;
-      };
       modules = [
         ./builder
         (lib.modules.importApply ./service-list-from-inputs.nix {
