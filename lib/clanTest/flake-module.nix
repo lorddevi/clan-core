@@ -198,6 +198,12 @@ in
             };
             modules = [
               clanLib.buildClanModule.flakePartsModule
+              (
+                { config, ... }:
+                {
+                  self.inputs.self.clan.modules = config.modules;
+                }
+              )
               {
                 _prefix = [
                   "checks"

@@ -27,6 +27,7 @@ let
     }).config;
 
   flakeInputsFixture = {
+    self.clan = { inherit (evalInventory inventoryModule) modules; };
     # Example upstream module
     upstream.clan.modules = {
       uzzi = {
@@ -46,7 +47,6 @@ let
     clanLib.inventory.mapInstances {
       flakeInputs = flakeInputsFixture;
       inherit inventory;
-      localModuleSet = inventory.modules;
     };
 in
 {

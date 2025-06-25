@@ -25,11 +25,10 @@ lib.fix (clanLib: {
     {
       moduleSpec,
       flakeInputs ? self.inputs,
-      localModuleSet ? self.clan.modules,
     }:
     let
       resolvedModule = clanLib.inventory.resolveModule {
-        inherit moduleSpec flakeInputs localModuleSet;
+        inherit moduleSpec flakeInputs;
       };
     in
     (clanLib.inventory.evalClanService {
@@ -40,7 +39,7 @@ lib.fix (clanLib: {
   # ClanLib functions
   evalClan = clanLib.callLib ./inventory/eval-clan-modules { };
   buildClanModule = clanLib.callLib ./modules { };
-  inventory = clanLib.callLib ./inventory { };
+  inventory = clanLib.callLib ./inventory { clanCore = self; };
   modules = clanLib.callLib ./inventory/frontmatter { };
   test = clanLib.callLib ./test { };
   # Custom types

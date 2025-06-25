@@ -12,6 +12,7 @@
 {
   lib,
   clanLib,
+  clanCore,
   ...
 }:
 let
@@ -33,18 +34,17 @@ let
     {
       moduleSpec,
       flakeInputs,
-      localModuleSet,
     }:
     let
-      # TODO:
+      inputName = if moduleSpec.input == null then "<clan>" else moduleSpec.input;
       resolvedModuleSet =
         # If the module.name is self then take the modules defined in the flake
         # Otherwise its an external input which provides the modules via 'clan.modules' attribute
-        if moduleSpec.input == null then
-          localModuleSet
-        else
-          let
-            input =
+        let
+          input =
+            if moduleSpec.input == null then
+              clanCore
+            else
               flakeInputs.${moduleSpec.input} or (throw ''
                 Flake doesn't provide input with name '${moduleSpec.input}'
 
@@ -62,15 +62,15 @@ let
                 - module.input = "${moduleSpec.input}"
 
               '');
-            clanAttrs =
-              input.clan
-                or (throw "It seems the flake input ${moduleSpec.input} doesn't export any clan resources");
-          in
-          clanAttrs.modules;
+          clanAttrs =
+            input.clan
+              or (throw "It seems the flake input ${moduleSpec.input} doesn't export any clan resources");
+        in
+        clanAttrs.modules;
 
       resolvedModule =
         resolvedModuleSet.${moduleSpec.name}
-          or (throw "flake doesn't provide clan-module with name ${moduleSpec.name}");
+          or (throw "flake input '${inputName}' doesn't provide clan-module with name ${moduleSpec.name}");
     in
     resolvedModule;
 in
@@ -82,7 +82,6 @@ in
       flakeInputs,
       # The clan inventory
       inventory,
-      localModuleSet,
       prefix ? [ ],
     }:
     let
@@ -94,7 +93,6 @@ in
         let
           resolvedModule = resolveModule {
             moduleSpec = instance.module;
-            inherit localModuleSet;
             inherit flakeInputs;
           };
 

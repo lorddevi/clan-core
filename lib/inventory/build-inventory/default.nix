@@ -13,7 +13,6 @@ let
       directory,
       flakeInputs,
       prefix ? [ ],
-      localModuleSet ? { },
     }:
     (lib.evalModules {
       # TODO: remove clanLib from specialArgs
@@ -23,7 +22,7 @@ let
       modules = [
         ./builder
         (lib.modules.importApply ./service-list-from-inputs.nix {
-          inherit flakeInputs clanLib localModuleSet;
+          inherit flakeInputs clanLib;
         })
         { inherit directory inventory; }
         (
@@ -32,7 +31,6 @@ let
           {
             distributedServices = clanLib.inventory.mapInstances {
               inherit (config) inventory;
-              inherit localModuleSet;
               inherit flakeInputs;
               prefix = prefix ++ [ "distributedServices" ];
             };

@@ -1,6 +1,12 @@
-{ lib, clanLib }:
+{
+  lib,
+  clanLib,
+  clanCore,
+}:
 let
-  services = clanLib.callLib ./distributed-service/inventory-adapter.nix { };
+  services = clanLib.callLib ./distributed-service/inventory-adapter.nix {
+    inherit clanCore;
+  };
 in
 {
   inherit (services) evalClanService mapInstances resolveModule;
