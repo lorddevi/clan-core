@@ -94,6 +94,8 @@ class DeployInfo:
 
 def find_reachable_host(deploy_info: DeployInfo) -> Remote | None:
     host = None
+    if len(deploy_info.addrs) == 1:
+        return deploy_info.addrs[0]
     for addr in deploy_info.addrs:
         if addr.is_ssh_reachable():
             host = addr
