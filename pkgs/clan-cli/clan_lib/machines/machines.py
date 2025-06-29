@@ -88,9 +88,10 @@ class Machine:
 
     @property
     def deployment(self) -> dict:
-        deployment = json.loads(
-            self.build_nix("config.system.clan.deployment.file").read_text()
-        )
+        output = Path(self.select("config.system.clan.deployment.file"))
+        if tmp_store := nix_test_store():
+            output = tmp_store.joinpath(*output.parts[1:])
+        deployment = json.loads(output.read_text())
         return deployment
 
     @cached_property
@@ -207,14 +208,14 @@ class Machine:
 
         return None
 
-    def nix(
+    def select(
         self,
         attr: str,
         nix_options: list[str] | None = None,
     ) -> Any:
         """
-        Build the machine and return the path to the result
-        accepts a secret store and a facts store # TODO
+        Select a nix attribute of the machine
+        @attr: the attribute to get
         """
         if nix_options is None:
             nix_options = []
@@ -226,52 +227,6 @@ class Machine:
             f'clanInternals.machines."{system}"."{self.name}".{attr}',
             nix_options=nix_options,
         )
-
-    def eval_nix(
-        self,
-        attr: str,
-        extra_config: None | dict = None,
-        nix_options: list[str] | None = None,
-    ) -> Any:
-        """
-        eval a nix attribute of the machine
-        @attr: the attribute to get
-        """
-
-        if extra_config:
-            log.warning("extra_config in eval_nix is no longer supported")
-
-        if nix_options is None:
-            nix_options = []
-
-        return self.nix(attr, nix_options)
-
-    def build_nix(
-        self,
-        attr: str,
-        extra_config: None | dict = None,
-        nix_options: list[str] | None = None,
-    ) -> Path:
-        """
-        build a nix attribute of the machine
-        @attr: the attribute to get
-        """
-
-        if extra_config:
-            log.warning("extra_config in build_nix is no longer supported")
-
-        if nix_options is None:
-            nix_options = []
-
-        output = self.nix(attr, nix_options)
-        output = Path(output)
-        if tmp_store := nix_test_store():
-            output = tmp_store.joinpath(*output.parts[1:])
-        assert output.exists(), f"The output {output} doesn't exist"
-        if isinstance(output, Path):
-            return output
-        msg = "build_nix returned not a Path"
-        raise ClanError(msg)
 
 
 @dataclass(frozen=True)
@@ -297,7 +252,7 @@ def get_host(
         machine.info(
             f"'{field}' is not set in inventory, falling back to slow Nix config"
         )
-        target_host_str = machine.eval_nix(f'config.clan.core.networking."{field}"')
+        target_host_str = machine.select(f'config.clan.core.networking."{field}"')
         source = "nix_machine"
 
     if not target_host_str:

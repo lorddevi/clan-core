@@ -57,13 +57,17 @@ def build_vm(
         nix_options = []
     secrets_dir = get_secrets(machine, tmpdir)
 
-    public_facts = machine.public_facts_store.get_all()
+    from clan_lib.nix import nix_test_store
 
-    nixos_config_file = machine.build_nix(
-        "config.system.clan.vm.create",
-        extra_config=facts_to_nixos_config(public_facts),
-        nix_options=nix_options,
+    output = Path(
+        machine.select(
+            "config.system.clan.vm.create",
+            nix_options=nix_options,
+        )
     )
+    if tmp_store := nix_test_store():
+        output = tmp_store.joinpath(*output.parts[1:])
+    nixos_config_file = output
     try:
         vm_data = json.loads(Path(nixos_config_file).read_text())
         vm_data["secrets_dir"] = str(secrets_dir)
