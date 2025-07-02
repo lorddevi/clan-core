@@ -407,6 +407,13 @@ class FlakeCacheEntry:
                 return self.fetched_all
             if self.value[val].exists is False:
                 return True
+            # For maybe selectors at the end of the path, if the entry exists and fetched_all is True, it's cached
+            if (
+                selector.type == SelectorType.MAYBE
+                and selectors[1:] == []
+                and self.value[val].fetched_all
+            ):
+                return True
             return self.value[val].is_cached(selectors[1:])
 
         return False
