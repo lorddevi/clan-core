@@ -1,6 +1,6 @@
 { fetchgit }:
 fetchgit {
   url = "https://git.clan.lol/clan/clan-core.git";
-  rev = "eea93ea22c9818da67e148ba586277bab9e73cea";
-  sha256 = "sha256-PV0Z+97QuxQbkYSVuNIJwUNXMbHZG/vhsA9M4cDTCOE=";
+  rev = "2848b6d5d6e6f58badcd0f4b82e39f4c1e9ead46";
+  sha256 = "11fx98phnfvc29hib710n30hj60x6q5clj2pdflgnncq9b78mdgq";
 }
