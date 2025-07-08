@@ -80,7 +80,7 @@ class SecretStore(StoreBase):
     def _run_pass(
         self,
         *args: str,
-        input: bytes | None = None, # noqa: A002
+        input: bytes | None = None,  # noqa: A002
         check: bool = True,
     ) -> subprocess.CompletedProcess[bytes]:
         cmd = [self._pass_command, *args]
