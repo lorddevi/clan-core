@@ -4,6 +4,9 @@ from clan_lib.flake import Flake
 from clan_lib.nix_models.clan import InventoryMeta
 from clan_lib.persist.inventory_store import InventoryStore
 
+@API.register
+def get_clan_details_from_path(flake_path: str) -> InventoryMeta:
+    return get_clan_details(Flake(flake_path))
 
 @API.register
 def get_clan_details(flake: Flake) -> InventoryMeta:
