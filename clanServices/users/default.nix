@@ -139,6 +139,12 @@
       };
   };
 
+  perMachine = {
+    nixosModule = {
+      # Immutable users to ensure that this module has exclusive control over the users.
+      users.mutableUsers = false;
+    };
+
   roles."ssh-from" = {
     interface =
       { lib, ... }:
