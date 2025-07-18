@@ -25,4 +25,6 @@ jobs:
           export PR_TITLE="Update Clan Core for Checks"
           export PR_BODY="This PR updates the pinned clan-core flake input that is used for checks."
 
+          pwd
+          find .
           ./.gitea/workflows/create-pr.sh
