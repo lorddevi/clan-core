@@ -28,4 +28,7 @@ jobs:
           pwd
           find .
           cat ./.gitea/workflows/create-pr.sh
+
+          /usr/bin/env bash -c "echo test"
+
           ./.gitea/workflows/create-pr.sh
