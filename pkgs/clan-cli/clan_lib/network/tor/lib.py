@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 
 import argparse
+import contextlib
 import logging
 import socket
-import struct
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,16 +12,17 @@ from subprocess import Popen
 
 from clan_lib.errors import TorConnectionError, TorSocksError
 from clan_lib.nix import nix_shell
+from clan_lib.ssh.socks5 import Socks5Target, connect_socks5
 
 log = logging.getLogger(__name__)
 
 
-@dataclass
+@dataclass(frozen=True)
 class TorTarget:
     onion: str
     port: int
-    proxy_host: str = "127.0.0.1"
-    proxy_port: int = 9050
+    socks_host: str = "localhost"
+    socks_port: int = 9050
 
 
 def connect_to_tor_socks(sock: socket.socket, target: TorTarget) -> socket.socket:
@@ -34,40 +35,22 @@ def connect_to_tor_socks(sock: socket.socket, target: TorTarget) -> socket.socke
     Returns:
         socket.socket: A socket connected to the .onion address via Tor.
     """
-    try:
-        # 1. Create a socket to the Tor SOCKS proxy
-        sock.connect((target.proxy_host, target.proxy_port))
-    except ConnectionRefusedError as ex:
-        msg = f"Failed to connect to Tor SOCKS proxy at {target.proxy_host}:{target.proxy_port}: {ex}"
-        raise TorSocksError(msg) from ex
-
-    # 2. SOCKS5 handshake
-    sock.sendall(
-        b"\x05\x01\x00"
-    )  # SOCKS version (0x05), number of authentication methods (0x01), no-authentication (0x00)
-    response = sock.recv(2)
-
-    # Validate the SOCKS5 handshake response
-    if response != b"\x05\x00":  # SOCKS version = 0x05, no-authentication = 0x00
-        msg = f"SOCKS5 handshake failed, unexpected response: {response.hex()}"
-        raise TorSocksError(msg)
-
-    # 3. Connection request
-    request = (
-        b"\x05\x01\x00\x03"  # SOCKS version, connect command, reserved, address type = domainname
-        + bytes([len(target.onion)])
-        + target.onion.encode("utf-8")  # Add domain name length and domain name
-        + struct.pack(">H", target.port)  # Add destination port in network byte order
+    # Convert TorTarget to Socks5Target
+    socks5_target = Socks5Target(
+        host=target.onion,
+        port=target.port,
+        socks_host=target.socks_host,
+        socks_port=target.socks_port,
     )
-    sock.sendall(request)
 
-    # Read the connection request response
-    response = sock.recv(10)
-    if response[1] != 0x00:  # 0x00 indicates success
-        msg = f".onion address not reachable: {response[1]}"
-        raise TorConnectionError(msg)
-
-    return sock
+    try:
+        return connect_socks5(sock, socks5_target)
+    except TorSocksError as ex:
+        # Check if it's a connection error specific to .onion addresses
+        if "Host unreachable" in str(ex) or "Network unreachable" in str(ex):
+            msg = f".onion address not reachable: {target.onion}"
+            raise TorConnectionError(msg) from ex
+        raise
 
 
 def fetch_onion_content(target: TorTarget) -> str:
@@ -99,11 +82,12 @@ def fetch_onion_content(target: TorTarget) -> str:
         return response.decode("utf-8", errors="replace")
 
 
-def is_tor_running() -> bool:
+def is_tor_running(socks_address: str = "localhost", socks_port: int = 9050) -> bool:
     """Checks if Tor is online."""
     try:
-        tor_online_test()
+        tor_online_test(socks_address=socks_address, socks_port=socks_port)
     except TorSocksError:
+        log.warning("Tor socks proxy is not running or reachable.")
         return False
     else:
         return True
@@ -136,20 +120,43 @@ def spawn_tor() -> Iterator[None]:
         log.info("Tor process terminated")
 
 
-def tor_online_test() -> bool:
+@dataclass(frozen=True)
+class TorCheck:
+    onion: str
+    expected_content: str
+    port: int = 80
+
+
+def tor_online_test(socks_address: str = "localhost", socks_port: int = 9050) -> bool:
     """
     Tests if Tor is online by attempting to fetch content from a known .onion service.
     Returns True if successful, False otherwise.
     """
-    target = TorTarget(
-        onion="duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion", port=80
-    )
-    try:
-        response = fetch_onion_content(target)
-    except TorConnectionError:
-        return False
-    else:
-        return "duckduckgo" in response
+    targets = [
+        TorCheck(
+            onion="2gzyxa5ihm7nsggfxnu52rck2vv4rvmdlkiu3zzui5du4xyclen53wid.onion",
+            expected_content="tor",
+        ),
+        TorCheck(
+            onion="duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion",
+            expected_content="duckduckgo",
+        ),
+    ]
+
+    for target in targets:
+        with contextlib.suppress(TorConnectionError):
+            response = fetch_onion_content(
+                TorTarget(
+                    onion=target.onion,
+                    port=target.port,
+                    socks_host=socks_address,
+                    socks_port=socks_port,
+                )
+            )
+            if target.expected_content in response.lower():
+                return True
+
+    return False
 
 
 def ssh_tor_reachable(target: TorTarget) -> bool:
@@ -203,8 +210,8 @@ def main() -> None:
     target = TorTarget(
         onion=args.onion_url,
         port=args.port or default_port,
-        proxy_host=args.proxy_host,
-        proxy_port=args.proxy_port,
+        socks_host=args.proxy_host,
+        socks_port=args.proxy_port,
     )
 
     if args.ssh_tor_reachable:
@@ -214,7 +221,7 @@ def main() -> None:
         return
 
     print(
-        f"Connecting to {target.onion} on port {target.port} via proxy {target.proxy_host}:{target.proxy_port}..."
+        f"Connecting to {target.onion} on port {target.port} via proxy {target.socks_host}:{target.socks_port}..."
     )
     try:
         response = fetch_onion_content(target)

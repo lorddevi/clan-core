@@ -2,30 +2,32 @@ import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
+from clan_lib.network import Network, NetworkTechnologyBase, Peer
+from clan_lib.network.tor.lib import (
+    is_tor_running,
+    spawn_tor,
+    ssh_tor_reachable,
+    tor_online_test,
+)
 from clan_lib.ssh.remote import Remote, check_machine_ssh_reachable
-
-from .network import Network, NetworkTechnologyBase, Peer
 
 log = logging.getLogger(__name__)
 
 
+# @dataclass(frozen=True)
 class NetworkTechnology(NetworkTechnologyBase):
-    socks_port: int
-    command_port: int
+    socks_port: int = 9050
+    socks_address: str = "localhost"
 
     def is_running(self) -> bool:
         """Check if Tor is running by sending HTTP request to SOCKS port."""
-        try:
-            response = urlopen("http://127.0.0.1:9050", timeout=5)
-            content = response.read().decode("utf-8", errors="ignore")
-            return "tor" in content.lower()
-        except HTTPError as e:
-            return "tor" in str(e).lower()
-        except Exception:
-            return False
+        return is_tor_running(
+            socks_address=self.socks_address, socks_port=self.socks_port
+        )
 
     def ping(self, peer: Peer) -> None | float:
         if self.is_running():

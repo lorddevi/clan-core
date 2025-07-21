@@ -20,6 +20,7 @@ from clan_lib.errors import ClanError, indent_command  # Assuming these are avai
 from clan_lib.nix import nix_shell
 from clan_lib.ssh.host_key import HostKeyCheck, hostkey_to_ssh_opts
 from clan_lib.ssh.parse import parse_ssh_uri
+from clan_lib.ssh.socks5 import connect_socks5
 from clan_lib.ssh.sudo_askpass_proxy import SudoAskpassProxy
 
 cmdlog = logging.getLogger(__name__)
@@ -450,6 +451,27 @@ class Remote:
     def check_machine_ssh_reachable(self) -> bool:
         return check_machine_ssh_reachable(self).ok
 
+    @contextmanager
+    def connect_via_socks5(
+        self, socks_host: str = "localhost", socks_port: int = 9050
+    ) -> Iterator[socket.socket]:
+        """
+        Create a socket connection through a SOCKS5 proxy.
+        Useful for connecting through Tor or other SOCKS5 proxies.
+        """
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            socks5_target = Socks5Target(
+                host=self.address,
+                port=self.port or 22,
+                socks_host=socks_host,
+                socks_port=socks_port,
+            )
+            connected_sock = connect_socks5(sock, socks5_target)
+            try:
+                yield connected_sock
+            finally:
+                connected_sock.close()
+
 
 @dataclass(frozen=True)
 class ConnectionOptions:
@@ -531,6 +553,21 @@ def check_machine_ssh_reachable(
         f"Checking SSH reachability for {remote.target} on port {remote.port or 22}",
     )
 
+    # If using Tor SOCKS, check via SOCKS5 proxy
+    if remote.tor_socks:
+        from clan_lib.errors import TorSocksError
+
+        for _ in range(opts.retries):
+            try:
+                with remote.connect_via_socks5() as sock:
+                    # Connection successful if we reach here
+                    return CheckResult(True)
+            except (TorSocksError, OSError, TimeoutError) as e:
+                cmdlog.debug(f"SOCKS5 connection attempt failed: {e}")
+                time.sleep(opts.timeout)
+        return CheckResult(False, f"failed after {opts.retries} attempts via SOCKS5")
+
+    # Regular direct connection
     address_family = socket.AF_INET6 if remote.is_ipv6() else socket.AF_INET
     for _ in range(opts.retries):
         with socket.socket(address_family, socket.SOCK_STREAM) as sock:

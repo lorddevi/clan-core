@@ -8,6 +8,7 @@ from functools import cached_property
 from typing import Any
 
 from clan_cli.vars.get import get_machine_var
+
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.import_utils import ClassSource, import_with_source
