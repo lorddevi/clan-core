@@ -2,16 +2,10 @@ import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
-from urllib.error import HTTPError
-from urllib.request import urlopen
 
 from clan_lib.network import Network, NetworkTechnologyBase, Peer
 from clan_lib.network.tor.lib import (
     is_tor_running,
-    spawn_tor,
-    ssh_tor_reachable,
-    tor_online_test,
 )
 from clan_lib.ssh.remote import Remote, check_machine_ssh_reachable
 

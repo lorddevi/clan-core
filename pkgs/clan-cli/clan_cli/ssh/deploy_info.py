@@ -27,15 +27,15 @@ class DeployInfo:
 
     @property
     def tor(self) -> Remote:
-        """Return a list of Remote objects that are configured for Tor."""
-        addrs = [addr for addr in self.addrs if addr.tor_socks]
+        """Return a list of Remote objects that are configured for SOCKS5 proxy."""
+        addrs = [addr for addr in self.addrs if addr.socks5_proxy]
 
         if not addrs:
-            msg = "No tor address provided, please provide a tor address."
+            msg = "No socks5 proxy address provided, please provide a socks5 proxy address."
             raise ClanError(msg)
 
         if len(addrs) > 1:
-            msg = "Multiple tor addresses provided, expected only one."
+            msg = "Multiple socks5 proxy addresses provided, expected only one."
             raise ClanError(msg)
         return addrs[0]
 
@@ -73,10 +73,16 @@ class DeployInfo:
                 msg = f"Invalid address format: {addr}"
                 raise ClanError(msg)
         if tor_addr := data.get("tor"):
+            from clan_lib.ssh.socks5 import SocketAddress
+
             remote = Remote.from_ssh_uri(
                 machine_name="clan-installer",
                 address=tor_addr,
-            ).override(host_key_check=host_key_check, tor_socks=True, password=password)
+            ).override(
+                host_key_check=host_key_check,
+                socks5_proxy=SocketAddress(host="127.0.0.1", port=9050),
+                password=password,
+            )
             addrs.append(remote)
 
         return DeployInfo(addrs=addrs)
@@ -129,7 +135,7 @@ def ssh_shell_from_deploy(
     log.info("Could not reach host via clearnet 'addrs'")
     log.info(f"Trying to reach host via tor '{deploy_info}'")
 
-    tor_addrs = [addr for addr in deploy_info.addrs if addr.tor_socks]
+    tor_addrs = [addr for addr in deploy_info.addrs if addr.socks5_proxy]
     if not tor_addrs:
         msg = "No tor address provided, please provide a tor address."
         raise ClanError(msg)

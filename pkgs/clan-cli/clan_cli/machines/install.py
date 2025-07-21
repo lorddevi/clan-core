@@ -35,7 +35,7 @@ def install_command(args: argparse.Namespace) -> None:
         use_tor = False
         if deploy_info:
             host = find_reachable_host(deploy_info)
-            if host is None or host.tor_socks:
+            if host is None or host.socks5_proxy:
                 use_tor = True
                 target_host_str = deploy_info.tor.target
             else:
@@ -74,7 +74,11 @@ def install_command(args: argparse.Namespace) -> None:
             target_host = target_host.override(password=password)
 
         if use_tor:
-            target_host = target_host.override(tor_socks=True)
+            from clan_lib.ssh.socks5 import SocketAddress
+
+            target_host = target_host.override(
+                socks5_proxy=SocketAddress(host="127.0.0.1", port=9050)
+            )
 
         return run_machine_install(
             InstallOptions(

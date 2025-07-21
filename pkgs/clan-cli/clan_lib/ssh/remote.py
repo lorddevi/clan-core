@@ -20,7 +20,7 @@ from clan_lib.errors import ClanError, indent_command  # Assuming these are avai
 from clan_lib.nix import nix_shell
 from clan_lib.ssh.host_key import HostKeyCheck, hostkey_to_ssh_opts
 from clan_lib.ssh.parse import parse_ssh_uri
-from clan_lib.ssh.socks5 import connect_socks5
+from clan_lib.ssh.socks5 import SocketAddress, connect_socks5
 from clan_lib.ssh.sudo_askpass_proxy import SudoAskpassProxy
 
 cmdlog = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ class Remote:
     host_key_check: HostKeyCheck = "ask"
     verbose_ssh: bool = False
     ssh_options: dict[str, str] = field(default_factory=dict)
-    tor_socks: bool = False
+    socks5_proxy: SocketAddress | None = None
 
     _control_path_dir: Path | None = None
     _askpass_path: str | None = None
@@ -61,7 +61,7 @@ class Remote:
         host_key_check: HostKeyCheck | None = None,
         private_key: Path | None = None,
         password: str | None = None,
-        tor_socks: bool | None = None,
+        socks5_proxy: SocketAddress | None = None,
         command_prefix: str | None = None,
         port: int | None = None,
         ssh_options: dict[str, str] | None = None,
@@ -82,7 +82,9 @@ class Remote:
             ),
             verbose_ssh=self.verbose_ssh,
             ssh_options=ssh_options or self.ssh_options,
-            tor_socks=tor_socks if tor_socks is not None else self.tor_socks,
+            socks5_proxy=socks5_proxy
+            if socks5_proxy is not None
+            else self.socks5_proxy,
             _control_path_dir=self._control_path_dir,
             _askpass_path=self._askpass_path,
         )
@@ -153,7 +155,7 @@ class Remote:
                 host_key_check=self.host_key_check,
                 verbose_ssh=self.verbose_ssh,
                 ssh_options=self.ssh_options,
-                tor_socks=self.tor_socks,
+                socks5_proxy=self.socks5_proxy,
                 _control_path_dir=Path(temp_dir),
                 _askpass_path=self._askpass_path,
             )
@@ -221,7 +223,7 @@ class Remote:
                 host_key_check=self.host_key_check,
                 verbose_ssh=self.verbose_ssh,
                 ssh_options=self.ssh_options,
-                tor_socks=self.tor_socks,
+                socks5_proxy=self.socks5_proxy,
                 _control_path_dir=self._control_path_dir,
                 _askpass_path=askpass_path,
             )
@@ -374,10 +376,13 @@ class Remote:
         if tty:
             current_ssh_opts.extend(["-t"])
 
-        if self.tor_socks:
+        if self.socks5_proxy:
             packages.append("netcat")
             current_ssh_opts.extend(
-                ["-o", "ProxyCommand=nc -x 127.0.0.1:9050 -X 5 %h %p"]
+                [
+                    "-o",
+                    f"ProxyCommand=nc -x {self.socks5_proxy.host}:{self.socks5_proxy.port} -X 5 %h %p",
+                ]
             )
 
         cmd = [
@@ -453,20 +458,29 @@ class Remote:
 
     @contextmanager
     def connect_via_socks5(
-        self, socks_host: str = "localhost", socks_port: int = 9050
+        self, proxy_override: SocketAddress | None = None
     ) -> Iterator[socket.socket]:
         """
         Create a socket connection through a SOCKS5 proxy.
-        Useful for connecting through Tor or other SOCKS5 proxies.
+        Uses the Remote's socks5_proxy field by default, or allows override.
+
+        Args:
+            proxy_override: Optional proxy address to use instead of self.socks5_proxy
+
+        Raises:
+            ValueError: If no proxy is configured and no override is provided
         """
+        proxy = proxy_override or self.socks5_proxy
+        if proxy is None:
+            msg = "No SOCKS5 proxy configured. Set socks5_proxy field or provide proxy_override."
+            raise ValueError(msg)
+
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            socks5_target = Socks5Target(
+            target = SocketAddress(
                 host=self.address,
                 port=self.port or 22,
-                socks_host=socks_host,
-                socks_port=socks_port,
             )
-            connected_sock = connect_socks5(sock, socks5_target)
+            connected_sock = connect_socks5(sock, proxy=proxy, target=target)
             try:
                 yield connected_sock
             finally:
@@ -553,16 +567,16 @@ def check_machine_ssh_reachable(
         f"Checking SSH reachability for {remote.target} on port {remote.port or 22}",
     )
 
-    # If using Tor SOCKS, check via SOCKS5 proxy
-    if remote.tor_socks:
-        from clan_lib.errors import TorSocksError
+    # If using SOCKS5 proxy, check via SOCKS5 proxy
+    if remote.socks5_proxy:
+        from clan_lib.ssh.socks5 import Socks5Error
 
         for _ in range(opts.retries):
             try:
                 with remote.connect_via_socks5() as sock:
                     # Connection successful if we reach here
                     return CheckResult(True)
-            except (TorSocksError, OSError, TimeoutError) as e:
+            except (Socks5Error, OSError, TimeoutError) as e:
                 cmdlog.debug(f"SOCKS5 connection attempt failed: {e}")
                 time.sleep(opts.timeout)
         return CheckResult(False, f"failed after {opts.retries} attempts via SOCKS5")

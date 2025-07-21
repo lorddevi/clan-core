@@ -10,9 +10,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from subprocess import Popen
 
-from clan_lib.errors import TorConnectionError, TorSocksError
+from clan_lib.errors import ClanError
 from clan_lib.nix import nix_shell
-from clan_lib.ssh.socks5 import Socks5Target, connect_socks5
+from clan_lib.ssh.socks5 import (
+    SocketAddress,
+    Socks5ConnectionError,
+    Socks5Error,
+    connect_socks5,
+)
 
 log = logging.getLogger(__name__)
 
@@ -35,22 +40,20 @@ def connect_to_tor_socks(sock: socket.socket, target: TorTarget) -> socket.socke
     Returns:
         socket.socket: A socket connected to the .onion address via Tor.
     """
-    # Convert TorTarget to Socks5Target
-    socks5_target = Socks5Target(
-        host=target.onion,
-        port=target.port,
-        socks_host=target.socks_host,
-        socks_port=target.socks_port,
-    )
+    # Convert TorTarget to SocketAddress objects
+    proxy = SocketAddress(host=target.socks_host, port=target.socks_port)
+    socket_target = SocketAddress(host=target.onion, port=target.port)
 
     try:
-        return connect_socks5(sock, socks5_target)
-    except TorSocksError as ex:
+        from clan_lib.ssh.socks5 import Socks5Error
+
+        return connect_socks5(sock, proxy=proxy, target=socket_target)
+    except Socks5Error as ex:
         # Check if it's a connection error specific to .onion addresses
         if "Host unreachable" in str(ex) or "Network unreachable" in str(ex):
             msg = f".onion address not reachable: {target.onion}"
-            raise TorConnectionError(msg) from ex
-        raise
+            raise ClanError(msg) from ex
+        raise ClanError(str(ex)) from ex
 
 
 def fetch_onion_content(target: TorTarget) -> str:
@@ -86,7 +89,7 @@ def is_tor_running(socks_address: str = "localhost", socks_port: int = 9050) -> 
     """Checks if Tor is online."""
     try:
         tor_online_test(socks_address=socks_address, socks_port=socks_port)
-    except TorSocksError:
+    except ClanError:
         log.warning("Tor socks proxy is not running or reachable.")
         return False
     else:
@@ -144,7 +147,7 @@ def tor_online_test(socks_address: str = "localhost", socks_port: int = 9050) ->
     ]
 
     for target in targets:
-        with contextlib.suppress(TorConnectionError):
+        with contextlib.suppress(Socks5ConnectionError):
             response = fetch_onion_content(
                 TorTarget(
                     onion=target.onion,
@@ -166,7 +169,7 @@ def ssh_tor_reachable(target: TorTarget) -> bool:
     """
     try:
         response = fetch_onion_content(target)
-    except TorConnectionError:
+    except ClanError:
         return False
     else:
         return "SSH-" in response
@@ -227,12 +230,12 @@ def main() -> None:
         response = fetch_onion_content(target)
         print("Response:")
         print(response)
-    except TorSocksError:
+    except Socks5Error:
         log.error("Failed to connect to the Tor SOCKS proxy.")
         log.error(
             "Is Tor running? If not, you can start it by running 'tor' in a nix-shell."
         )
-    except TorConnectionError:
+    except ClanError:
         log.error("The onion address is not reachable via Tor.")
 
 
