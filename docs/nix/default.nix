@@ -30,17 +30,16 @@ pkgs.stdenv.mkDerivation {
     ];
   };
 
-  nativeBuildInputs =
-    [
-      pkgs.python3
-      uml-c4
-    ]
-    ++ (with pkgs.python3Packages; [
-      mkdocs
-      mkdocs-material
-      mkdocs-macros
-      mkdocs-redoc-tag
-    ]);
+  nativeBuildInputs = [
+    pkgs.python3
+    uml-c4
+  ]
+  ++ (with pkgs.python3Packages; [
+    mkdocs
+    mkdocs-material
+    mkdocs-macros
+    mkdocs-redoc-tag
+  ]);
   configurePhase = ''
     pushd docs
 

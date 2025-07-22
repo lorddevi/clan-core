@@ -758,7 +758,8 @@ in
                 imports = [
                   # Result of the applied 'perInstance = {...}: {  nixosModule = { ... }; }'
                   instanceRes.nixosModule
-                ] ++ instanceCfg.roles.${roleName}.extraModules;
+                ]
+                ++ instanceCfg.roles.${roleName}.extraModules;
               };
             }
 
@@ -872,7 +873,8 @@ in
                 }
               )
               (lib.setDefaultModuleLocation "Via ${config.manifest.name}.perMachine - machine='${machineName}';" machineResult.nixosModule)
-            ] ++ instanceResults.nixosModules;
+            ]
+            ++ instanceResults.nixosModules;
           };
         }
       ) config.result.allMachines;
