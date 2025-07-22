@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from clan_cli.secrets.key import generate_key
-from clan_cli.secrets.sops import maybe_get_admin_public_keys
+from clan_cli.secrets.sops import SopsKey, maybe_get_admin_public_keys
 from clan_cli.secrets.users import add_user
 from clan_lib.api import API
 from clan_lib.errors import ClanError
@@ -45,6 +45,29 @@ def create_secrets_user(
     )
 
 
+def _select_keys_interactive(pub_keys: list[SopsKey]) -> list[SopsKey]:
+    # let the user select which of the keys to use
+    log.info("\nFound existing admin keys on this machine:")
+    selected_keys: list[SopsKey] = []
+    for i, key in enumerate(pub_keys):
+        log.info(f"{i + 1}: {key}")
+    while not selected_keys:
+        choice = input(
+            "Select keys to use (comma-separated list of numbers, or leave empty to select all): "
+        ).strip()
+        if not choice:
+            log.info("No keys selected, using all keys.")
+            return pub_keys
+
+        try:
+            indices = [int(i) - 1 for i in choice.split(",")]
+            selected_keys = [pub_keys[i] for i in indices if 0 <= i < len(pub_keys)]
+        except ValueError:
+            log.info("Invalid input. Please enter a comma-separated list of numbers.")
+
+    return selected_keys
+
+
 def create_secrets_user_interactive(
     flake_dir: Path, user: str | None = None, force: bool = False
 ) -> None:
@@ -55,23 +78,7 @@ def create_secrets_user_interactive(
     pub_keys = maybe_get_admin_public_keys()
     if pub_keys:
         # let the user select which of the keys to use
-        log.info(
-            "\nFound existing admin keys on this machine, please choose the key to use for this clan:"
-        )
-        for i, key in enumerate(pub_keys):
-            log.info(f"{i + 1}: {key}")
-        choice = None
-        while (
-            not choice
-            or not choice.isdigit()
-            or int(choice) < 1
-            or int(choice) > len(pub_keys)
-        ):
-            choice = input("Enter the number of the key to use: ").strip()
-        if choice:
-            choice_index = int(choice) - 1
-            log.info(f"Using key: {pub_keys[choice_index]}")
-            pub_keys = [pub_keys[choice_index]]
+        pub_keys = _select_keys_interactive(pub_keys)
     else:
         log.info(
             "\nNo admin keys found on this machine, generating a new key for sops."
