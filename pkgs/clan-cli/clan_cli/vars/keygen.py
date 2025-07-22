@@ -1,7 +1,6 @@
 import argparse
 import getpass
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -14,6 +13,17 @@ from clan_lib.errors import ClanError
 log = logging.getLogger(__name__)
 
 
+def _get_user_or_default(user: str | None) -> str:
+    """Get the user name, defaulting to current user if not provided."""
+    if user is None:
+        try:
+            user = getpass.getuser()
+        except Exception as e:
+            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
+            raise ClanError(msg) from e
+    return user
+
+
 # TODO: Unify with "create clan" should be done automatically
 @API.register
 def create_secrets_user(
@@ -22,12 +32,7 @@ def create_secrets_user(
     """
     initialize sops keys for vars
     """
-    if user is None:
-        try:
-            user = getpass.getuser()
-        except Exception as e:
-            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
-            raise ClanError(msg) from e
+    user = _get_user_or_default(user)
     pub_keys = maybe_get_admin_public_keys()
     if not pub_keys:
         pub_keys = [generate_key()]
@@ -46,12 +51,7 @@ def create_secrets_user_interactive(
     """
     Initialize sops keys for vars interactively.
     """
-    if user is None:
-        try:
-            user = getpass.getuser()
-        except Exception as e:
-            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
-            raise ClanError(msg) from e
+    user = _get_user_or_default(user)
     pub_keys = maybe_get_admin_public_keys()
     if pub_keys:
         # let the user select which of the keys to use
@@ -78,15 +78,23 @@ def create_secrets_user_interactive(
         )
         pub_keys = [generate_key()]
         # make sure the user backups the generated key
-        log.info("Please backup the generated key, it is required to decrypt secrets.")
+        log.info("\n⚠️  IMPORTANT: Secret Key Backup ⚠️")
+        log.info(
+            "The generated key above is CRITICAL for accessing your clan's secrets."
+        )
+        log.info("Without this key, you will lose access to all encrypted data!")
+        log.info("Please backup the key file immediately to a secure location.")
+        log.info("The key is typically stored in ~/.config/sops/age/keys.txt")
         confirm = None
         while not confirm or confirm.lower() != "y":
             log.info(
-                "Yes, I have backed up the key file printed above. Confirm [y/N]: "
+                "\nI have backed up the key file to a secure location. Confirm [y/N]: "
             )
             confirm = input().strip().lower()
             if confirm != "y":
-                log.error("You must backup the key before proceeding.")
+                log.error(
+                    "You must backup the key before proceeding. This is critical for data recovery!"
+                )
 
     # persist the generated or chosen admin pubkey in the repo
     add_user(
