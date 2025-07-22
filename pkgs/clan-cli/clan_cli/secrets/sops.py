@@ -49,8 +49,8 @@ class KeyType(enum.Enum):
         )
         raise ClanError(msg)
 
-    def collect_public_keys(self) -> list[str]:
-        keyring = []
+    def collect_public_keys(self) -> list["SopsKey"]:
+        keyring: list[SopsKey] = []
 
         if self == self.AGE:
 
@@ -66,7 +66,11 @@ class KeyType(enum.Enum):
                                 f"in {key_path}: {public_key}"
                             )
 
-                            keyring.append(public_key)
+                            keyring.append(
+                                SopsKey(
+                                    pubkey=public_key, username="", key_type=KeyType.AGE
+                                )
+                            )
                     except ClanError as e:
                         error_msg = f"Failed to read age keys from {key_path}"
                         raise ClanError(error_msg) from e
@@ -89,7 +93,11 @@ class KeyType(enum.Enum):
                             f"in the environment (SOPS_AGE_KEY): {public_key}"
                         )
 
-                        keyring.append(public_key)
+                        keyring.append(
+                            SopsKey(
+                                pubkey=public_key, username="", key_type=KeyType.AGE
+                            )
+                        )
                 except ClanError as e:
                     error_msg = "Failed to read age keys from SOPS_AGE_KEY"
                     raise ClanError(error_msg) from e
@@ -107,7 +115,9 @@ class KeyType(enum.Enum):
                 for fp in pgp_fingerprints.strip().split(","):
                     msg = f"Found PGP public key in the environment (SOPS_PGP_FP): {fp}"
                     log.debug(msg)
-                    keyring.append(fp)
+                    keyring.append(
+                        SopsKey(pubkey=fp, username="", key_type=KeyType.PGP)
+                    )
             return keyring
 
         msg = f"KeyType {self.name.lower()} is missing an implementation for collect_public_keys"
@@ -136,11 +146,7 @@ class SopsKey:
 
     @classmethod
     def collect_public_keys(cls) -> list["SopsKey"]:
-        return [
-            cls(pubkey=key, username="", key_type=key_type)
-            for key_type in KeyType
-            for key in key_type.collect_public_keys()
-        ]
+        return [key for key_type in KeyType for key in key_type.collect_public_keys()]
 
 
 class ExitStatus(enum.IntEnum):  # see: cmd/sops/codes/codes.go
