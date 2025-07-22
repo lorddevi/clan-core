@@ -1,4 +1,5 @@
 import argparse
+import getpass
 import logging
 import os
 import sys
@@ -22,10 +23,11 @@ def create_secrets_user(
     initialize sops keys for vars
     """
     if user is None:
-        user = os.getenv("USER", None)
-        if not user:
-            msg = "No user provided and environment variable: '$USER' is not set. Please provide an explicit username via argument"
-            raise ClanError(msg)
+        try:
+            user = getpass.getuser()
+        except Exception as e:
+            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
+            raise ClanError(msg) from e
     pub_keys = maybe_get_admin_public_keys()
     if not pub_keys:
         pub_keys = [generate_key()]
@@ -45,10 +47,11 @@ def create_secrets_user_interactive(
     Initialize sops keys for vars interactively.
     """
     if user is None:
-        user = os.getenv("USER", None)
-        if not user:
-            msg = "No user provided and environment variable: '$USER' is not set. Please provide an explicit username via argument"
-            raise ClanError(msg)
+        try:
+            user = getpass.getuser()
+        except Exception as e:
+            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
+            raise ClanError(msg) from e
     pub_keys = maybe_get_admin_public_keys()
     if pub_keys:
         # let the user select which of the keys to use
@@ -127,7 +130,7 @@ def _command(
 def register_keygen_parser(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--user",
-        help="The user to generate the keys for. Default: $USER",
+        help="The user to generate the keys for. Default: current user",
         default=None,
     )
 
