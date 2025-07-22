@@ -14,12 +14,12 @@ log = logging.getLogger(__name__)
 
 
 def _get_user_or_default(user: str | None) -> str:
-    """Get the user name, defaulting to current user if not provided."""
+    """Get the user name, defaulting to the logged-in OS username if not provided."""
     if user is None:
         try:
             user = getpass.getuser()
         except Exception as e:
-            msg = "No user provided and could not determine current user. Please provide an explicit username via argument"
+            msg = "No user provided and could not determine logged-in OS username. Please provide an explicit username via argument"
             raise ClanError(msg) from e
     return user
 
@@ -145,7 +145,7 @@ def _command(
 def register_keygen_parser(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--user",
-        help="The user to generate the keys for. Default: current user",
+        help="The user to generate the keys for. Default: logged-in OS username (e.g. from $LOGNAME or system)",
         default=None,
     )
 

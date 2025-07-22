@@ -46,7 +46,7 @@ def register_create_parser(parser: argparse.ArgumentParser) -> None:
 
     parser.add_argument(
         "--user",
-        help="The user to generate the keys for. Default: current user",
+        help="The user to generate the keys for. Default: logged-in OS username (e.g. from $LOGNAME or system)",
         default=None,
     )
 
