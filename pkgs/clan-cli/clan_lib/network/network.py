@@ -2,17 +2,19 @@ import logging
 import textwrap
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from clan_cli.vars.get import get_machine_var
 
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.import_utils import ClassSource, import_with_source
-from clan_lib.ssh.remote import Remote
+
+if TYPE_CHECKING:
+    from clan_lib.ssh.remote import Remote
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +77,7 @@ class Network:
     def ping(self, peer: str) -> float | None:
         return self.module.ping(self.peers[peer])
 
-    def remote(self, peer: str) -> Remote:
+    def remote(self, peer: str) -> "Remote":
         # TODO raise exception if peer is not in peers
         return self.module.remote(self.peers[peer])
 
@@ -89,7 +91,7 @@ class NetworkTechnologyBase(ABC):
         pass
 
     @abstractmethod
-    def remote(self, peer: Peer) -> Remote:
+    def remote(self, peer: Peer) -> "Remote":
         pass
 
     @abstractmethod
@@ -149,14 +151,15 @@ def get_network_overview(networks: dict[str, Network]) -> dict:
         if module.is_running():
             result[network_name]["status"] = True
             network_online = True
-        for peer_name in network.peers:
-            if network_online:
+        with ExitStack() as stack:
+            for peer_name in network.peers:
+                if not network_online:
+                    stack.enter_context(module.connection(network))
+
                 try:
                     result[network_name]["peers"][peer_name] = network.ping(peer_name)
                 except ClanError:
                     log.warning(
                         f"getting host for machine: {peer_name} in network: {network_name} failed"
                     )
-            else:
-                result[network_name]["peers"][peer_name] = None
     return result

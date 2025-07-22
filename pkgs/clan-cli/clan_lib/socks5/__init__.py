@@ -5,9 +5,10 @@ import struct
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-
+import logging
 from clan_lib.errors import ClanError
 
+log = logging.getLogger(__name__)
 
 class Socks5Error(ClanError):
     def __init__(self, msg: str) -> None:
@@ -40,6 +41,8 @@ class Socks5Proxy:
 def connect_socks5(
     proxy: SocketAddress, target: SocketAddress, timeout: float | None = None
 ) -> Iterator[socket.socket]:
+
+    log.debug(f"Connecting to {target.host}:{target.port} via SOCKS5 proxy {proxy.host}:{proxy.port}")
     """
     Context manager that connects to a host through a SOCKS5 proxy using the standard library.
 
@@ -140,35 +143,6 @@ def _is_ipv6(address: str) -> bool:
         return True
     except OSError:
         return False
-
-
-def check_ssh_service_via_socks5(
-    proxy: SocketAddress, target: SocketAddress, timeout: float = 5.0
-) -> None:
-    """
-    Test if SSH service is reachable through a SOCKS5 proxy by connecting and reading the SSH banner.
-
-    This is more efficient than HTTP-based detection since SSH servers send a banner
-    immediately upon connection (e.g., "SSH-2.0-OpenSSH_8.9p1").
-
-    Args:
-        proxy: SOCKS5 proxy address
-        target: Target SSH server address
-        timeout: Socket timeout in seconds
-
-    Returns:
-        bool: True if SSH service is detected, False otherwise
-    """
-    with connect_socks5(proxy=proxy, target=target, timeout=timeout) as sock:
-        # SSH servers send a banner immediately upon connection
-        # Read the initial response (SSH banner)
-        banner = sock.recv(1024).decode("utf-8", errors="ignore")
-
-        # Check if it's an SSH banner (starts with "SSH-")
-        if banner.startswith("SSH-"):
-            return
-        msg = "SSH service not detected in the banner"
-        raise Socks5Error(msg)
 
 
 def urlopen_via_socks5(

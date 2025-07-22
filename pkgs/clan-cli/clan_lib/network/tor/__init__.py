@@ -2,19 +2,27 @@ import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from clan_lib.errors import ClanError
 from clan_lib.network import Network, NetworkTechnologyBase, Peer
 from clan_lib.network.tor.lib import is_tor_running, spawn_tor
 from clan_lib.socks5 import SocketAddress, Socks5Proxy
-from clan_lib.ssh.remote import Remote, check_machine_ssh_reachable
+
+if TYPE_CHECKING:
+    from clan_lib.ssh.remote import Remote
+
 
 log = logging.getLogger(__name__)
 
 
-# @dataclass(frozen=True)
+@dataclass(frozen=True)
 class NetworkTechnology(NetworkTechnologyBase):
-    proxy: SocketAddress
+    @property
+    def proxy(self) -> SocketAddress:
+        """Return the SOCKS5 proxy address for this network technology."""
+        return SocketAddress(host="localhost", port=9050)
 
     def is_running(self) -> bool:
         """Check if Tor is running by sending HTTP request to SOCKS port."""
@@ -27,7 +35,7 @@ class NetworkTechnology(NetworkTechnologyBase):
 
                 # Use the existing SSH reachability check
                 now = time.time()
-                check_machine_ssh_reachable(remote)
+                remote.check_machine_ssh_reachable()
 
                 return (time.time() - now) * 1000
 
@@ -44,7 +52,9 @@ class NetworkTechnology(NetworkTechnologyBase):
             with spawn_tor() as _:
                 yield network
 
-    def remote(self, peer: Peer) -> Remote:
+    def remote(self, peer: Peer) -> "Remote":
+        from clan_lib.ssh.remote import Remote
+
         return Remote(
             address=peer.host,
             command_prefix=peer.name,

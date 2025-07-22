@@ -14,7 +14,6 @@ from tempfile import TemporaryDirectory
 from clan_lib.cmd import CmdOut, RunOpts, run
 from clan_lib.colors import AnsiColor
 from clan_lib.errors import ClanError, indent_command  # Assuming these are available
-from clan_lib.network.check import check_machine_ssh_login, check_machine_ssh_reachable
 from clan_lib.nix import nix_shell
 from clan_lib.socks5 import Socks5Proxy
 from clan_lib.ssh.host_key import HostKeyCheck, hostkey_to_ssh_opts
@@ -450,7 +449,11 @@ class Remote:
             self.check_sshpass_errorcode(res)
 
     def check_machine_ssh_reachable(self) -> None:
+        from clan_lib.network.check import check_machine_ssh_reachable
+
         return check_machine_ssh_reachable(self)
 
     def check_machine_ssh_login(self) -> None:
+        from clan_lib.network.check import check_machine_ssh_login
+
         return check_machine_ssh_login(self)

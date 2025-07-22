@@ -5,7 +5,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from subprocess import Popen
+from subprocess import Popen, PIPE
 
 from clan_lib.errors import ClanError
 from clan_lib.nix import nix_shell

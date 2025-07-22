@@ -14,8 +14,8 @@ cmdlog = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ConnectionOptions:
-    timeout: int = 2
-    retries: int = 5
+    timeout: int = 1
+    retries: int = 3
 
 
 @API.register
@@ -98,8 +98,9 @@ def check_machine_ssh_reachable(
                 with connect_socks5(
                     proxy=remote.socks5.proxy, target=target, timeout=opts.timeout
                 ) as sock:
-                    # Connection successful if we reach here
+                    check_ssh_banner(sock)
                     return
+                return
             except (Socks5Error, OSError, TimeoutError) as e:
                 cmdlog.debug(f"SOCKS5 connection attempt failed: {e}")
                 time.sleep(opts.timeout)
@@ -113,6 +114,7 @@ def check_machine_ssh_reachable(
             sock.settimeout(opts.timeout)
             try:
                 sock.connect((remote.address, remote.port or 22))
+                check_ssh_banner(sock)
                 return
             except (TimeoutError, OSError):
                 pass
@@ -120,4 +122,15 @@ def check_machine_ssh_reachable(
                 time.sleep(opts.timeout)
 
     msg = f"failed after {opts.retries} attempts"
+    raise ClanError(msg)
+
+
+def check_ssh_banner(sock: socket.socket) -> None:
+    # SSH servers send a banner immediately upon connection
+    # Read the initial response (SSH banner)
+    banner = sock.recv(1024).decode("utf-8", errors="ignore")
+
+    if banner.startswith("SSH-"):
+        return
+    msg = "Port is open but it doesn't look like an SSH service"
     raise ClanError(msg)
