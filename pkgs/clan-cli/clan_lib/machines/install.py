@@ -133,16 +133,18 @@ def run_machine_install(opts: InstallOptions, target_host: Remote) -> None:
         cmd.extend(opts.machine.flake.nix_options or [])
 
         cmd.append(target_host.target)
-        if target_host.socks5_proxy:
+        if target_host.socks5:
             # nix copy does not support socks5 proxy
             # cmd.append("--ssh-option")
-            # cmd.append(f"ProxyCommand=nc -x {target_host.socks5_proxy.host}:{target_host.socks5_proxy.port} -X 5 %h %p")
+            # cmd.append(f"ProxyCommand=nc -x {target_host.socks5.proxy.host}:{target_host.socks5.proxy.port} -X 5 %h %p")
+            # Use the cmd_wrapper from the socks5 proxy configuration
+            wrapper_cmd = target_host.socks5.cmd_wrapper or []
             cmd = nix_shell(
                 [
                     "nixos-anywhere",
-                    "tsocks",
+                    *wrapper_cmd,
                 ],
-                ["tsocks", *cmd],
+                [*wrapper_cmd, *cmd],
             )
         else:
             cmd = nix_shell(

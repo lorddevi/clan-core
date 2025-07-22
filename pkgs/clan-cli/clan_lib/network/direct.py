@@ -4,9 +4,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from clan_lib.errors import ClanError
 from clan_lib.network.network import Network, NetworkTechnologyBase, Peer
-from clan_lib.ssh.parse import parse_ssh_uri
-from clan_lib.ssh.remote import Remote, check_machine_ssh_reachable
+from clan_lib.ssh.remote import Remote
 
 log = logging.getLogger(__name__)
 
@@ -23,17 +23,16 @@ class NetworkTechnology(NetworkTechnologyBase):
         if self.is_running():
             try:
                 # Parse the peer's host address to create a Remote object, use peer here since we don't have the machine_name here
-                remote = parse_ssh_uri(machine_name="peer", address=peer.host)
+                remote = Remote.from_ssh_uri(machine_name="peer", address=peer.host)
 
                 # Use the existing SSH reachability check
                 now = time.time()
-                result = check_machine_ssh_reachable(remote)
 
-                if result.ok:
-                    return (time.time() - now) * 1000
-                return None
+                remote.check_machine_ssh_reachable()
 
-            except Exception as e:
+                return (time.time() - now) * 1000
+
+            except ClanError as e:
                 log.debug(f"Error checking peer {peer.host}: {e}")
                 return None
         return None

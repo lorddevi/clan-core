@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 
-import argparse
-import contextlib
 import logging
-import socket
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,12 +9,7 @@ from subprocess import Popen
 
 from clan_lib.errors import ClanError
 from clan_lib.nix import nix_shell
-from clan_lib.ssh.socks5 import (
-    SocketAddress,
-    Socks5ConnectionError,
-    Socks5Error,
-    connect_socks5,
-)
+from clan_lib.socks5 import SocketAddress
 
 log = logging.getLogger(__name__)
 
@@ -26,74 +18,42 @@ log = logging.getLogger(__name__)
 class TorTarget:
     onion: str
     port: int
-    socks_host: str = "localhost"
-    socks_port: int = 9050
 
 
-def connect_to_tor_socks(sock: socket.socket, target: TorTarget) -> socket.socket:
-    """
-    Connects to a .onion host through Tor's SOCKS5 proxy using the standard library.
-
-    Args:
-        target (TorTarget): An object containing the .onion address, port, proxy host, and proxy port.
-
-    Returns:
-        socket.socket: A socket connected to the .onion address via Tor.
-    """
-    # Convert TorTarget to SocketAddress objects
-    proxy = SocketAddress(host=target.socks_host, port=target.socks_port)
-    socket_target = SocketAddress(host=target.onion, port=target.port)
-
-    try:
-        from clan_lib.ssh.socks5 import Socks5Error
-
-        return connect_socks5(sock, proxy=proxy, target=socket_target)
-    except Socks5Error as ex:
-        # Check if it's a connection error specific to .onion addresses
-        if "Host unreachable" in str(ex) or "Network unreachable" in str(ex):
-            msg = f".onion address not reachable: {target.onion}"
-            raise ClanError(msg) from ex
-        raise ClanError(str(ex)) from ex
-
-
-def fetch_onion_content(target: TorTarget) -> str:
+def fetch_onion_content(target: TorTarget, proxy: SocketAddress) -> str:
     """
     Fetches the HTTP response from a .onion service through a Tor SOCKS5 proxy.
 
+    Uses urllib integration for proper HTTP handling including redirects, encoding, etc.
+
     Args:
-        target (TorTarget): An object containing the .onion address, port, proxy host, and proxy port.
+        target: TorTarget containing the .onion address and port
+        proxy: SocketAddress of the SOCKS5 proxy
 
     Returns:
-        str: The HTTP response text, or an error message if something goes wrong.
+        str: The HTTP response text.
     """
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        # Connect to the .onion service via the SOCKS proxy
-        sock = connect_to_tor_socks(sock, target)
+    from clan_lib.socks5 import urlopen_via_socks5
 
-        # 1. Send an HTTP GET request
-        request = f"GET / HTTP/1.1\r\nHost: {target.onion}\r\nConnection: close\r\n\r\n"
-        sock.sendall(request.encode("utf-8"))
+    # Build the URL
+    scheme = "https" if target.port == 443 else "http"
+    url = f"{scheme}://{target.onion}:{target.port}/"
 
-        # 2. Read the HTTP response
-        response = b""
-        while True:
-            chunk = sock.recv(4096)
-            if not chunk:
-                break
-            response += chunk
-
-        return response.decode("utf-8", errors="replace")
+    content = urlopen_via_socks5(url, proxy, timeout=10.0)
+    return content.decode("utf-8", errors="replace")
 
 
-def is_tor_running(socks_address: str = "localhost", socks_port: int = 9050) -> bool:
+def is_tor_running(proxy: SocketAddress | None = None) -> bool:
     """Checks if Tor is online."""
+    if proxy is None:
+        proxy = SocketAddress(host="localhost", port=9050)
     try:
-        tor_online_test(socks_address=socks_address, socks_port=socks_port)
-    except ClanError:
-        log.warning("Tor socks proxy is not running or reachable.")
+        tor_online_test(proxy)
+    except ClanError as err:
+        log.debug(f"Tor is not running: {err}")
         return False
-    else:
-        return True
+
+    return True
 
 
 @contextmanager
@@ -130,10 +90,9 @@ class TorCheck:
     port: int = 80
 
 
-def tor_online_test(socks_address: str = "localhost", socks_port: int = 9050) -> bool:
+def tor_online_test(proxy: SocketAddress) -> None:
     """
     Tests if Tor is online by attempting to fetch content from a known .onion service.
-    Returns True if successful, False otherwise.
     """
     targets = [
         TorCheck(
@@ -147,97 +106,10 @@ def tor_online_test(socks_address: str = "localhost", socks_port: int = 9050) ->
     ]
 
     for target in targets:
-        with contextlib.suppress(Socks5ConnectionError):
-            response = fetch_onion_content(
-                TorTarget(
-                    onion=target.onion,
-                    port=target.port,
-                    socks_host=socks_address,
-                    socks_port=socks_port,
-                )
-            )
-            if target.expected_content in response.lower():
-                return True
+        tor_target = TorTarget(onion=target.onion, port=target.port)
+        response = fetch_onion_content(tor_target, proxy)
+        if target.expected_content in response.lower():
+            return
 
-    return False
-
-
-def ssh_tor_reachable(target: TorTarget) -> bool:
-    """
-    Tests if SSH is reachable via Tor by attempting to connect to a known .onion service.
-    Returns True if successful, False otherwise.
-    """
-    try:
-        response = fetch_onion_content(target)
-    except ClanError:
-        return False
-    else:
-        return "SSH-" in response
-
-
-def main() -> None:
-    """
-    Main function to handle command-line arguments and execute the script.
-    """
-    parser = argparse.ArgumentParser(
-        description="Interact with a .onion service through Tor SOCKS5 proxy."
-    )
-    parser.add_argument(
-        "onion_url", type=str, help=".onion URL to connect to (e.g., 'example.onion')"
-    )
-    parser.add_argument(
-        "--port", type=int, help="Port to connect to on the .onion URL (default: 80)"
-    )
-    parser.add_argument(
-        "--proxy-host",
-        type=str,
-        default="127.0.0.1",
-        help="Address of the Tor SOCKS5 proxy (default: 127.0.0.1)",
-    )
-    parser.add_argument(
-        "--proxy-port",
-        type=int,
-        default=9050,
-        help="Port of the Tor SOCKS5 proxy (default: 9050)",
-    )
-    parser.add_argument(
-        "--ssh-tor-reachable",
-        action="store_true",
-        help="Test if SSH is reachable via Tor",
-    )
-
-    args = parser.parse_args()
-    default_port = 22 if args.ssh_tor_reachable else 80
-
-    # Create a TorTarget instance
-    target = TorTarget(
-        onion=args.onion_url,
-        port=args.port or default_port,
-        socks_host=args.proxy_host,
-        socks_port=args.proxy_port,
-    )
-
-    if args.ssh_tor_reachable:
-        print(f"Testing if SSH is reachable via Tor for {target.onion}...")
-        reachable = ssh_tor_reachable(target)
-        print(f"SSH is {'reachable' if reachable else 'not reachable'} via Tor.")
-        return
-
-    print(
-        f"Connecting to {target.onion} on port {target.port} via proxy {target.socks_host}:{target.socks_port}..."
-    )
-    try:
-        response = fetch_onion_content(target)
-        print("Response:")
-        print(response)
-    except Socks5Error:
-        log.error("Failed to connect to the Tor SOCKS proxy.")
-        log.error(
-            "Is Tor running? If not, you can start it by running 'tor' in a nix-shell."
-        )
-    except ClanError:
-        log.error("The onion address is not reachable via Tor.")
-
-
-if __name__ == "__main__":
-    main()
+    msg = "Tor is not online or the expected content was not found."
+    raise ClanError(msg)

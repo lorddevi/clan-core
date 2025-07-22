@@ -37,9 +37,9 @@ def test_qrcode_scan(temp_dir: Path) -> None:
         tor_host.address
         == "qjeerm4r6t55hcfum4pinnvscn5njlw2g3k7ilqfuu7cdt3ahaxhsbid.onion"
     )
-    assert tor_host.socks5_proxy is not None
-    assert tor_host.socks5_proxy.host == "127.0.0.1"
-    assert tor_host.socks5_proxy.port == 9050
+    assert tor_host.socks5 is not None
+    assert tor_host.socks5.proxy.host == "127.0.0.1"
+    assert tor_host.socks5.proxy.port == 9050
     assert tor_host.password == "scabbed-defender-headlock"
     assert tor_host.user == "root"
     assert (
@@ -61,9 +61,9 @@ def test_from_json() -> None:
         tor_host.address
         == "qjeerm4r6t55hcfum4pinnvscn5njlw2g3k7ilqfuu7cdt3ahaxhsbid.onion"
     )
-    assert tor_host.socks5_proxy is not None
-    assert tor_host.socks5_proxy.host == "127.0.0.1"
-    assert tor_host.socks5_proxy.port == 9050
+    assert tor_host.socks5 is not None
+    assert tor_host.socks5.proxy.host == "127.0.0.1"
+    assert tor_host.socks5.proxy.port == 9050
     assert tor_host.password == "scabbed-defender-headlock"
     assert tor_host.user == "root"
     assert (
