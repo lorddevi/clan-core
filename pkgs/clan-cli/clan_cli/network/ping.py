@@ -1,6 +1,5 @@
 import argparse
 import logging
-from contextlib import ExitStack
 
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
@@ -28,17 +27,11 @@ def ping_command(args: argparse.Namespace) -> None:
         networks_to_check = sorted(networks.items(), key=lambda x: -x[1].priority)
 
     found = False
+    for net_name, network in networks_to_check:
+        if machine in network.peers:
+            found = True
 
-    with ExitStack() as stack:
-        for net_name, network in networks_to_check:
-            if machine in network.peers:
-                found = True
-
-                # Check if network technology is running
-                if not network.is_running():
-                    log.info(f"Network {net_name} is not running, starting now...")
-                    stack.enter_context(network.module.connection(network))
-
+            with network.module.connection(network) as network:
                 log.info(f"Pinging '{machine}' in network '{net_name}' ...")
                 res = ""
                 # Check if peer is online
@@ -52,7 +45,6 @@ def ping_command(args: argparse.Namespace) -> None:
     if not found:
         msg = f"Machine '{machine}' not found in any network"
         raise ClanError(msg)
-
 
 
 def register_ping_parser(parser: argparse.ArgumentParser) -> None:

@@ -14,8 +14,11 @@ cmdlog = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ConnectionOptions:
-    timeout: int = 1
-    retries: int = 3
+    timeout: int = 5
+    total_duration: float = 15.0
+    fast_fail_threshold: float = 0.5
+    fast_retry_interval: float = 0.5
+    slow_retry_interval: float = 5.0
 
 
 @API.register
@@ -39,7 +42,11 @@ def check_machine_ssh_login(
     if opts is None:
         opts = ConnectionOptions()
 
-    for _ in range(opts.retries):
+    start_total = time.time()
+    attempt = 0
+    while time.time() - start_total < opts.total_duration:
+        attempt += 1
+        start_attempt = time.time()
         with remote.ssh_control_master() as ssh:
             try:
                 res = ssh.run(
@@ -48,14 +55,32 @@ def check_machine_ssh_login(
                 )
                 return
             except ClanCmdTimeoutError:
-                pass
+                elapsed = time.time() - start_attempt
+                retry_interval = calculate_retry_interval(elapsed, opts)
+
+                if should_retry(start_total, retry_interval, opts):
+                    cmdlog.debug(
+                        f"SSH login attempt {attempt} failed ({elapsed:.2f}s), retrying in {retry_interval}s..."
+                    )
+                    time.sleep(retry_interval)
+                else:
+                    break
             except ClanCmdError as e:
                 if "Host key verification failed." in e.cmd.stderr:
                     raise ClanError(res.stderr.strip()) from e
-            else:
-                time.sleep(opts.timeout)
+                # For other errors, use same adaptive retry logic
+                elapsed = time.time() - start_attempt
+                retry_interval = calculate_retry_interval(elapsed, opts)
 
-    msg = f"failed after {opts.retries} attempts"
+                if should_retry(start_total, retry_interval, opts):
+                    cmdlog.debug(
+                        f"SSH login attempt {attempt} failed ({elapsed:.2f}s), retrying in {retry_interval}s..."
+                    )
+                    time.sleep(retry_interval)
+                else:
+                    break
+
+    msg = f"failed after {opts.total_duration}s"
     raise ClanError(msg)
 
 
@@ -90,7 +115,11 @@ def check_machine_ssh_reachable(
     if remote.socks5:
         from clan_lib.socks5 import Socks5Error
 
-        for _ in range(opts.retries):
+        start_total = time.time()
+        attempt = 0
+        while time.time() - start_total < opts.total_duration:
+            attempt += 1
+            start_attempt = time.time()
             try:
                 from clan_lib.socks5 import connect_socks5
 
@@ -100,29 +129,65 @@ def check_machine_ssh_reachable(
                 ) as sock:
                     check_ssh_banner(sock)
                     return
-                return
             except (Socks5Error, OSError, TimeoutError) as e:
-                cmdlog.debug(f"SOCKS5 connection attempt failed: {e}")
-                time.sleep(opts.timeout)
-        msg = f"failed after {opts.retries} attempts via SOCKS5"
+                elapsed = time.time() - start_attempt
+                retry_interval = calculate_retry_interval(elapsed, opts)
+
+                cmdlog.debug(
+                    f"SOCKS5 connection attempt {attempt} failed ({elapsed:.2f}s): {e}"
+                )
+
+                if should_retry(start_total, retry_interval, opts):
+                    cmdlog.debug(f"Retrying in {retry_interval}s...")
+                    time.sleep(retry_interval)
+                else:
+                    break
+        msg = f"failed after {opts.total_duration}s via SOCKS5"
         raise ClanError(msg)
 
     # Regular direct connection
     address_family = socket.AF_INET6 if remote.is_ipv6() else socket.AF_INET
-    for _ in range(opts.retries):
+    start_total = time.time()
+    attempt = 0
+    while time.time() - start_total < opts.total_duration:
+        attempt += 1
+        start_attempt = time.time()
         with socket.socket(address_family, socket.SOCK_STREAM) as sock:
             sock.settimeout(opts.timeout)
             try:
                 sock.connect((remote.address, remote.port or 22))
                 check_ssh_banner(sock)
                 return
-            except (TimeoutError, OSError):
-                pass
-            else:
-                time.sleep(opts.timeout)
+            except (TimeoutError, OSError) as e:
+                elapsed = time.time() - start_attempt
+                retry_interval = calculate_retry_interval(elapsed, opts)
 
-    msg = f"failed after {opts.retries} attempts"
+                cmdlog.debug(
+                    f"Connection attempt {attempt} failed ({elapsed:.2f}s): {e}"
+                )
+
+                if should_retry(start_total, retry_interval, opts):
+                    cmdlog.debug(f"Retrying in {retry_interval}s...")
+                    time.sleep(retry_interval)
+                else:
+                    break
+
+    msg = f"failed after {opts.total_duration}s"
     raise ClanError(msg)
+
+
+def calculate_retry_interval(elapsed: float, opts: ConnectionOptions) -> float:
+    """Calculate adaptive retry interval based on how fast the connection failed."""
+    if elapsed < opts.fast_fail_threshold:
+        return opts.fast_retry_interval
+    return min(opts.slow_retry_interval, opts.timeout)
+
+
+def should_retry(
+    start_total: float, retry_interval: float, opts: ConnectionOptions
+) -> bool:
+    """Check if there's enough time left for another retry."""
+    return time.time() - start_total + retry_interval < opts.total_duration
 
 
 def check_ssh_banner(sock: socket.socket) -> None:

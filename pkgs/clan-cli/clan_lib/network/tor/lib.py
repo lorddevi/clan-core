@@ -5,7 +5,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from subprocess import Popen, PIPE
+from subprocess import Popen
 
 from clan_lib.errors import ClanError
 from clan_lib.nix import nix_shell
@@ -56,6 +56,7 @@ def is_tor_running(proxy: SocketAddress | None = None) -> bool:
     return True
 
 
+# TODO: Move this to network technology tor module
 @contextmanager
 def spawn_tor() -> Iterator[None]:
     """

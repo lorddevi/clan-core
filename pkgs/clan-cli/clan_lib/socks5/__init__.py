@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 
+import logging
 import socket
 import struct
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-import logging
+
 from clan_lib.errors import ClanError
 
 log = logging.getLogger(__name__)
+
 
 class Socks5Error(ClanError):
     def __init__(self, msg: str) -> None:
@@ -41,8 +43,9 @@ class Socks5Proxy:
 def connect_socks5(
     proxy: SocketAddress, target: SocketAddress, timeout: float | None = None
 ) -> Iterator[socket.socket]:
-
-    log.debug(f"Connecting to {target.host}:{target.port} via SOCKS5 proxy {proxy.host}:{proxy.port}")
+    log.debug(
+        f"Connecting to {target.host}:{target.port} via SOCKS5 proxy {proxy.host}:{proxy.port}"
+    )
     """
     Context manager that connects to a host through a SOCKS5 proxy using the standard library.
 

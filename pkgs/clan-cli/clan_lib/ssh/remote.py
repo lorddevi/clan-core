@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from shlex import quote
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
 from clan_lib.cmd import CmdOut, RunOpts, run
 from clan_lib.colors import AnsiColor
@@ -19,6 +20,9 @@ from clan_lib.socks5 import Socks5Proxy
 from clan_lib.ssh.host_key import HostKeyCheck, hostkey_to_ssh_opts
 from clan_lib.ssh.parse import parse_ssh_uri
 from clan_lib.ssh.sudo_askpass_proxy import SudoAskpassProxy
+
+if TYPE_CHECKING:
+    from clan_lib.network.check import ConnectionOptions
 
 cmdlog = logging.getLogger(__name__)
 
@@ -448,10 +452,12 @@ class Remote:
         if self.password:
             self.check_sshpass_errorcode(res)
 
-    def check_machine_ssh_reachable(self) -> None:
+    def check_machine_ssh_reachable(
+        self, opts: "ConnectionOptions | None" = None
+    ) -> None:
         from clan_lib.network.check import check_machine_ssh_reachable
 
-        return check_machine_ssh_reachable(self)
+        return check_machine_ssh_reachable(self, opts)
 
     def check_machine_ssh_login(self) -> None:
         from clan_lib.network.check import check_machine_ssh_login
