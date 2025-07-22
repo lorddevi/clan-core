@@ -88,7 +88,9 @@
         };
         systems = import systems;
         imports =
-          [ flake-parts.flakeModules.modules ]
+          [
+            flake-parts.flakeModules.modules
+          ]
           ++
             # only importing existing paths allows to minimize the flake for test
             # by removing files

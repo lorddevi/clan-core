@@ -35,7 +35,9 @@ let
       name = machine;
       id = (lib.removeSuffix "\n" (builtins.readFile (syncthingPublicKeyPath machine)));
       addresses =
-        [ "dynamic" ]
+        [
+          "dynamic"
+        ]
         ++ (
           if (lib.elem machine networkIpMachines) then
             [ "tcp://[${(lib.removeSuffix "\n" (builtins.readFile (zerotierIpMachinePath machine)))}]:22000" ]
