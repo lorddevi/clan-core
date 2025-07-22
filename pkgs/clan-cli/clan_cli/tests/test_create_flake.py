@@ -21,7 +21,7 @@ def test_create_flake(
 ) -> None:
     flake_dir = temporary_home / "test-flake"
 
-    monkeypatch.setenv("USER", "testuser")
+    monkeypatch.setenv("LOGNAME", "testuser")
     cli.run(["flakes", "create", str(flake_dir), "--template=default", "--no-update"])
 
     # Replace the inputs.clan.url in the template flake.nix
@@ -66,7 +66,7 @@ def test_create_flake_existing_git(
 
     run(["git", "init", str(temporary_home)])
 
-    monkeypatch.setenv("USER", "testuser")
+    monkeypatch.setenv("LOGNAME", "testuser")
     cli.run(["flakes", "create", str(flake_dir), "--template=default", "--no-update"])
 
     # Replace the inputs.clan.url in the template flake.nix
@@ -108,7 +108,7 @@ def test_ui_template(
 ) -> None:
     flake_dir = temporary_home / "test-flake"
 
-    monkeypatch.setenv("USER", "testuser")
+    monkeypatch.setenv("LOGNAME", "testuser")
     cli.run(["flakes", "create", str(flake_dir), "--template=minimal", "--no-update"])
 
     # Replace the inputs.clan.url in the template flake.nix
