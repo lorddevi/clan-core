@@ -138,14 +138,14 @@ def run_machine_install(opts: InstallOptions, target_host: Remote) -> None:
             wrapper_cmd = target_host.socks_wrapper or ["torify"]
             cmd = nix_shell(
                 [
-                    "nixos-anywhere",
+                    "github:nix-community/nixos-anywhere#nixos-anywhere",
                     *wrapper_cmd,
                 ],
                 [*wrapper_cmd, *cmd],
             )
         else:
             cmd = nix_shell(
-                ["nixos-anywhere"],
+                ["github:nix-community/nixos-anywhere#nixos-anywhere"],
                 cmd,
             )
         run(cmd, RunOpts(log=Log.BOTH, prefix=machine.name, needs_user_terminal=True))
