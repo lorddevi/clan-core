@@ -3,15 +3,18 @@ from collections.abc import Callable
 from pathlib import Path
 
 from clan_lib.errors import ClanError
+from clan_lib.dirs import get_sops_dir
+from clan_lib.flake import Flake
 
 
 def get_sops_folder(flake_dir: Path) -> Path:
-    return flake_dir / "sops"
+    flake = Flake(str(flake_dir))
+    return get_sops_dir(flake)
 
 
 def gen_sops_subfolder(subdir: str) -> Callable[[Path], Path]:
     def folder(flake_dir: Path) -> Path:
-        return flake_dir / "sops" / subdir
+        return get_sops_folder(flake_dir) / subdir
 
     return folder
 

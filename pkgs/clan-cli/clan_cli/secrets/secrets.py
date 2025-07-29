@@ -11,6 +11,8 @@ from typing import IO
 
 from clan_lib.errors import ClanError
 from clan_lib.git import commit_files
+from clan_lib.dirs import get_vars_dir
+from clan_lib.flake import Flake
 
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -58,11 +60,20 @@ def list_generators_secrets(generators_path: Path) -> list[Path]:
 
 def list_vars_secrets(flake_dir: Path) -> list[Path]:
     secret_paths = []
-    shared_dir = flake_dir / "vars" / "shared"
+
+    # Try to get clan directory configuration
+    try:
+        flake = Flake(str(flake_dir))
+        vars_dir = get_vars_dir(flake)
+    except Exception:
+        # Fallback to legacy behavior if clan directory resolution fails
+        vars_dir = flake_dir / "vars"
+
+    shared_dir = vars_dir / "shared"
     if shared_dir.is_dir():
         secret_paths.extend(list_generators_secrets(shared_dir))
 
-    machines_dir = flake_dir / "vars" / "per-machine"
+    machines_dir = vars_dir / "per-machine"
     if machines_dir.is_dir():
         for machine_dir in machines_dir.iterdir():
             if not machine_dir.is_dir():

@@ -3,9 +3,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from clan_cli.vars._types import StoreBase
-from clan_cli.vars.generate import Generator, Var
+from clan_cli.vars.generate import Generator
+from clan_cli.vars.var import Var
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
+from clan_lib.dirs import get_vars_machine_dir
 from clan_lib.ssh.remote import Remote
 
 
@@ -62,8 +64,7 @@ class FactStore(StoreBase):
         return [fact_folder]
 
     def delete_store(self, machine: str) -> Iterable[Path]:
-        flake_root = self.flake.path
-        store_folder = flake_root / "vars/per-machine" / machine
+        store_folder = get_vars_machine_dir(self.flake, machine)
         if not store_folder.exists():
             return []
         shutil.rmtree(store_folder)

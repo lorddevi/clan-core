@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from clan_lib.errors import ClanError
 from clan_lib.flake import Flake
 from clan_lib.ssh.remote import Remote
+from clan_lib.dirs import get_vars_generator_dir
 
 if TYPE_CHECKING:
     from .generate import Generator, Var
@@ -105,7 +106,14 @@ class StoreBase(ABC):
         return Path("per-machine") / machine / generator.name / var_name
 
     def directory(self, generator: "Generator", var_name: str) -> Path:
-        return self.flake.path / "vars" / self.rel_dir(generator, var_name)
+        machine = None if generator.share else self.get_machine(generator)
+        return get_vars_generator_dir(
+            self.flake,
+            machine=machine,
+            generator_name=generator.name,
+            var_name=var_name,
+            shared=generator.share
+        )
 
     def set(
         self,

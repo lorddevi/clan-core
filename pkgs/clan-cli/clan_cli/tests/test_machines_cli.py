@@ -6,6 +6,7 @@ from clan_cli.tests.age_keys import SopsSetup, assert_secrets_file_recipients
 from clan_cli.tests.helpers import cli
 from clan_cli.tests.stdout import CaptureOutput
 from clan_lib.flake import Flake
+from clan_lib.dirs import get_vars_machine_dir
 from clan_lib.persist.inventory_store import InventoryStore
 
 
@@ -198,7 +199,8 @@ def test_machine_delete(
     monkeypatch.chdir(flake.path)
 
     cli.run(["vars", "generate", "--flake", str(flake.path), "my-machine"])
-    my_machine_vars_store = flake.path / "vars/per-machine" / "my-machine"
+    clan_flake = Flake(str(flake.path))
+    my_machine_vars_store = get_vars_machine_dir(clan_flake, "my-machine")
     assert my_machine_vars_store.is_dir(), (
         "A vars directory should have been created for `my-machine`"
     )

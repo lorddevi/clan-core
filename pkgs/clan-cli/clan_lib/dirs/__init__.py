@@ -145,7 +145,7 @@ def vm_state_dir(flake_url: str, vm_name: str) -> Path:
 
 def machines_dir(flake: "Flake") -> Path:
     if flake.is_local:
-        return flake.path / "machines"
+        return get_clan_dir(flake) / "machines"
 
     store_path = flake.store_path
     assert store_path is not None, "Invalid flake object. Doesn't have a store path"
@@ -170,3 +170,80 @@ def nixpkgs_source() -> Path:
 
 def select_source() -> Path:
     return (module_root() / "select").resolve()
+
+def get_clan_dir(flake: "Flake") -> Path:
+    """
+    Get the effective clan directory, respecting the clan.directory configuration.
+
+    This is a convenience function that wraps get_clan_directories() to provide
+    a simple way to get the clan directory path.
+
+    Args:
+        flake: The clan flake
+
+    Returns:
+        Path to the effective clan directory
+    """
+    from clan_lib.api.directory import get_clan_directories
+
+    _, computed_dir = get_clan_directories(flake)
+    return flake.path / computed_dir if computed_dir else flake.path
+
+def get_vars_dir(flake: "Flake") -> Path:
+    """
+    Get the vars directory, respecting clan.directory configuration.
+
+    Args:
+        flake: The clan flake
+
+    Returns:
+        Path to the vars directory
+    """
+    return get_clan_dir(flake) / "vars"
+
+def get_sops_dir(flake: "Flake") -> Path:
+    """
+    Get the sops directory, respecting clan.directory configuration.
+
+    Args:
+        flake: The clan flake
+
+    Returns:
+        Path to the sops directory
+    """
+    return get_clan_dir(flake) / "sops"
+
+def get_vars_machine_dir(flake: "Flake", machine: str) -> Path:
+    """
+    Get the vars directory for a specific machine.
+
+    Args:
+        flake: The clan flake
+        machine: Name of the machine
+
+    Returns:
+        Path to the machine's vars directory
+    """
+    return get_vars_dir(flake) / "per-machine" / machine
+
+def get_vars_generator_dir(flake: "Flake", machine: str | None, generator_name: str, var_name: str, shared: bool = False) -> Path:
+    """
+    Get the vars directory for a specific generator and variable.
+
+    Args:
+        flake: The clan flake
+        machine: Machine name (required if not shared)
+        generator_name: Name of the generator
+        var_name: Name of the variable
+        shared: Whether this is a shared variable
+
+    Returns:
+        Path to the generator's variable directory
+    """
+    if shared:
+        return get_vars_dir(flake) / "shared" / generator_name / var_name
+
+    if machine is None:
+        msg = "Machine name is required for non-shared variables"
+        raise ValueError(msg)
+    return get_vars_machine_dir(flake, machine) / generator_name / var_name
