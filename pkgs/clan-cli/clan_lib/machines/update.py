@@ -119,7 +119,6 @@ def run_machine_update(
         machine: The Machine instance to deploy.
         target_host: Remote object representing the target host for deployment.
         build_host: Optional Remote object representing the build host.
-        force_fetch_local: Whether to fetch flake inputs locally before uploading.
     Raises:
         ClanError: If the machine is not found in the inventory or if there are issues with
             generating facts or variables.
@@ -128,24 +127,21 @@ def run_machine_update(
     with ExitStack() as stack:
         target_host = stack.enter_context(target_host.ssh_control_master())
 
-        # If no build host is specified, use the target host as the build host.
-        if build_host is None:
-            build_host = target_host
-        else:
+        if build_host:
             build_host = stack.enter_context(build_host.ssh_control_master())
 
-        # Some operations require root privileges on the target host.
-        target_host_root = stack.enter_context(target_host.become_root())
+        sudo_host = stack.enter_context(target_host.become_root())
 
         generate_facts([machine], service=None, regenerate=False)
         generate_vars([machine], generator_name=None, regenerate=False)
 
-        # Upload secrets to the target host using root
-        upload_secrets(machine, target_host_root)
-        upload_secret_vars(machine, target_host_root)
+        upload_secrets(machine, sudo_host)
+        upload_secret_vars(machine, sudo_host)
 
-        # Upload the flake's source to the build host.
-        path = upload_sources(machine, build_host, force_fetch_local)
+        if build_host:
+            path = upload_sources(machine, build_host, force_fetch_local)
+        else:
+            path = upload_sources(machine, target_host, force_fetch_local)
 
         nix_options = machine.flake.nix_options if machine.flake.nix_options else []
 
@@ -163,6 +159,8 @@ def run_machine_update(
             f"{path}#{machine.name}",
         ]
 
+        become_root = True
+
         if machine._class_ == "nixos":
             nix_options += [
                 "--fast",
@@ -170,7 +168,8 @@ def run_machine_update(
                 "",
             ]
 
-            if build_host != target_host:
+            if build_host:
+                become_root = False
                 nix_options += ["--target-host", target_host.target]
 
                 if target_host.user != "root":
@@ -184,14 +183,13 @@ def run_machine_update(
                 *nix_options,
             ]
 
-        # If we build on the target host, we need to become root for building.
-        # We are not using --use-remote-sudo here, so that our sudo ask proxy work: https://git.clan.lol/clan/clan-core/pulls/3642
-        # We can't do that yet, when a build host is specified.
-        if build_host == target_host:
-            build_host = target_host_root
+        if become_root and not build_host:
+            target_host = sudo_host
 
-        remote_env = build_host.nix_ssh_env(control_master=False)
-        ret = build_host.run(
+        deploy_host = build_host if build_host else target_host
+
+        remote_env = deploy_host.nix_ssh_env(control_master=False)
+        ret = deploy_host.run(
             switch_cmd,
             RunOpts(
                 check=False,
@@ -226,7 +224,7 @@ def run_machine_update(
                 machine.info(
                     "Mobile machine detected, applying workaround deployment method"
                 )
-            ret = build_host.run(
+            ret = deploy_host.run(
                 ["nixos--rebuild", "test", *nix_options] if is_mobile else switch_cmd,
                 RunOpts(
                     log=Log.BOTH,
