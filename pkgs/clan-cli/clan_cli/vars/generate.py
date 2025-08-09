@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -525,41 +525,48 @@ def run_generators(
     )
 
 
-def create_machine_vars_interactive(
-    machine: "Machine",
-    generator_name: str | None,
-    regenerate: bool,
-    no_sandbox: bool = False,
-) -> bool:
-    _generator = None
-    if generator_name:
-        generators = Generator.get_machine_generators(machine.name, machine.flake)
-        for generator in generators:
-            if generator.name == generator_name:
-                _generator = generator
-                break
-
-    pub_healtcheck_msg = machine.public_vars_store.health_check(
-        machine.name, _generator
-    )
-    sec_healtcheck_msg = machine.secret_vars_store.health_check(
-        machine.name, _generator
-    )
+def health_check(
+    generator: Generator | None,
+    public_store: StoreBase,
+    secret_store: StoreBase,
+    machine_name: str,
+) -> Literal[True]:
+    pub_healtcheck_msg = public_store.health_check(machine_name, generator)
+    sec_healtcheck_msg = secret_store.health_check(machine_name, generator)
 
     if pub_healtcheck_msg or sec_healtcheck_msg:
-        msg = f"Health check failed for machine {machine.name}:\n"
+        msg = f"Health check failed for machine {machine_name}:\n"
         if pub_healtcheck_msg:
             msg += f"Public vars store: {pub_healtcheck_msg}\n"
         if sec_healtcheck_msg:
             msg += f"Secret vars store: {sec_healtcheck_msg}"
         raise ClanError(msg)
 
-    generators = get_closure(machine, generator_name, regenerate)
+    return True
+
+
+def create_machine_vars_interactive(
+    machine: "Machine",
+    generator_name: str | None,
+    regenerate: bool,
+    no_sandbox: bool = False,
+) -> bool:
+    all_generators = Generator.get_machine_generators(machine.name, machine.flake)
+    generators = get_closure(machine, generator_name, full_closure=regenerate)
+
+    health_check(
+        next(g for g in all_generators if g.name == generator_name) if generator_name else None,
+        machine.public_vars_store,
+        machine.secret_vars_store,
+        machine.name,
+    )
+
     if len(generators) == 0:
         return False
     all_prompt_values = {}
     for generator in generators:
         all_prompt_values[generator.name] = _ask_prompts(generator)
+
     return _generate_vars_for_machine(
         machine,
         generators,
