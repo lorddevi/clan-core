@@ -86,11 +86,6 @@ def morph_machine(
             phases=["activation", "users", "services"],
         )
 
-        # run(["nixos-facter", "-o", f"{flakedir}/machines/{name}/facter.json"]).stdout
-
-        # facter_json = run(["nixos-facter"]).stdout
-        # run(["cp", "facter.json", f"{flakedir}/machines/{name}/facter.json"]).stdout
-
         machine_dir = specific_machine_dir(machine)
         machine_dir.mkdir(parents=True, exist_ok=True)
         Path(f"{machine_dir}/facter.json").write_text('{"system": "x86_64-linux"}')
