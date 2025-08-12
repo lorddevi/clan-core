@@ -462,13 +462,13 @@ def run_machine_update(
             )
 
             try:
-                from clan_lib.network.check import verify_machine_connectivity
+                from clan_lib.network.check import check_machine_connectivity
 
                 # Quick connectivity check with timeout
                 log.info(
                     f"Verifying connectivity to {target_host.target} (timeout: 60s)..."
                 )
-                verify_machine_connectivity(
+                check_machine_connectivity(
                     remote=target_host,
                     timeout=60,  # Quick check for updates - won't hang forever
                     initial_delay=5,  # Short delay since no reboot

@@ -477,9 +477,9 @@ class Remote:
         retry_interval: int = 5,
         max_retry_interval: int = 60,
     ) -> None:
-        from clan_lib.network.check import verify_machine_connectivity
+        from clan_lib.network.check import check_machine_connectivity
 
-        return verify_machine_connectivity(
+        return check_machine_connectivity(
             self, timeout, initial_delay, retry_interval, max_retry_interval
         )
 

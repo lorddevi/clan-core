@@ -13,7 +13,7 @@ from clan_lib.api import API, message_queue
 from clan_lib.cmd import Log, RunOpts, run
 from clan_lib.errors import ClanError
 from clan_lib.machines.machines import Machine
-from clan_lib.network.check import verify_machine_connectivity
+from clan_lib.network.check import check_machine_connectivity
 from clan_lib.nix import nix_config, nix_shell
 from clan_lib.ssh.create import create_secret_key_nixos_anywhere
 from clan_lib.ssh.remote import Remote
@@ -241,7 +241,7 @@ def run_machine_install(opts: InstallOptions, target_host: Remote) -> None:
                     phases_include_reboot = "reboot" in phase_list
 
                 if phases_include_reboot:
-                    verify_machine_connectivity(
+                    check_machine_connectivity(
                         remote=target_host,
                         timeout=opts.connectivity_timeout,
                         initial_delay=10,  # Wait 10s for reboot to start

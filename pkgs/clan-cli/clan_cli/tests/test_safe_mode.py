@@ -39,7 +39,7 @@ def test_safe_mode_is_default() -> None:
     assert safe_mode is True
 
 
-@patch("clan_lib.network.check.verify_machine_connectivity")
+@patch("clan_lib.network.check.check_machine_connectivity")
 @patch("clan_lib.machines.update.Host")
 def test_safe_mode_uses_test_then_boot(mock_host_class: Any, mock_verify: Any) -> None:
     """Test that safe mode uses nixos-rebuild test then boot pattern."""

@@ -39,7 +39,7 @@ def test_install_options_defaults() -> None:
     assert opts.connectivity_retry_interval == 5  # 5 seconds default
 
 
-@patch("clan_lib.network.check.verify_machine_connectivity")
+@patch("clan_lib.network.check.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_with_connectivity_verification(
     mock_run: Any, mock_verify: Any
@@ -88,7 +88,7 @@ def test_installation_with_connectivity_verification(
     assert call_args[1]["initial_delay"] == 10  # Wait for reboot
 
 
-@patch("clan_lib.network.check.verify_machine_connectivity")
+@patch("clan_lib.network.check.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_fails_on_connectivity_error(
     mock_run: Any, mock_verify: Any
@@ -132,7 +132,7 @@ def test_installation_fails_on_connectivity_error(
             run_machine_install(opts, mock_target)
 
 
-@patch("clan_lib.network.check.verify_machine_connectivity")
+@patch("clan_lib.network.check.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_skips_verification_when_disabled(
     mock_run: Any, mock_verify: Any

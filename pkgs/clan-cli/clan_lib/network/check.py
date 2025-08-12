@@ -149,7 +149,7 @@ def check_machine_ssh_reachable(
 
 
 @API.register
-def verify_machine_connectivity(
+def check_machine_connectivity(
     remote: Remote,
     timeout: int = 300,
     initial_delay: int = 10,
@@ -157,7 +157,7 @@ def verify_machine_connectivity(
     max_retry_interval: int = 60,
 ) -> None:
     """
-    Verify that a machine is reachable and accessible via SSH with retry logic.
+    Check that a machine is reachable and accessible via SSH with retry logic.
 
     This function is designed to be used after machine installation to ensure
     the machine has rebooted and is accessible for subsequent operations.
