@@ -91,6 +91,8 @@ def install_command(args: argparse.Namespace) -> None:
                     no_reboot=args.no_reboot,
                     build_on=args.build_on if args.build_on is not None else None,
                     update_hardware_config=HardwareConfig(args.update_hardware_config),
+                    verify_connectivity=not args.skip_connectivity_check,
+                    connectivity_timeout=args.connectivity_timeout,
                 ),
                 target_host=remote,
             )
@@ -142,6 +144,20 @@ def register_install_parser(parser: argparse.ArgumentParser) -> None:
         "--phases",
         type=str,
         help="comma separated list of phases to run. Default is: kexec,disko,install,reboot",
+    )
+
+    parser.add_argument(
+        "--skip-connectivity-check",
+        action="store_true",
+        help="skip post-installation connectivity verification",
+        default=False,
+    )
+
+    parser.add_argument(
+        "--connectivity-timeout",
+        type=int,
+        default=300,
+        help="timeout in seconds for post-installation connectivity verification (default: 300)",
     )
 
     machines_parser = parser.add_argument(

@@ -163,6 +163,9 @@ def update_command(args: argparse.Namespace) -> None:
                     target_host=target_host,
                     build_host=build_host,
                     upload_inputs=args.upload_inputs,
+                    safe_mode=not args.no_safe_mode,  # Safe mode by default
+                    rollback_timer=args.rollback_timer,
+                    reboot_timer=args.reboot_timer,
                 )
             runtime.join_all()
             runtime.check_all()
@@ -219,4 +222,31 @@ def register_update_parser(parser: argparse.ArgumentParser) -> None:
             "which is only available to the local machine"
         ),
     )
+    parser.add_argument(
+        "--no-safe-mode",
+        action="store_true",
+        help=(
+            "Disable safe mode with two-phase deployment (not recommended).\n"
+            "By default, safe deployments use 'nixos-rebuild test' followed by "
+            "'nixos-rebuild boot' after connectivity verification.\n"
+            "Use this flag to use 'nixos-rebuild switch' directly."
+        ),
+    )
+
+    parser.add_argument(
+        "--rollback-timer",
+        type=int,
+        default=5,
+        metavar="MINUTES",
+        help="Time in minutes before automatic rollback (default: 5)",
+    )
+
+    parser.add_argument(
+        "--reboot-timer",
+        type=int,
+        default=7,
+        metavar="MINUTES",
+        help="Time in minutes before automatic reboot if rollback fails (default: 7)",
+    )
+
     parser.set_defaults(func=update_command)

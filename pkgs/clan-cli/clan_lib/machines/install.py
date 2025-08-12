@@ -11,7 +11,9 @@ from clan_cli.vars.generate import generate_vars
 
 from clan_lib.api import API, message_queue
 from clan_lib.cmd import Log, RunOpts, run
+from clan_lib.errors import ClanError
 from clan_lib.machines.machines import Machine
+from clan_lib.network.check import verify_machine_connectivity
 from clan_lib.nix import nix_config, nix_shell
 from clan_lib.ssh.create import create_secret_key_nixos_anywhere
 from clan_lib.ssh.remote import Remote
@@ -53,6 +55,9 @@ class InstallOptions:
     phases: str | None = None
     build_on: BuildOn | None = None
     update_hardware_config: HardwareConfig = HardwareConfig.NONE
+    verify_connectivity: bool = True
+    connectivity_timeout: int = 300
+    connectivity_retry_interval: int = 5
 
 
 @API.register
@@ -223,3 +228,42 @@ def run_machine_install(opts: InstallOptions, target_host: Remote) -> None:
             [*cmd, "--phases", "reboot"],
             RunOpts(log=Log.BOTH, prefix=machine.name, needs_user_terminal=True),
         )
+
+        # Verify connectivity after installation if not skipped and machine will reboot
+        if opts.verify_connectivity and not opts.no_reboot:
+            log.info(f"Verifying connectivity to {machine.name} after installation...")
+            try:
+                # Determine if we're doing a full install that includes reboot
+                phases_include_reboot = True
+                if opts.phases:
+                    # Check if phases include reboot
+                    phase_list = opts.phases.lower().split(",")
+                    phases_include_reboot = "reboot" in phase_list
+
+                if phases_include_reboot:
+                    verify_machine_connectivity(
+                        remote=target_host,
+                        timeout=opts.connectivity_timeout,
+                        initial_delay=10,  # Wait 10s for reboot to start
+                        retry_interval=opts.connectivity_retry_interval,
+                    )
+                    log.info(
+                        f"Successfully verified connectivity to {machine.name}. "
+                        f"The machine is ready for updates and other operations."
+                    )
+                else:
+                    log.debug(
+                        "Skipping connectivity verification as reboot phase is not included"
+                    )
+            except ClanError as e:
+                log.warning(
+                    f"Failed to verify connectivity to {machine.name}: {e}\n"
+                    f"The installation may have succeeded but the machine is not reachable. "
+                    f"Please check network configuration and try connecting manually."
+                )
+                # Re-raise the error to indicate failure
+                raise
+        elif opts.no_reboot:
+            log.debug("Skipping connectivity verification due to --no-reboot flag")
+        elif not opts.verify_connectivity:
+            log.debug("Skipping connectivity verification as it was disabled")

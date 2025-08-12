@@ -470,6 +470,19 @@ class Remote:
 
         return check_machine_ssh_login(self)
 
+    def verify_connectivity(
+        self,
+        timeout: int = 300,
+        initial_delay: int = 10,
+        retry_interval: int = 5,
+        max_retry_interval: int = 60,
+    ) -> None:
+        from clan_lib.network.check import verify_machine_connectivity
+
+        return verify_machine_connectivity(
+            self, timeout, initial_delay, retry_interval, max_retry_interval
+        )
+
 
 def _parse_ssh_uri(
     *,
