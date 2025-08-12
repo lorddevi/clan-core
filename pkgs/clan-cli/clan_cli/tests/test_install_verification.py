@@ -39,7 +39,7 @@ def test_install_options_defaults() -> None:
     assert opts.connectivity_retry_interval == 5  # 5 seconds default
 
 
-@patch("clan_lib.network.check.check_machine_connectivity")
+@patch("clan_lib.machines.install.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_with_connectivity_verification(
     mock_run: Any, mock_verify: Any
@@ -52,7 +52,8 @@ def test_installation_with_connectivity_verification(
     mock_machine.debug = MagicMock()
     mock_machine.secret_facts_store.upload = MagicMock()
     mock_machine.secret_vars_store.populate_dir = MagicMock()
-    mock_machine.flake = "test-flake"
+    mock_machine.flake = MagicMock()
+    mock_machine.flake.precache = MagicMock()
     mock_machine.secrets_upload_directory = "/secrets"
 
     mock_target = MagicMock()
@@ -71,11 +72,19 @@ def test_installation_with_connectivity_verification(
     with (
         patch("clan_lib.machines.install.generate_facts"),
         patch("clan_lib.machines.install.generate_vars"),
-        patch("clan_lib.machines.install.TemporaryDirectory"),
+        patch("clan_lib.machines.install.TemporaryDirectory") as mock_temp_dir,
         patch("clan_lib.machines.install.Path"),
         patch("clan_lib.machines.install.nix_shell") as mock_nix_shell,
+        patch(
+            "clan_lib.machines.install.create_secret_key_nixos_anywhere"
+        ) as mock_create_key,
     ):
+        # Mock TemporaryDirectory context manager
+        mock_temp_dir.return_value.__enter__.return_value = "/tmp/test-dir"
         mock_nix_shell.return_value = ["nixos-anywhere", "..."]
+        mock_key = MagicMock()
+        mock_key.private = "/tmp/test-key"
+        mock_create_key.return_value = mock_key
 
         # Run installation
         run_machine_install(opts, mock_target)
@@ -88,7 +97,7 @@ def test_installation_with_connectivity_verification(
     assert call_args[1]["initial_delay"] == 10  # Wait for reboot
 
 
-@patch("clan_lib.network.check.check_machine_connectivity")
+@patch("clan_lib.machines.install.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_fails_on_connectivity_error(
     mock_run: Any, mock_verify: Any
@@ -103,7 +112,8 @@ def test_installation_fails_on_connectivity_error(
     mock_machine.debug = MagicMock()
     mock_machine.secret_facts_store.upload = MagicMock()
     mock_machine.secret_vars_store.populate_dir = MagicMock()
-    mock_machine.flake = "test-flake"
+    mock_machine.flake = MagicMock()
+    mock_machine.flake.precache = MagicMock()
     mock_machine.secrets_upload_directory = "/secrets"
 
     mock_target = MagicMock()
@@ -121,18 +131,26 @@ def test_installation_fails_on_connectivity_error(
     with (
         patch("clan_lib.machines.install.generate_facts"),
         patch("clan_lib.machines.install.generate_vars"),
-        patch("clan_lib.machines.install.TemporaryDirectory"),
+        patch("clan_lib.machines.install.TemporaryDirectory") as mock_temp_dir,
         patch("clan_lib.machines.install.Path"),
         patch("clan_lib.machines.install.nix_shell") as mock_nix_shell,
+        patch(
+            "clan_lib.machines.install.create_secret_key_nixos_anywhere"
+        ) as mock_create_key,
     ):
+        # Mock TemporaryDirectory context manager
+        mock_temp_dir.return_value.__enter__.return_value = "/tmp/test-dir"
         mock_nix_shell.return_value = ["nixos-anywhere", "..."]
+        mock_key = MagicMock()
+        mock_key.private = "/tmp/test-key"
+        mock_create_key.return_value = mock_key
 
         # Installation should raise error when connectivity fails
         with pytest.raises(ClanError, match="Connection failed"):
             run_machine_install(opts, mock_target)
 
 
-@patch("clan_lib.network.check.check_machine_connectivity")
+@patch("clan_lib.machines.install.check_machine_connectivity")
 @patch("clan_lib.machines.install.run")
 def test_installation_skips_verification_when_disabled(
     mock_run: Any, mock_verify: Any
@@ -145,7 +163,8 @@ def test_installation_skips_verification_when_disabled(
     mock_machine.debug = MagicMock()
     mock_machine.secret_facts_store.upload = MagicMock()
     mock_machine.secret_vars_store.populate_dir = MagicMock()
-    mock_machine.flake = "test-flake"
+    mock_machine.flake = MagicMock()
+    mock_machine.flake.precache = MagicMock()
     mock_machine.secrets_upload_directory = "/secrets"
 
     mock_target = MagicMock()
@@ -163,11 +182,19 @@ def test_installation_skips_verification_when_disabled(
     with (
         patch("clan_lib.machines.install.generate_facts"),
         patch("clan_lib.machines.install.generate_vars"),
-        patch("clan_lib.machines.install.TemporaryDirectory"),
+        patch("clan_lib.machines.install.TemporaryDirectory") as mock_temp_dir,
         patch("clan_lib.machines.install.Path"),
         patch("clan_lib.machines.install.nix_shell") as mock_nix_shell,
+        patch(
+            "clan_lib.machines.install.create_secret_key_nixos_anywhere"
+        ) as mock_create_key,
     ):
+        # Mock TemporaryDirectory context manager
+        mock_temp_dir.return_value.__enter__.return_value = "/tmp/test-dir"
         mock_nix_shell.return_value = ["nixos-anywhere", "..."]
+        mock_key = MagicMock()
+        mock_key.private = "/tmp/test-key"
+        mock_create_key.return_value = mock_key
 
         # Run installation
         run_machine_install(opts, mock_target)

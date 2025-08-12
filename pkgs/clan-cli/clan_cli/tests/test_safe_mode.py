@@ -44,9 +44,19 @@ def test_safe_mode_is_default() -> None:
 def test_safe_mode_uses_test_then_boot(mock_host_class: Any, mock_verify: Any) -> None:
     """Test that safe mode uses nixos-rebuild test then boot pattern."""
     # Setup mocks
-    mock_host = MagicMock()
-    mock_host_class.return_value.__enter__.return_value = mock_host
-    mock_host.run.return_value = MagicMock(returncode=0, stderr="")
+    mock_build_host = MagicMock()
+
+    # Mock the host connection context manager
+    mock_host_class.return_value.__enter__.return_value = mock_build_host
+
+    # Mock the target host (Remote object)
+    mock_target = MagicMock(spec=Remote)
+    mock_target.target = "user@host"
+    mock_target.host_connection.return_value.__enter__.return_value = mock_build_host
+
+    # Mock both build_host and target_host run methods
+    mock_build_host.run.return_value = MagicMock(returncode=0, stderr="", stdout="")
+    mock_build_host.become_root.return_value.__enter__.return_value = mock_build_host
 
     mock_machine = MagicMock(spec=Machine)
     mock_machine._class_ = "nixos"
@@ -54,9 +64,6 @@ def test_safe_mode_uses_test_then_boot(mock_host_class: Any, mock_verify: Any) -
     mock_machine.flake = MagicMock()
     mock_machine.flake.nix_options = []
     mock_machine.select.side_effect = Exception()  # Simulate no mobile workaround
-
-    mock_target = MagicMock(spec=Remote)
-    mock_target.target = "user@host"
 
     with patch("clan_lib.machines.update.upload_sources") as mock_upload:
         mock_upload.return_value = "/nix/store/test-path"
@@ -76,8 +83,8 @@ def test_safe_mode_uses_test_then_boot(mock_host_class: Any, mock_verify: Any) -
                 safe_mode=True,
             )
 
-    # Verify the calls
-    calls = mock_host.run.call_args_list
+    # Verify the calls - check the build_host run calls
+    calls = mock_build_host.run.call_args_list
 
     # Should have at least one call with 'test' command
     test_call_found = False
@@ -98,9 +105,19 @@ def test_safe_mode_uses_test_then_boot(mock_host_class: Any, mock_verify: Any) -
 def test_unsafe_mode_uses_switch(mock_host_class: Any) -> None:
     """Test that unsafe mode uses nixos-rebuild switch directly."""
     # Setup mocks
-    mock_host = MagicMock()
-    mock_host_class.return_value.__enter__.return_value = mock_host
-    mock_host.run.return_value = MagicMock(returncode=0, stderr="")
+    mock_build_host = MagicMock()
+
+    # Mock the host connection context manager
+    mock_host_class.return_value.__enter__.return_value = mock_build_host
+
+    # Mock the target host (Remote object)
+    mock_target = MagicMock(spec=Remote)
+    mock_target.target = "user@host"
+    mock_target.host_connection.return_value.__enter__.return_value = mock_build_host
+
+    # Mock run methods
+    mock_build_host.run.return_value = MagicMock(returncode=0, stderr="", stdout="")
+    mock_build_host.become_root.return_value.__enter__.return_value = mock_build_host
 
     mock_machine = MagicMock(spec=Machine)
     mock_machine._class_ = "nixos"
@@ -108,9 +125,6 @@ def test_unsafe_mode_uses_switch(mock_host_class: Any) -> None:
     mock_machine.flake = MagicMock()
     mock_machine.flake.nix_options = []
     mock_machine.select.side_effect = Exception()  # Simulate no mobile workaround
-
-    mock_target = MagicMock(spec=Remote)
-    mock_target.target = "user@host"
 
     with patch("clan_lib.machines.update.upload_sources") as mock_upload:
         mock_upload.return_value = "/nix/store/test-path"
@@ -130,8 +144,8 @@ def test_unsafe_mode_uses_switch(mock_host_class: Any) -> None:
                 safe_mode=False,
             )
 
-    # Verify the calls
-    calls = mock_host.run.call_args_list
+    # Verify the calls - check the build_host run calls
+    calls = mock_build_host.run.call_args_list
 
     # Should have call with 'switch' command
     switch_call_found = False
