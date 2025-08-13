@@ -1,11 +1,11 @@
 import logging
 import textwrap
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from clan_cli.vars.get import get_machine_var
 
@@ -54,7 +54,6 @@ class Peer:
         msg = f"Unknown Var Type {self._host}"
         raise ClanError(msg)
 
-
 @dataclass(frozen=True)
 class Network:
     peers: dict[str, Peer]
@@ -82,7 +81,8 @@ class Network:
 
 
 @dataclass(frozen=True)
-class NetworkTechnologyBase(ABC):
+@runtime_checkable
+class NetworkTechnologyBase(Protocol):
     source: ClassSource
 
     @abstractmethod
