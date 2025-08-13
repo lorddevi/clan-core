@@ -126,7 +126,6 @@ def run_machine_update(
     upload_inputs: bool = False,
     safe_mode: bool = False,
     rollback_timer: int = 5,
-    reboot_timer: int = 7,
 ) -> None:
     """Update an existing machine using nixos-rebuild or darwin-rebuild.
     Args:
@@ -136,7 +135,6 @@ def run_machine_update(
         upload_inputs: Whether to upload flake inputs from the local.
         safe_mode: Enable two-phase deployment (test then boot) for safe updates.
         rollback_timer: Minutes before automatic rollback (default: 5).
-        reboot_timer: Minutes before automatic reboot if rollback fails (default: 7).
     Raises:
         ClanError: If the machine is not found in the inventory or if there are issues with
             generating facts or variables.
@@ -292,19 +290,6 @@ def run_machine_update(
                 f"{rollback_script} && "
                 f"echo '[ROLLBACK SUCCESS] System rolled back successfully' >> $LOG && "
                 f"echo '[ROLLBACK SUCCESS] System rolled back successfully' && "
-                f"echo '[ROLLBACK CLEANUP] Cancelling reboot timer directly...' >> $LOG && "
-                f"echo '[ROLLBACK CLEANUP] Cancelling reboot timer directly...' && "
-                # Cancel reboot timer - try both timer and service independently to ensure cancellation
-                f"(systemctl stop clan-safe-reboot-{timer_id}.timer 2>/dev/null || true) && "
-                f"(systemctl stop clan-safe-reboot-{timer_id}.service 2>/dev/null || true) && "
-                # Check if actually stopped
-                f"if systemctl is-active clan-safe-reboot-{timer_id}.timer >/dev/null 2>&1 || systemctl is-active clan-safe-reboot-{timer_id}.service >/dev/null 2>&1; then "
-                f"echo '[CLEANUP] WARNING: Reboot timer may still be active' >> $LOG && "
-                f"echo '[CLEANUP] WARNING: Reboot timer may still be active'; "
-                f"else "
-                f"echo '[CLEANUP] Reboot timer cancelled successfully' >> $LOG && "
-                f"echo '[CLEANUP] Reboot timer cancelled successfully'; "
-                f"fi && "
                 f"echo '[ROLLBACK END] Rollback procedure completed' >> $LOG && "
                 f"echo '[ROLLBACK END] Rollback procedure completed'"
             )
@@ -321,23 +306,8 @@ def run_machine_update(
                 rollback_and_cancel_script,
             ]
 
-            # Stage 2: Reboot after configured minutes if rollback didn't fix it (failsafe)
-            reboot_timer_name = f"clan-safe-reboot-{timer_id}"
-            reboot_cmd = [
-                "systemd-run",
-                "--uid=0",  # Ensure root privileges for reboot
-                f"--on-active={reboot_timer}min",
-                f"--unit={reboot_timer_name}",
-                "--description=Clan safe mode reboot timer (failsafe)",
-                "--remain-after-exit",  # Persist even through systemd reload
-                "/run/current-system/sw/bin/shutdown",
-                "-r",
-                "+0",
-                "Clan safe mode recovery",
-            ]
-
             log.info(
-                f"Scheduling two-stage automatic recovery ({rollback_timer}min rollback, {reboot_timer}min reboot)..."
+                f"Scheduling automatic rollback timer ({rollback_timer} minutes)..."
             )
 
             # Create detailed deployment log for tracking
@@ -347,10 +317,8 @@ def run_machine_update(
                 f"Pre-deployment generation: {pre_deploy_generation_num}\n"
                 f"Pre-deployment system: {pre_deploy_generation_path}\n"
                 f"Rollback timer: {rollback_timer} minutes\n"
-                f"Reboot timer: {reboot_timer} minutes\n"
                 f"Rollback service: clan-safe-rollback-{timer_id}\n"
-                f"Reboot service: clan-safe-reboot-{timer_id}\n"
-                f"Status: Recovery timers armed\n"
+                f"Status: Rollback timer armed\n"
             )
             log_marker_cmd = ["sh", "-c", f"echo '{log_content}' > {deployment_log}"]
             target_host_root.run(log_marker_cmd, RunOpts(check=False, log=Log.NONE))
@@ -363,20 +331,14 @@ def run_machine_update(
                 RunOpts(check=False, log=Log.STDERR, needs_user_terminal=False),
             )
 
-            # Create reboot timer as failsafe (using root privileges for systemd management)
-            reboot_ret = target_host_root.run(
-                reboot_cmd,
-                RunOpts(check=False, log=Log.STDERR, needs_user_terminal=False),
-            )
-
-            if rollback_ret.returncode == 0 and reboot_ret.returncode == 0:
+            if rollback_ret.returncode == 0:
                 log.info(
-                    "Recovery timers scheduled successfully. Will be cancelled if deployment succeeds."
+                    "Rollback timer scheduled successfully. Will be cancelled if deployment succeeds."
                 )
-                safe_mode_timers = (rollback_timer_name, reboot_timer_name)
+                safe_mode_timers = (rollback_timer_name,)
             else:
                 log.warning(
-                    "Failed to schedule recovery timers. Proceeding with caution."
+                    "Failed to schedule rollback timer. Proceeding with caution."
                 )
                 safe_mode_timers = None
 
@@ -603,7 +565,7 @@ def run_machine_update(
                             log.debug(
                                 f"Could not cancel timer {timer_name} (may have already fired)"
                             )
-                    log.info("Recovery timers cancelled successfully.")
+                    log.info("Rollback timer cancelled successfully.")
 
                 log.info("Making deployment permanent with 'nixos-rebuild boot'...")
 
@@ -700,29 +662,27 @@ def run_machine_update(
                 # Provide clear information about what's happening
                 recovery_msg = f"""
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DEPLOYMENT VERIFICATION FAILED - AUTOMATIC RECOVERY ACTIVE
+DEPLOYMENT VERIFICATION FAILED - AUTOMATIC ROLLBACK ACTIVE
 
 Connection lost to: {target_host.target}
 Timer ID: {timer_id if "timer_id" in locals() else "unknown"}
 
 The machine will automatically recover:
   In ~{rollback_timer} minutes: Rollback to previous generation (clan-safe-rollback-{timer_id if "timer_id" in locals() else "ID"})
-  In ~{reboot_timer} minutes: Reboot if still broken (clan-safe-reboot-{timer_id if "timer_id" in locals() else "ID"})
 
 What to do now:
-  1. Wait ~{reboot_timer + 1} minutes for automatic recovery to complete
+  1. Wait ~{rollback_timer + 1} minutes for automatic rollback to complete
   2. Try to reconnect: ssh {target_host.target}
   3. Once connected, check what happened:
          journalctl -u 'clan-safe-rollback-{timer_id if "timer_id" in locals() else "ID"}*'
-         journalctl -u 'clan-safe-reboot-{timer_id if "timer_id" in locals() else "ID"}*'
          cat /tmp/clan-deploy-{timer_id if "timer_id" in locals() else "ID"}.log
          nixos-rebuild list-generations | tail -5
 
 If you have console/physical access:
   - Check timer status: systemctl list-timers 'clan-safe-*'
-  - Watch the countdown and recovery in real-time
+  - Watch the countdown and rollback in real-time
 
-The deployment was NOT made permanent. The machine will recover automatically.
+The deployment was NOT made permanent. The machine will rollback automatically.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 """
                 log.error(recovery_msg)
