@@ -276,21 +276,14 @@ def run_machine_update(
                     "/nix/var/nix/profiles/system/bin/switch-to-configuration test"
                 )
 
-            # Create rollback command with simple logging (no tee/date to avoid PATH issues)
-            deployment_log = f"/tmp/clan-deploy-{timer_id}.log"
+            # Create rollback command with logging to systemd journal
             rollback_and_cancel_script = (
-                # Simple logging without external commands
-                f"LOG={deployment_log} && "
-                f"echo '[ROLLBACK START] Timer {timer_id} fired - initiating rollback' >> $LOG && "
+                # Logging to stdout (captured by systemd journal)
                 f"echo '[ROLLBACK START] Timer {timer_id} fired - initiating rollback' && "
-                f"echo '[ROLLBACK INFO] Target system: {pre_deploy_generation_path}' >> $LOG && "
                 f"echo '[ROLLBACK INFO] Target system: {pre_deploy_generation_path}' && "
-                f"echo '[ROLLBACK EXEC] Running switch-to-configuration test...' >> $LOG && "
                 f"echo '[ROLLBACK EXEC] Running switch-to-configuration test...' && "
                 f"{rollback_script} && "
-                f"echo '[ROLLBACK SUCCESS] System rolled back successfully' >> $LOG && "
                 f"echo '[ROLLBACK SUCCESS] System rolled back successfully' && "
-                f"echo '[ROLLBACK END] Rollback procedure completed' >> $LOG && "
                 f"echo '[ROLLBACK END] Rollback procedure completed'"
             )
 
@@ -310,20 +303,12 @@ def run_machine_update(
                 f"Scheduling automatic rollback timer ({rollback_timer} minutes)..."
             )
 
-            # Create detailed deployment log for tracking
-            deployment_log = f"/tmp/clan-deploy-{timer_id}.log"
-            log_content = (
-                f"[DEPLOYMENT START] {timer_id}\n"
-                f"Pre-deployment generation: {pre_deploy_generation_num}\n"
-                f"Pre-deployment system: {pre_deploy_generation_path}\n"
-                f"Rollback timer: {rollback_timer} minutes\n"
-                f"Rollback service: clan-safe-rollback-{timer_id}\n"
-                f"Status: Rollback timer armed\n"
-            )
-            log_marker_cmd = ["sh", "-c", f"echo '{log_content}' > {deployment_log}"]
-            target_host_root.run(log_marker_cmd, RunOpts(check=False, log=Log.NONE))
-
-            log.info(f"Deployment tracking: /tmp/clan-deploy-{timer_id}.log")
+            # Log deployment details to console (will be captured by systemd journal)
+            log.info(f"[DEPLOYMENT START] {timer_id}")
+            log.info(f"Pre-deployment generation: {pre_deploy_generation_num}")
+            log.info(f"Pre-deployment system: {pre_deploy_generation_path}")
+            log.info(f"Rollback timer: {rollback_timer} minutes")
+            log.info(f"Rollback service: clan-safe-rollback-{timer_id}")
 
             # Create rollback timer (using root privileges for systemd management)
             rollback_ret = target_host_root.run(
@@ -669,7 +654,6 @@ What to do now:
   2. Try to reconnect: ssh {target_host.target}
   3. Once connected, check what happened:
          journalctl -u 'clan-safe-rollback-{timer_id if "timer_id" in locals() else "ID"}*'
-         cat /tmp/clan-deploy-{timer_id if "timer_id" in locals() else "ID"}.log
          nixos-rebuild list-generations | tail -5
 
 If you have console/physical access:
