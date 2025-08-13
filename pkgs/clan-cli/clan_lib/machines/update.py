@@ -342,12 +342,6 @@ def run_machine_update(
                 )
                 safe_mode_timers = None
 
-        elif not safe_mode and machine._class_ == "nixos":
-            log.warning(
-                "Safe mode disabled. Deployment will not have automatic rollback protection. "
-                "Use with caution on remote machines."
-            )
-
         remote_env = _build_host.nix_ssh_env(control_master=False)
         ret = _build_host.run(
             switch_cmd,
