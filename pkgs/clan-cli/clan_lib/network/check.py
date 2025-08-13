@@ -176,7 +176,7 @@ def check_machine_connectivity(
     attempt = 0
     current_retry_interval = retry_interval
 
-    cmdlog.info(
+    cmdlog.debug(
         f"Waiting for {remote.target} to become reachable (timeout: {timeout}s)..."
     )
 
@@ -201,7 +201,7 @@ def check_machine_connectivity(
 
             # Then check if we can actually login
             check_machine_ssh_login(remote, ConnectionOptions(timeout=20))
-            cmdlog.info(
+            cmdlog.debug(
                 f"Successfully verified connectivity to {remote.target} "
                 f"after {elapsed}s ({attempt} attempts)"
             )

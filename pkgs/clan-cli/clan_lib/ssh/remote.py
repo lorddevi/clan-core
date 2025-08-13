@@ -14,7 +14,7 @@ from shlex import quote
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
-from clan_lib.cmd import CmdOut, RunOpts, run
+from clan_lib.cmd import CmdOut, Log, RunOpts, run
 from clan_lib.colors import AnsiColor
 from clan_lib.errors import ClanError, indent_command  # Assuming these are available
 from clan_lib.nix import nix_shell
@@ -253,6 +253,10 @@ class Remote:
             extra_env = {}
         if opts is None:
             opts = RunOpts()
+
+        # Override quiet if log level is NONE
+        if opts.log == Log.NONE:
+            quiet = True
 
         sudo = []
         if self._askpass_path is not None:

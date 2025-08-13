@@ -16,6 +16,7 @@
   ]
   ++ lib.optionals (_class == "nixos") [
     ./nixos-facter.nix
+    ./rollback.nix
     ./vm.nix
     ./postgresql
     ./machine-id
