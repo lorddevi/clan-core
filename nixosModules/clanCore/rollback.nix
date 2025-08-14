@@ -19,7 +19,7 @@ let
       TIMER_ID=""
       ROLLBACK_MINUTES=""
       PRE_DEPLOY_GENERATION=""
-      ACTION="schedule"  # schedule, cancel, or execute
+      ACTION="schedule"  # schedule, cancel, execute, cleanup, or get-generation
 
       # Auto-generate timer ID from unix timestamp if not provided
       get_system_id() {
@@ -29,12 +29,14 @@ let
       }
 
       usage() {
-        echo "Usage: clan-rollback --action <schedule|cancel|execute> [OPTIONS]"
+        echo "Usage: clan-rollback --action <schedule|cancel|execute|cleanup|get-generation> [OPTIONS]"
         echo ""
         echo "Actions:"
-        echo "  schedule   Schedule a rollback timer"
-        echo "  cancel     Cancel a rollback timer"
-        echo "  execute    Execute rollback immediately"
+        echo "  schedule       Schedule a rollback timer"
+        echo "  cancel         Cancel a rollback timer"
+        echo "  execute        Execute rollback immediately"
+        echo "  cleanup        Clean up all stale rollback timers and services"
+        echo "  get-generation Get current system generation info (returns JSON)"
         echo ""
         echo "Options:"
         echo "  --timer-id ID              Timer identifier (auto-generated if not provided)"
@@ -145,6 +147,45 @@ let
             echo "Rollback failed with error"
             exit 1
           fi
+          ;;
+          
+        cleanup)
+          # Clean up any stale rollback timers and services from previous deployments
+          echo "Cleaning up stale rollback timers and services..."
+          
+          # List all clan-rollback-* units and stop them
+          STALE_UNITS=$(systemctl list-units 'clan-rollback-*' --no-legend --no-pager | awk '{print $1}')
+          
+          if [[ -n "$STALE_UNITS" ]]; then
+            echo "$STALE_UNITS" | while read -r unit; do
+              echo "Stopping $unit"
+              systemctl stop "$unit" 2>/dev/null || true
+            done
+            echo "Cleanup completed"
+          else
+            echo "No stale rollback timers found"
+          fi
+          ;;
+          
+        get-generation)
+          # Get current system generation information
+          # Returns JSON format for easy parsing
+          
+          # Get generation number from profile link
+          GEN_NUM=""
+          PROFILE_LINK=$(readlink /nix/var/nix/profiles/system 2>/dev/null || true)
+          if [[ -n "$PROFILE_LINK" ]]; then
+            # Extract generation number from system-123-link format
+            if [[ "$PROFILE_LINK" =~ system-([0-9]+)-link ]]; then
+              GEN_NUM="''${BASH_REMATCH[1]}"
+            fi
+          fi
+          
+          # Get current system path
+          GEN_PATH=$(readlink -f /run/current-system 2>/dev/null || echo "")
+          
+          # Output in JSON format for easy parsing
+          echo "{\"number\": \"$GEN_NUM\", \"path\": \"$GEN_PATH\"}"
           ;;
           
         *)

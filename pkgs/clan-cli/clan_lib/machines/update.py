@@ -5,6 +5,7 @@ import re
 import shlex
 from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, cast
 
 from clan_cli.facts.generate import generate_facts
@@ -12,7 +13,6 @@ from clan_cli.facts.upload import upload_secrets
 from clan_cli.vars.generate import generate_vars
 from clan_cli.vars.upload import upload_secret_vars
 
-from clan_lib.api import API
 from clan_lib.async_run import is_async_cancelled
 from clan_lib.cmd import Log, MsgColor, RunOpts, run
 from clan_lib.colors import AnsiColor
@@ -34,117 +34,54 @@ class GenerationInfo:
     path: str | None
 
 
+# Connectivity configuration constants
+CONNECTIVITY_TIMEOUT = 60
+CONNECTIVITY_INITIAL_DELAY = 5
+CONNECTIVITY_RETRY_INTERVAL = 3
+
+
 @dataclass
-class RollbackStatus:
-    """Status of rollback detection."""
-
-    detected: bool
-    reason: str
-
-
-# ==============================
-# Exception Hierarchy
-# ==============================
-
-
-class DeploymentError(ClanError):
-    """Base class for deployment-related errors."""
-
-
-class ConnectivityError(DeploymentError):
-    """Network connectivity issues during deployment."""
-
-
-class RollbackDetectedError(DeploymentError):
-    """Rollback was detected during deployment."""
-
-
-class TimerOperationError(DeploymentError):
-    """Error in rollback timer operations."""
-
-
-class GenerationVerificationError(DeploymentError):
-    """Error verifying system generation."""
-
-
-class InvalidMachineError(DeploymentError):
-    """Invalid machine configuration or class."""
-
-
-# ==============================
-# Data Classes and Types
-# ==============================
-
-
-@dataclass(frozen=True)
-class ConnectivityConfig:
-    """Configuration for connectivity checks."""
-
-    timeout: int = 60
-    initial_delay: int = 5
-    retry_interval: int = 3
-
-
-@dataclass(frozen=True)
-class SafeModeConfig:
-    """Safe mode configuration parameters."""
-
-    enabled: bool
-    rollback_timer_minutes: int
-    pre_deployment_generation: GenerationInfo | None = None
-    timer_names: tuple[str, ...] | None = None
-    timer_id: str | None = None
-
-
-@dataclass(frozen=True)
 class DeploymentContext:
-    """Immutable deployment context with all required connections."""
+    """Context for deployment operations."""
 
     machine: Machine
-    target_host: Host
-    build_host: Host
+    target_host: Remote | LocalHost
     target_host_root: Host
-    upload_inputs: bool
-    safe_mode_config: SafeModeConfig | None = None
+    build_host: Host
+    path: str
+    safe_mode: bool
+    target_is_build_host: bool
+    nix_options: list[str] | None = None
 
 
-@dataclass(frozen=True)
-class DeploymentResult:
-    """Result of a deployment operation."""
+@dataclass
+class SafeModeInitResult:
+    """Result of safe mode initialization."""
 
-    success: bool
-    return_code: int
+    generation: GenerationInfo
+    timer_name: str | None = None
+    timer_id: str | None = None
+
+    @property
+    def has_timer(self) -> bool:
+        """Check if a timer was successfully scheduled."""
+        return self.timer_id is not None and self.timer_name is not None
+
+
+@dataclass
+class SafeDeploymentContext:
+    """Context for safe mode deployment verification."""
+
+    machine: Machine
+    target_host: Remote | LocalHost
+    target_host_root: Host
+    build_host: Host
+    nix_options: list[str]
+    safe_mode_timers: tuple[str, ...] | None
+    timer_id: str | None
+    pre_deploy_generation: GenerationInfo | None
+    rollback_timer: int
     deployed_generation: str | None = None
-    error_message: str | None = None
-    stdout: str = ""
-    stderr: str = ""
-
-
-# ==============================
-# Constants
-# ==============================
-
-# Default connectivity configuration
-DEFAULT_CONNECTIVITY = ConnectivityConfig()
-
-
-# ==============================
-# Validation Functions
-# ==============================
-
-
-def validate_machine_class(machine: Machine) -> None:
-    """Validate machine class is supported for the operation.
-
-    Args:
-        machine: Machine instance to validate
-
-    Raises:
-        InvalidMachineError: If machine class is not supported
-    """
-    if machine._class_ not in ["nixos", "darwin"]:
-        msg = f"Unsupported machine class: {machine._class_}. Supported: nixos, darwin"
-        raise InvalidMachineError(msg)
 
 
 def validate_rollback_timer(timer_minutes: int) -> int:
@@ -168,40 +105,6 @@ def validate_rollback_timer(timer_minutes: int) -> int:
     return timer_minutes
 
 
-def is_valid_nix_store_path(path: str) -> bool:
-    """Check if path is a valid nix store path.
-
-    Args:
-        path: Path to validate
-
-    Returns:
-        True if path is a valid nix store path
-    """
-    return path.startswith("/nix/store/") and len(path) > len("/nix/store/")
-
-
-def extract_nix_options_from_command(
-    switch_cmd: list[str], machine_class: str
-) -> list[str]:
-    """Extract nix options from the built switch command.
-
-    Args:
-        switch_cmd: The deployment command
-        machine_class: Type of machine (nixos/darwin)
-
-    Returns:
-        List of nix options extracted from command
-    """
-    if "--flake" not in switch_cmd:
-        return []
-
-    flake_idx = switch_cmd.index("--flake")
-
-    # Both nixos and darwin use the same extraction pattern
-    command_parts_to_skip = 2  # command name + action (switch/test)
-    return switch_cmd[command_parts_to_skip : flake_idx + 2]
-
-
 def get_pre_deployment_generation(target_host: Host) -> GenerationInfo:
     """
     Get current generation number and path before deployment.
@@ -209,27 +112,24 @@ def get_pre_deployment_generation(target_host: Host) -> GenerationInfo:
     Returns:
         GenerationInfo with number and path
     """
-    # Get generation number from profile link
-    gen_result = target_host.run(
-        ["sh", "-c", "timeout 10 readlink /nix/var/nix/profiles/system"],
+    # Use clan-rollback to get generation info
+    result = target_host.run(
+        ["clan-rollback", "--action", "get-generation"],
         RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
     )
 
-    gen_num = None
-    if gen_result.returncode == 0:
-        match = re.search(r"system-(\d+)-link", gen_result.stdout)
-        if match:
-            gen_num = match.group(1)
+    if result.returncode != 0:
+        log.warning("Failed to get generation info via clan-rollback")
+        return GenerationInfo(number=None, path=None)
 
-    # Get current system path
-    path_result = target_host.run(
-        ["sh", "-c", "timeout 10 readlink -f /run/current-system"],
-        RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
-    )
-
-    gen_path = path_result.stdout.strip() if path_result.returncode == 0 else None
-
-    return GenerationInfo(number=gen_num, path=gen_path)
+    try:
+        gen_data = json.loads(result.stdout.strip())
+        return GenerationInfo(
+            number=gen_data.get("number") or None, path=gen_data.get("path") or None
+        )
+    except (json.JSONDecodeError, KeyError) as e:
+        log.warning(f"Failed to parse generation info: {e}")
+        return GenerationInfo(number=None, path=None)
 
 
 def is_local_input(node: dict[str, dict[str, str]]) -> bool:
@@ -325,7 +225,6 @@ def upload_sources(machine: Machine, ssh: Host, upload_inputs: bool) -> str:
         raise ClanError(msg) from e
 
 
-@API.register
 def cancel_rollback_timers(
     target_host: Host, safe_mode_timers: tuple[str, ...] | None
 ) -> None:
@@ -336,7 +235,7 @@ def cancel_rollback_timers(
         safe_mode_timers: Timer names to cancel
 
     Raises:
-        TimerOperationError: If critical failure in timer cancellation
+        ClanError: If critical failure in timer cancellation
     """
     if not safe_mode_timers:
         return
@@ -352,48 +251,46 @@ def cancel_rollback_timers(
             timer_id,
         ]
         try:
-            cancel_ret = target_host.run(
+            cancel_timer_result = target_host.run(
                 cancel_cmd,
                 RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
             )
-            if cancel_ret.returncode == 0:
+            if cancel_timer_result.returncode == 0:
                 log.debug(f"Cancelled timer: {timer_name}")
             else:
                 log.debug(
                     f"Could not cancel timer {timer_name} (may have already fired)"
                 )
         except (ConnectionError, TimeoutError) as e:
-            # Network issues are recoverable, just log
             log.debug(f"Network error cancelling timer {timer_name}: {e}")
         except Exception as e:
-            # Unexpected errors might be more serious
             log.warning(f"Unexpected error cancelling timer {timer_name}: {e}")
 
 
 def build_deployment_command(
-    machine: Machine,
-    path: str,
-    safe_mode: bool,
-    target_host: Remote | LocalHost,
-    target_is_build_host: bool,
-) -> list[str]:
+    deployment: DeploymentContext,
+) -> tuple[list[str], list[str]]:
     """Build the deployment command for nixos-rebuild or darwin-rebuild.
 
     Args:
-        machine: The Machine instance to deploy.
-        path: Path to the uploaded flake sources.
-        safe_mode: Whether safe mode is enabled.
-        target_host: The target host connection.
-        target_is_build_host: Whether target and build hosts are the same.
+        deployment: Deployment context containing all necessary parameters.
 
     Returns:
-        The complete command to run for deployment.
+        Tuple of (deployment command, nix options).
 
     Raises:
-        InvalidMachineError: If machine class is not supported
+        ClanError: If machine class is not supported
     """
-    validate_machine_class(machine)
-    nix_options = machine.flake.nix_options if machine.flake.nix_options else []
+    # Validate machine class is supported
+    if deployment.machine._class_ not in ["nixos", "darwin"]:
+        msg = f"Unsupported machine class: {deployment.machine._class_}. Supported: nixos, darwin"
+        raise ClanError(msg)
+
+    nix_options = (
+        deployment.machine.flake.nix_options
+        if deployment.machine.flake.nix_options
+        else []
+    )
 
     nix_options = [
         "--show-trace",
@@ -406,40 +303,111 @@ def build_deployment_command(
         "-L",
         *nix_options,
         "--flake",
-        f"{path}#{machine.name}",
+        f"{deployment.path}#{deployment.machine.name}",
     ]
 
-    if machine._class_ == "nixos":
+    if deployment.machine._class_ == "nixos":
         nix_options += [
             "--fast",
             "--build-host",
             "",
         ]
 
-        if not target_is_build_host:
-            nix_options += ["--target-host", target_host.target]
+        if not deployment.target_is_build_host:
+            nix_options += ["--target-host", deployment.target_host.target]
 
-            if target_host.user != "root":
+            if deployment.target_host.user != "root":
                 nix_options += ["--use-remote-sudo"]
 
-        # Safe mode: use 'test' instead of 'switch' for phase 1
-        if safe_mode and isinstance(target_host, Remote):
+        # Safe mode: use 'test' instead of 'switch' for phase 1. Phase 2 will enable the generation using 'boot' when ssh verification is confirmed
+        if deployment.safe_mode and isinstance(deployment.target_host, Remote):
             switch_cmd = ["nixos-rebuild", "test", *nix_options]
         else:
             switch_cmd = ["nixos-rebuild", "switch", *nix_options]
-    elif machine._class_ == "darwin":
+    elif deployment.machine._class_ == "darwin":
         # use absolute path to darwin-rebuild
-        # Darwin doesn't support safe mode
+        # Darwin doesn't support safe mode right now- need to research darwin-rebuild flags
         switch_cmd = [
             "/run/current-system/sw/bin/darwin-rebuild",
             "switch",
             *nix_options,
         ]
     else:
-        msg = f"Unsupported machine class: {machine._class_}"
+        msg = f"Unsupported machine class: {deployment.machine._class_}"
         raise ClanError(msg)
 
-    return switch_cmd
+    return switch_cmd, nix_options
+
+
+def _parse_timer_id_from_output(output: str) -> tuple[str | None, str | None]:
+    """Parse timer ID and name from clan-rollback output.
+
+    Returns:
+        Tuple of (timer_name, timer_id) or (None, None) if parsing fails.
+    """
+    if not output:
+        return None, None
+
+    lines = output.splitlines()
+    timer_lines = [line for line in lines if line.startswith("[TIMER_ID] ")]
+
+    if not timer_lines:
+        log.warning("No [TIMER_ID] found in rollback script output")
+        return None, None
+
+    if len(timer_lines) > 1:
+        log.warning(f"Multiple timer IDs found, using first: {timer_lines}")
+
+    timer_name = timer_lines[0].replace("[TIMER_ID] ", "").strip()
+
+    # Extract timer_id from the full name (clan-rollback-{timer_id})
+    if not timer_name.startswith("clan-rollback-"):
+        log.warning(f"Invalid timer name format: {timer_name!r}")
+        return None, None
+
+    timer_id = timer_name.replace("clan-rollback-", "")
+    log.debug(f"Extracted timer: {timer_name} (ID: {timer_id})")
+    return timer_name, timer_id
+
+
+def _schedule_rollback_timer(
+    target_host_root: Host,
+    generation_path: str | None,
+    rollback_minutes: int,
+) -> tuple[str | None, str | None]:
+    """Schedule a rollback timer on the target host.
+
+    Returns:
+        Tuple of (timer_name, timer_id) or (None, None) if scheduling fails.
+    """
+    cmd = [
+        "clan-rollback",
+        "--action",
+        "schedule",
+        "--rollback-minutes",
+        str(rollback_minutes),
+    ]
+
+    # Add generation path if valid
+    if generation_path and generation_path.startswith("/nix/store/"):
+        cmd.extend(["--pre-deploy-generation", generation_path])
+    elif generation_path:
+        log.warning(f"Invalid generation path, skipping: {generation_path}")
+
+    result = target_host_root.run(
+        cmd,
+        RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
+    )
+
+    if result.returncode != 0:
+        log.warning("Failed to schedule rollback timer")
+        return None, None
+
+    try:
+        return _parse_timer_id_from_output(result.stdout)
+    except Exception as e:
+        log.warning(f"Error parsing rollback output: {e}")
+        return None, None
 
 
 def initialize_safe_mode(
@@ -447,7 +415,7 @@ def initialize_safe_mode(
     target_host: Remote | LocalHost,
     target_host_root: Host,
     rollback_timer: int,
-) -> tuple[GenerationInfo | None, tuple[str, ...] | None, str | None]:
+) -> SafeModeInitResult:
     """Initialize safe mode with rollback timer and pre-deployment generation capture.
 
     Args:
@@ -457,132 +425,59 @@ def initialize_safe_mode(
         rollback_timer: Minutes before automatic rollback.
 
     Returns:
-        Tuple of (pre_deployment_generation, safe_mode_timers, timer_id).
+        SafeModeInitResult with generation info and optional timer details.
     """
-    # Clean up any stale rollback timers and services from previous deployments
-    cleanup_cmd = [
-        "sh",
-        "-c",
-        "systemctl list-units 'clan-rollback-*' --no-legend --no-pager | awk '{print $1}' | xargs -r systemctl stop 2>/dev/null || true",
-    ]
+    # Clean up stale timers
     target_host_root.run(
-        cleanup_cmd,
+        ["clan-rollback", "--action", "cleanup"],
         RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
     )
-    log.debug(
-        "Cleaned up any stale rollback timers and services from previous deployments"
-    )
 
-    # Get current generation info before deployment
-    gen_info = get_pre_deployment_generation(target_host_root)
-    pre_deploy_generation_num = gen_info.number
-    pre_deploy_generation_path = gen_info.path
+    # Get current generation
+    current_generation = get_pre_deployment_generation(target_host_root)
 
+    # Log deployment mode
     log.info(
         "Safe mode active. Using two-phase deployment: "
         "'nixos-rebuild test' followed by 'nixos-rebuild boot' after verification."
     )
 
-    # Show current generation prominently
-    if pre_deploy_generation_num:
-        log.info(f"Current generation: #{pre_deploy_generation_num}")
-    if pre_deploy_generation_path:
-        # Extract just the hash part for cleaner display
-        from pathlib import Path
+    # Display current generation info
+    if current_generation.number:
+        log.info(f"Current generation: #{current_generation.number}")
+    if current_generation.path:
+        log.info(f"Current system: {Path(current_generation.path).name}")
 
-        store_name = Path(pre_deploy_generation_path).name
-        log.info(f"Current system: {store_name}")
-
-    log.debug(
-        f"Full pre-deployment details: #{pre_deploy_generation_num} at {pre_deploy_generation_path}"
-    )
-
-    # Validate rollback timer
+    # Validate timer minutes
     try:
         rollback_timer = validate_rollback_timer(rollback_timer)
     except ValueError as e:
         log.warning(f"Invalid rollback timer: {e}. Using default of 5 minutes.")
         rollback_timer = 5
 
-    # Schedule automatic recovery using the embedded rollback script
-    rollback_cmd = [
-        "clan-rollback",
-        "--action",
-        "schedule",
-        "--rollback-minutes",
-        str(rollback_timer),
-    ]
-
-    # Add pre-deployment generation if available and valid
-    if pre_deploy_generation_path:
-        # Validate path format (should be /nix/store/...)
-        if is_valid_nix_store_path(pre_deploy_generation_path):
-            rollback_cmd.extend(["--pre-deploy-generation", pre_deploy_generation_path])
-        else:
-            log.warning(
-                f"Invalid pre-deployment generation path: {pre_deploy_generation_path}"
-            )
-
-    log.debug(f"Scheduling automatic rollback timer ({rollback_timer} minutes)...")
-    log.debug(f"Pre-deployment generation: {pre_deploy_generation_num}")
-    log.debug(f"Pre-deployment system: {pre_deploy_generation_path}")
-
-    # Schedule rollback timer using the embedded script
-    rollback_ret = target_host_root.run(
-        rollback_cmd,
-        RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
+    # Schedule rollback timer
+    log.debug(f"Scheduling rollback timer ({rollback_timer} minutes)...")
+    timer_name, timer_id = _schedule_rollback_timer(
+        target_host_root,
+        current_generation.path,
+        rollback_timer,
     )
 
-    if rollback_ret.returncode == 0:
-        # Extract timer name from output with robust error handling
-        timer_id = None
-        rollback_timer_name = None
-        try:
-            output_lines = (
-                rollback_ret.stdout.splitlines() if rollback_ret.stdout else []
-            )
-            timer_lines = [
-                line for line in output_lines if line.startswith("[TIMER_ID] ")
-            ]
+    # Create result
+    result = SafeModeInitResult(
+        generation=current_generation,
+        timer_name=timer_name,
+        timer_id=timer_id,
+    )
 
-            if len(timer_lines) > 1:
-                log.warning(
-                    f"Multiple timer IDs found in output, using first: {timer_lines}"
-                )
+    if result.has_timer:
+        log.info(f"Rollback timer scheduled: {timer_name} ({rollback_timer} min)")
+    else:
+        log.warning(
+            "Failed to schedule rollback timer. Proceeding without timer tracking."
+        )
 
-            if timer_lines:
-                rollback_timer_name = timer_lines[0].replace("[TIMER_ID] ", "").strip()
-                # Extract timer_id from the full name (clan-rollback-{timer_id})
-                if rollback_timer_name.startswith("clan-rollback-"):
-                    timer_id = rollback_timer_name.replace("clan-rollback-", "")
-                    log.debug(f"Extracted timer: {rollback_timer_name}")
-                else:
-                    log.warning(
-                        f"Invalid timer name format received: {rollback_timer_name!r}"
-                    )
-                    timer_id = None
-                    rollback_timer_name = None
-            else:
-                log.warning("No [TIMER_ID] found in rollback script output")
-                if rollback_ret.stdout:
-                    log.debug(f"Script output was: {rollback_ret.stdout[:200]}")
-                else:
-                    log.debug("Script produced no output")
-        except Exception as e:
-            log.warning(f"Error parsing rollback script output: {e}")
-            timer_id = None
-            rollback_timer_name = None
-
-        if timer_id and rollback_timer_name:
-            log.info(
-                f"Rollback timer scheduled: {rollback_timer_name} ({rollback_timer} min)"
-            )
-            return gen_info, (rollback_timer_name,), timer_id
-        log.warning("Failed to extract timer ID from rollback script output.")
-        log.warning("Continuing deployment without timer ID tracking")
-        return gen_info, None, None
-    log.warning("Failed to schedule rollback timer. Proceeding without safe mode.")
-    return gen_info, None, None
+    return result
 
 
 def execute_deployment(
@@ -611,7 +506,7 @@ def execute_deployment(
         Tuple of (command_result, deployed_generation_path).
     """
     remote_env = build_host.nix_ssh_env(control_master=False)
-    ret = build_host.run(
+    deployment_result = build_host.run(
         switch_cmd,
         RunOpts(
             check=False,
@@ -625,13 +520,15 @@ def execute_deployment(
     # Capture the deployed generation path if successful
     deployed_generation = None
     if (
-        ret.returncode == 0
-        and safe_mode
+        deployment_result.returncode == 0
         and machine._class_ == "nixos"
+        and safe_mode
         and isinstance(target_host, Remote)
     ):
         # Extract the deployed generation from nixos-rebuild output
-        match = re.search(r"/nix/store/[a-z0-9]+-nixos-system-[^\s]+", ret.stdout)
+        match = re.search(
+            r"/nix/store/[a-z0-9]+-nixos-system-[^\s]+", deployment_result.stdout
+        )
         if match:
             deployed_generation = match.group(0)
             log.debug(f"Expected deployed generation: {deployed_generation}")
@@ -641,12 +538,12 @@ def execute_deployment(
         if safe_mode and safe_mode_timers:
             log.info("Cancelling rollback timers due to cancellation...")
             cancel_rollback_timers(target_host_root, safe_mode_timers)
-        return ret, None
+        return deployment_result, None
 
     # retry nixos-rebuild switch if the first attempt failed
-    if ret.returncode != 0:
+    if deployment_result.returncode != 0:
         # Hint user to --upload-inputs on issues with flake inputs
-        if "… while fetching the input" in ret.stderr:
+        if "… while fetching the input" in deployment_result.stderr:
             msg = (
                 "Detected potential issue when fetching flake inputs on remote."
                 "\nTry running the update with --update-inputs to prefetch inputs "
@@ -664,8 +561,8 @@ def execute_deployment(
             machine.info(
                 "Mobile machine detected, applying workaround deployment method"
             )
-        ret = build_host.run(
-            ["nixos-rebuild", "test", *nix_options] if is_mobile else switch_cmd,
+        deployment_result = build_host.run(
+            ["nixos--rebuild", "test", *nix_options] if is_mobile else switch_cmd,
             RunOpts(
                 log=Log.BOTH,
                 msg_color=MsgColor(stderr=AnsiColor.DEFAULT),
@@ -674,7 +571,7 @@ def execute_deployment(
             extra_env=remote_env,
         )
 
-    return ret, deployed_generation
+    return deployment_result, deployed_generation
 
 
 def check_timer_status(target_host_root: Host, timer_id: str) -> bool:
@@ -689,74 +586,57 @@ def check_timer_status(target_host_root: Host, timer_id: str) -> bool:
     """
     service_name = f"clan-rollback-{timer_id}.service"
 
-    # First check if the service exists at all
-    check_exists_cmd = ["systemctl", "list-units", "--all", service_name]
-    exists_result = target_host_root.run(
-        check_exists_cmd,
-        RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
-    )
-
-    # If service doesn't exist in list, it may have already been cleaned up after firing
-    if service_name not in exists_result.stdout:
-        log.debug(
-            f"Timer service {service_name} not found - may have been cleaned up after firing"
-        )
-        # Check journal for evidence of the service running
-        journal_cmd = [
-            "sh",
-            "-c",
-            f"journalctl -u {service_name} -n 10 --no-pager | grep -q 'Rollback procedure completed'",
-        ]
-        journal_result = target_host_root.run(
-            journal_cmd,
-            RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
-        )
-        if journal_result.returncode == 0:
-            log.info(f"Timer {timer_id} completed rollback (found in journal)")
-            return True
-
-    # Check the service properties if it exists
-    timer_check_cmd = [
-        "sh",
-        "-c",
-        f"systemctl show {service_name} --property=SubState,Result,ExecMainExitTimestamp",
+    # Check service status using systemctl show
+    status_cmd = [
+        "systemctl",
+        "show",
+        service_name,
+        "--property=ActiveState,SubState,Result,ExecMainExitTimestamp",
     ]
-    timer_status = target_host_root.run(
-        timer_check_cmd,
+
+    status_result = target_host_root.run(
+        status_cmd,
         RunOpts(check=False, log=Log.NONE, needs_user_terminal=False),
     )
 
-    if not timer_status.stdout:
+    if not status_result.stdout:
+        log.debug(f"Timer {service_name} status check returned no output")
         return False
 
-    properties = _parse_systemd_properties(timer_status.stdout)
-    fired = _is_timer_fired(properties)
-
-    if fired:
-        log.info(
-            f"Timer {timer_id} has fired (SubState={properties.get('SubState')}, Result={properties.get('Result')})"
-        )
-
-    return fired
-
-
-def _parse_systemd_properties(stdout: str) -> dict[str, str]:
-    """Parse systemd properties from command output."""
-    properties = {}
-    for line in stdout.strip().split("\n"):
-        if "=" in line:
-            key, value = line.split("=", 1)
-            properties[key] = value
-    return properties
-
-
-def _is_timer_fired(properties: dict[str, str]) -> bool:
-    """Determine if timer has fired based on systemd properties."""
-    return (
-        properties.get("SubState") == "dead"
-        and bool(properties.get("ExecMainExitTimestamp", "").strip())
-        and properties.get("ExecMainExitTimestamp") != "n/a"
+    # Parse systemd properties into a dictionary
+    properties = dict(
+        line.split("=", 1)
+        for line in status_result.stdout.strip().split("\n")
+        if "=" in line
     )
+
+    active_state = properties.get("ActiveState", "")
+    exit_timestamp = properties.get("ExecMainExitTimestamp", "")
+
+    # Timer has fired if it's inactive/failed and has a valid exit timestamp
+    has_valid_timestamp = exit_timestamp and exit_timestamp not in ("", "n/a")
+    timer_fired = active_state in ["inactive", "failed"] and has_valid_timestamp
+
+    if timer_fired:
+        log.info(
+            f"Timer {timer_id} has fired: ActiveState={active_state}, "
+            f"SubState={properties.get('SubState', '')}, Result={properties.get('Result', '')}"
+        )
+        return True
+
+    # If service is still active, it hasn't fired yet
+    if active_state == "active":
+        log.debug(
+            f"Timer {timer_id} is still active (SubState={properties.get('SubState', '')})"
+        )
+        return False
+
+    # Service doesn't exist or is in unknown state
+    log.debug(
+        f"Timer {timer_id} state unclear: "
+        f"ActiveState={active_state}, SubState={properties.get('SubState', '')}"
+    )
+    return False
 
 
 def detect_rollback(
@@ -764,7 +644,7 @@ def detect_rollback(
     timer_id: str | None,
     current_gen_path: str | None,
     pre_deploy_gen_path: str | None,
-) -> RollbackStatus:
+) -> tuple[bool, str]:
     """Detect if rollback occurred based on timer and generation status.
 
     Args:
@@ -774,33 +654,31 @@ def detect_rollback(
         pre_deploy_gen_path: Pre-deployment generation path
 
     Returns:
-        RollbackStatus with detection result and reason
+        Tuple of (detected: bool, reason: str)
     """
     if timer_fired:
         log.info("Rollback timer has fired - system has been restored")
-        return RollbackStatus(detected=True, reason="Timer fired")
+        return (True, "Timer fired")
 
     if not current_gen_path or not pre_deploy_gen_path:
         log.warning("Could not verify deployment status - proceeding cautiously")
-        return RollbackStatus(detected=False, reason="Missing generation info")
+        return (False, "Missing generation info")
 
     if current_gen_path == pre_deploy_gen_path:
         if timer_id is None:
             log.warning(
                 "System path unchanged after deployment - possible rollback or no changes needed"
             )
-            return RollbackStatus(detected=False, reason="No timer ID available")
+            return (False, "No timer ID available")
         # Path unchanged could mean rollback already completed or no changes
         log.warning(
             "System path unchanged after deployment - rollback may have occurred"
         )
-        return RollbackStatus(
-            detected=False, reason="Path unchanged - possible rollback"
-        )
+        return (False, "Path unchanged - possible rollback")
     log.debug("Deployment active: running new configuration")
     log.debug(f"  Pre-deployment:  {pre_deploy_gen_path}")
     log.debug(f"  Current:         {current_gen_path}")
-    return RollbackStatus(detected=False, reason="Deployment active")
+    return (False, "Deployment active")
 
 
 def verify_deployment_success(
@@ -818,328 +696,357 @@ def verify_deployment_success(
     Returns:
         True if deployment was successful, False otherwise
     """
-    # First try to verify by path
-    if deployed_generation and final_gen_info.path:
-        if final_gen_info.path == deployed_generation:
-            log.info("Deployment verified: system is running expected configuration")
-            log.debug(f"  Expected: {deployed_generation}")
-            log.debug(f"  Current:  {final_gen_info.path}")
+    # Strategy 1: Verify by exact path match
+    if deployed_generation and final_gen_info.path == deployed_generation:
+        log.info("Deployment verified: system is running expected configuration")
+        log.debug(f"  Expected: {deployed_generation}")
+        log.debug(f"  Current:  {final_gen_info.path}")
+        return True
+
+    # Strategy 2: Check if redeploying same configuration
+    same_path = final_gen_info.path == pre_deploy_gen_info.path
+    if same_path and deployed_generation == pre_deploy_gen_info.path:
+        log.info("Configuration already up to date (redeploying same configuration)")
+        return True
+
+    # Strategy 3: Verify by generation number progression
+    if not (pre_deploy_gen_info.number and final_gen_info.number):
+        log.warning("Cannot verify deployment: generation numbers unavailable")
+        return False
+
+    try:
+        pre_num = int(pre_deploy_gen_info.number)
+        final_num = int(final_gen_info.number)
+    except ValueError:
+        log.warning("Could not parse generation numbers")
+        return False
+
+    # Generation advanced - success
+    if final_num > pre_num:
+        log.info(
+            f"Generation updated: #{pre_deploy_gen_info.number} → #{final_gen_info.number}"
+        )
+        return True
+
+    # Generation unchanged - check if this was expected
+    if final_num == pre_num:
+        if deployed_generation == pre_deploy_gen_info.path:
+            log.info("Configuration already up to date (no changes needed)")
             return True
+        log.warning("Generation number did not advance after deployment")
+        log.warning(f"  Pre-deploy:  generation #{pre_deploy_gen_info.number}")
+        log.warning(f"  Final:       generation #{final_gen_info.number}")
+        return False
 
-    # Check if we're redeploying the same configuration
-    if final_gen_info.path and pre_deploy_gen_info.path:
-        if final_gen_info.path == pre_deploy_gen_info.path:
-            # Check if this was intentional (redeploying same config)
-            if deployed_generation == pre_deploy_gen_info.path:
-                log.info(
-                    "Configuration already up to date (redeploying same configuration)"
-                )
-                return True
-
-    # Fall back to generation number verification
-    if pre_deploy_gen_info.number and final_gen_info.number:
-        try:
-            pre_num = int(pre_deploy_gen_info.number)
-            final_num = int(final_gen_info.number)
-
-            if final_num > pre_num:
-                log.info(
-                    f"Generation updated: #{pre_deploy_gen_info.number} → #{final_gen_info.number}"
-                )
-                return True
-            if final_num == pre_num:
-                # Generation didn't advance - could be same config or rollback
-                if deployed_generation == pre_deploy_gen_info.path:
-                    log.info("Configuration already up to date (no changes needed)")
-                    return True
-                # Generation didn't advance and different config - likely a rollback
-                log.warning("Generation number did not advance after deployment")
-                log.warning(f"  Pre-deploy:  generation #{pre_deploy_gen_info.number}")
-                log.warning(f"  Final:       generation #{final_gen_info.number}")
-            else:
-                # Generation went backwards - definitely a rollback
-                log.warning("Generation number went backwards - rollback detected")
-                log.warning(f"  Pre-deploy:  generation #{pre_deploy_gen_info.number}")
-                log.warning(f"  Final:       generation #{final_gen_info.number}")
-            return False
-        except ValueError:
-            log.warning("Could not parse generation numbers")
-            return False
-
+    # Generation went backwards - rollback detected
+    log.warning("Generation number went backwards - rollback detected")
+    log.warning(f"  Pre-deploy:  generation #{pre_deploy_gen_info.number}")
+    log.warning(f"  Final:       generation #{final_gen_info.number}")
     return False
 
 
-def format_recovery_message(
-    target: str, rollback_timer: int, timer_id: str | None
-) -> str:
-    """Format the recovery message for deployment failures."""
-    return f"""
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DEPLOYMENT VERIFICATION FAILED - AUTOMATIC ROLLBACK ACTIVE
-
-Connection lost to: {target}
-Rollback in ~{rollback_timer} minutes to previous generation
-
-Next steps:
-  1. Wait {rollback_timer + 1} minutes for rollback
-  2. Reconnect: ssh {target}
-  3. Check logs: journalctl -u 'clan-rollback-{timer_id or "*"}'
-
-The deployment was NOT made permanent. Machine will auto-recover.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-"""
+def _handle_rollback_detected(deployment: SafeDeploymentContext, message: str) -> None:
+    """Handle rollback detection by canceling timers and raising error."""
+    if deployment.safe_mode_timers:
+        cancel_rollback_timers(deployment.target_host_root, deployment.safe_mode_timers)
+    raise ClanError(message)
 
 
-def verify_and_finalize_safe_deployment(
-    machine: Machine,
-    target_host: Remote | LocalHost,
-    target_host_root: Host,
-    build_host: Host,
-    nix_options: list[str],
-    safe_mode_timers: tuple[str, ...] | None,
-    timer_id: str | None,
-    pre_deploy_generation: GenerationInfo | None,
-    rollback_timer: int,
-    deployed_generation: str | None = None,
+def _verify_connectivity_phase(deployment: SafeDeploymentContext) -> None:
+    """Phase 1: Verify connectivity after test deployment."""
+    from clan_lib.network.check import check_machine_connectivity
+
+    log.debug(
+        f"Verifying connectivity to {deployment.target_host.target} (timeout: {CONNECTIVITY_TIMEOUT}s)..."
+    )
+    check_machine_connectivity(
+        remote=cast(Remote, deployment.target_host),
+        timeout=CONNECTIVITY_TIMEOUT,
+        initial_delay=CONNECTIVITY_INITIAL_DELAY,
+        retry_interval=CONNECTIVITY_RETRY_INTERVAL,
+    )
+    log.debug("Connectivity verified. Checking generation status...")
+
+
+def _check_rollback_status(
+    deployment: SafeDeploymentContext, current_gen_info: GenerationInfo
+) -> tuple[bool, str]:
+    """Check if a rollback has occurred."""
+    # Check if rollback timer fired
+    timer_fired = False
+    if deployment.timer_id:
+        timer_fired = check_timer_status(
+            deployment.target_host_root, deployment.timer_id
+        )
+        if timer_fired:
+            log.debug(f"Rollback timer {deployment.timer_id} has fired")
+
+    # Detect rollback
+    return detect_rollback(
+        timer_fired,
+        deployment.timer_id,
+        current_gen_info.path,
+        deployment.pre_deploy_generation.path
+        if deployment.pre_deploy_generation
+        else None,
+    )
+
+
+def _make_deployment_permanent(deployment: SafeDeploymentContext) -> GenerationInfo:
+    """Phase 2: Make deployment permanent with nixos-rebuild boot after ssh connectivety is conectivity."""
+    log.info("Making deployment permanent...")
+
+    # Phase 2: Run nixos-rebuild boot to make it permanent
+    boot_cmd = ["nixos-rebuild", "boot", *deployment.nix_options]
+    remote_env = deployment.build_host.nix_ssh_env(control_master=False)
+    boot_ret = deployment.build_host.run(
+        boot_cmd,
+        RunOpts(
+            log=Log.BOTH,
+            msg_color=MsgColor(stderr=AnsiColor.DEFAULT),
+            needs_user_terminal=True,
+        ),
+        extra_env=remote_env,
+    )
+
+    if boot_ret.returncode != 0:
+        log.error("Failed to make deployment permanent with 'nixos-rebuild boot'")
+        # Cancel rollback timers since deployment failed
+        if deployment.safe_mode_timers:
+            log.info("Cancelling rollback timers due to boot failure...")
+            cancel_rollback_timers(
+                deployment.target_host_root, deployment.safe_mode_timers
+            )
+        msg = "Phase 2 (nixos-rebuild boot) failed"
+        raise ClanError(msg)
+
+    # Get final generation after boot
+    return get_pre_deployment_generation(deployment.target_host_root)
+
+
+def _verify_unchanged_path_rollback(
+    deployment: SafeDeploymentContext, current_gen_info: GenerationInfo
 ) -> None:
+    """Handle case where system path is unchanged after deployment."""
+    log.warning("System path unchanged after nixos-rebuild test")
+    log.warning("This likely indicates a rollback - checking more thoroughly...")
+
+    if deployment.timer_id:
+        timer_fired_recheck = check_timer_status(
+            deployment.target_host_root, deployment.timer_id
+        )
+        if timer_fired_recheck:
+            log.error("Rollback confirmed via journal - aborting deployment")
+            _handle_rollback_detected(
+                deployment,
+                "Rollback detected - system restored to previous configuration",
+            )
+
+    # Even if we can't confirm via journal, don't proceed if path unchanged
+    log.warning("Cannot confirm deployment succeeded - system path unchanged")
+    log.warning(
+        "Likely rollback occurred - aborting to prevent invalid boot generation"
+    )
+    _handle_rollback_detected(
+        deployment,
+        "Likely rollback detected - system configuration unchanged after test",
+    )
+
+
+def verify_and_finalize_safe_deployment(deployment: SafeDeploymentContext) -> None:
     """Verify connectivity and finalize safe mode deployment.
 
-    Args:
-        machine: The Machine instance.
-        target_host: The target host connection.
-        target_host_root: The target host with root privileges.
-        build_host: The build host.
-        nix_options: Nix command options.
-        safe_mode_timers: Active rollback timers.
-        timer_id: The timer ID for rollback.
-        pre_deploy_generation: Pre-deployment generation info.
-        rollback_timer: Minutes before automatic rollback.
+    This function performs two phases:
+    1. Verify connectivity and check for rollbacks after test deployment
+    2. Make deployment permanent if verification succeeds
     """
-    if not pre_deploy_generation:
+    # Early return if no pre-deployment info
+    if not deployment.pre_deploy_generation:
         log.warning("No pre-deployment generation info available")
         return
 
     log.debug("Phase 1 completed. Verifying connectivity before making permanent...")
 
     try:
-        from clan_lib.network.check import check_machine_connectivity
+        # Phase 1: Run all verification checks
+        _run_verification_phase(deployment)
 
-        # Quick connectivity check with timeout
-        connectivity = DEFAULT_CONNECTIVITY
-        log.debug(
-            f"Verifying connectivity to {target_host.target} (timeout: {connectivity.timeout}s)..."
-        )
-        check_machine_connectivity(
-            remote=cast(Remote, target_host),
-            timeout=connectivity.timeout,
-            initial_delay=connectivity.initial_delay,
-            retry_interval=connectivity.retry_interval,
-        )
-
-        log.debug("Connectivity verified. Checking generation status...")
-
-        # Get current generation to detect rollback
-        current_gen_info = get_pre_deployment_generation(target_host_root)
-
-        # Show what generation we're at now
-        if current_gen_info.number:
-            log.info(f"Post-deployment generation: #{current_gen_info.number}")
-
-        # Check if rollback timer fired
-        timer_fired = False
-        if timer_id:
-            timer_fired = check_timer_status(target_host_root, timer_id)
-            if timer_fired:
-                log.debug(f"Rollback timer {timer_id} has fired")
-
-        # Detect rollback
-        rollback_status = detect_rollback(
-            timer_fired,
-            timer_id,
-            current_gen_info.path,
-            pre_deploy_generation.path,
-        )
-
-        if rollback_status.detected:
-            # Cancel timer before raising exception
-            if safe_mode_timers:
-                cancel_rollback_timers(target_host_root, safe_mode_timers)
-            rollback_msg = "Rollback completed - system has been restored to the previous stable configuration."
-            raise RollbackDetectedError(rollback_msg)
-
-        # Check if deployment was successful
-        deployment_success = verify_deployment_success(
-            deployed_generation,
-            current_gen_info,
-            pre_deploy_generation,
-        )
-
-        if not deployment_success:
-            # System path unchanged and not intentional - likely a rollback
-            if current_gen_info.path == pre_deploy_generation.path:
-                log.warning("System path unchanged after nixos-rebuild test")
-                log.warning(
-                    "This likely indicates a rollback - checking more thoroughly..."
-                )
-
-                # Wait a moment for rollback to complete and check journal
-                import time
-
-                time.sleep(2)
-
-                if timer_id:
-                    timer_fired_recheck = check_timer_status(target_host_root, timer_id)
-                    if timer_fired_recheck:
-                        log.error(
-                            "Rollback confirmed via journal - aborting deployment"
-                        )
-                        # Cancel timer before raising exception
-                        if safe_mode_timers:
-                            cancel_rollback_timers(target_host_root, safe_mode_timers)
-                        rollback_msg = "Rollback detected - system restored to previous configuration"
-                        raise RollbackDetectedError(rollback_msg)
-
-                # Even if we can't confirm via journal, don't proceed if path unchanged
-                log.warning(
-                    "Cannot confirm deployment succeeded - system path unchanged"
-                )
-                log.warning(
-                    "Likely rollback occurred - aborting to prevent invalid boot generation"
-                )
-                # Cancel timer before raising exception
-                if safe_mode_timers:
-                    cancel_rollback_timers(target_host_root, safe_mode_timers)
-                rollback_msg = "Likely rollback detected - system configuration unchanged after test"
-                raise RollbackDetectedError(rollback_msg)
-            # Different failure scenario
-            log.error("Deployment verification failed")
-            # Cancel timer before raising exception
-            if safe_mode_timers:
-                cancel_rollback_timers(target_host_root, safe_mode_timers)
-            error_msg = "Deployment verification failed"
-            raise DeploymentError(error_msg)
-
-        # Only proceed if we're certain the deployment is active
-        if deployment_success:
-            log.info(
-                "Deployment verified successfully, proceeding to make permanent..."
-            )
-        else:
-            log.info("Deployment appears successful, proceeding to make permanent...")
-
-        # Cancel rollback timer only if no rollback detected
-        if safe_mode_timers:
-            cancel_rollback_timers(target_host_root, safe_mode_timers)
-            log.debug("Rollback timer cancelled successfully.")
-
-        log.info("Making deployment permanent...")
-
-        # Phase 2: Run nixos-rebuild boot to make it permanent
-        boot_cmd = ["nixos-rebuild", "boot", *nix_options]
-        remote_env = build_host.nix_ssh_env(control_master=False)
-        boot_ret = build_host.run(
-            boot_cmd,
-            RunOpts(
-                log=Log.BOTH,
-                msg_color=MsgColor(stderr=AnsiColor.DEFAULT),
-                needs_user_terminal=True,
-            ),
-            extra_env=remote_env,
-        )
-
-        if boot_ret.returncode != 0:
-            log.error("Failed to make deployment permanent with 'nixos-rebuild boot'")
-            # Cancel rollback timers since deployment failed
-            if safe_mode_timers:
-                log.info("Cancelling rollback timers due to boot failure...")
-                cancel_rollback_timers(target_host_root, safe_mode_timers)
-            boot_failed_msg = "Phase 2 (nixos-rebuild boot) failed"
-            raise DeploymentError(boot_failed_msg)
-
-        # Final generation verification after boot
-        final_gen_info = get_pre_deployment_generation(target_host_root)
-
-        # Show final generation after boot
-        if final_gen_info.number:
-            log.info(f"Final generation after boot: #{final_gen_info.number}")
-
-        # Check if rollback occurred during boot phase (shouldn't happen if timer was cancelled)
-        if final_gen_info.path == pre_deploy_generation.path:
-            # System is back to pre-deployment state - rollback must have occurred
-            log.error(
-                "System reverted to pre-deployment state after boot - rollback occurred"
-            )
-            rollback_msg = "Deployment was rolled back after boot phase"
-            raise RollbackDetectedError(rollback_msg)
-
-        # Verify deployment was successful
-        deployment_verified = verify_deployment_success(
-            deployed_generation,
-            final_gen_info,
-            pre_deploy_generation,
-        )
-
-        if not deployment_verified:
-            generation_not_updated_msg = (
-                "Deployment failed - system generation was not updated as expected"
-            )
-            raise GenerationVerificationError(generation_not_updated_msg)
+        # Phase 2: Make deployment permanent
+        _finalize_deployment(deployment)
 
         log.info("Deployment completed successfully.")
 
-    except RollbackDetectedError:
+    except ClanError as rollback_err:
+        # Re-raise non-rollback errors
+        error_msg = str(rollback_err).lower()
+        if "rollback" not in error_msg and "restored" not in error_msg:
+            raise
+
         # Rollback was detected and handled correctly
         log.info("Rollback was successfully detected and deployment was aborted")
         log.info("System remains in safe state at previous generation")
-        # Don't try to cancel timers - they already did their job
         raise
+
     except (ConnectionError, TimeoutError) as e:
-        log.error(f"Connectivity verification failed: {e}")
-        # Provide clear information about what's happening
-        recovery_msg = format_recovery_message(
-            target_host.target, rollback_timer, timer_id
-        )
-        log.error(recovery_msg)
+        _handle_connectivity_failure(deployment, e)
 
-        # Raise a proper exception to indicate deployment failure
-        error_msg = (
-            f"Deployment verification failed - connection lost to {target_host.target}. "
-            f"Automatic rollback will occur in ~{rollback_timer} minutes."
-        )
-        raise ConnectivityError(error_msg) from e
     except Exception as e:
-        # Check if this is a rollback-related error
-        error_msg = str(e).lower()
-        if "rollback" in error_msg or "restored" in error_msg:
-            log.info(
-                "Deployment verification stopped: Rollback has restored system to previous state"
-            )
-            # Don't try to cancel timers if rollback occurred
-            raise
+        _handle_verification_error(deployment, e)
 
-        # Check if this is a deployment failure (not rollback)
-        if "generation was not updated" in error_msg or "did not advance" in error_msg:
-            log.warning("Deployment verification failed - checking for rollback")
-            # Check if timer fired to determine if it was a rollback
-            if timer_id and check_timer_status(target_host_root, timer_id):
-                log.info(
-                    "Rollback timer fired - system restored to previous configuration"
-                )
-                rollback_msg = "Deployment rolled back to previous stable configuration"
-                raise RollbackDetectedError(rollback_msg) from e
-            # Not a rollback, just a failure
-            log.error("Deployment failed without rollback")
-            if safe_mode_timers:
-                log.info("Cancelling rollback timers...")
-                cancel_rollback_timers(target_host_root, safe_mode_timers)
-            raise
 
-        # Other unexpected errors
-        log.error(f"Unexpected error during deployment verification: {e}")
-        if safe_mode_timers:
-            log.info("Cancelling rollback timers due to unexpected error...")
-            cancel_rollback_timers(target_host_root, safe_mode_timers)
+def _run_verification_phase(deployment: SafeDeploymentContext) -> None:
+    """Run Phase 1: Verify connectivity and check for rollbacks."""
+    # We know pre_deploy_generation is not None from the caller's check
+    assert deployment.pre_deploy_generation is not None
+
+    # Verify SSH connectivity
+    _verify_connectivity_phase(deployment)
+
+    # Get current generation to detect rollback
+    current_gen_info = get_pre_deployment_generation(deployment.target_host_root)
+
+    if current_gen_info.number:
+        log.info(f"Post-deployment generation: #{current_gen_info.number}")
+
+    # Check for rollback
+    rollback_detected, rollback_reason = _check_rollback_status(
+        deployment, current_gen_info
+    )
+
+    if rollback_detected:
+        _handle_rollback_detected(
+            deployment,
+            "Rollback completed - system has been restored to the previous stable configuration.",
+        )
+
+    # Verify deployment was successful
+    deployment_success = verify_deployment_success(
+        deployment.deployed_generation,
+        current_gen_info,
+        deployment.pre_deploy_generation,
+    )
+
+    if not deployment_success:
+        # Check if this is an unchanged path scenario
+        if current_gen_info.path == deployment.pre_deploy_generation.path:
+            _verify_unchanged_path_rollback(deployment, current_gen_info)
+
+        # Other failure scenario
+        log.error("Deployment verification failed")
+        _handle_rollback_detected(deployment, "Deployment verification failed")
+
+    # Log verification status
+    if deployment_success:
+        log.info("Deployment verified successfully, proceeding to make permanent...")
+    else:
+        log.info("Deployment appears successful, proceeding to make permanent...")
+
+
+def _finalize_deployment(deployment: SafeDeploymentContext) -> None:
+    """Run Phase 2: Cancel timers and make deployment permanent."""
+    # We know pre_deploy_generation is not None from the caller's check
+    assert deployment.pre_deploy_generation is not None
+
+    # Cancel rollback timer
+    if deployment.safe_mode_timers:
+        cancel_rollback_timers(deployment.target_host_root, deployment.safe_mode_timers)
+        log.debug("Rollback timer cancelled successfully.")
+
+    # Make deployment permanent
+    final_gen_info = _make_deployment_permanent(deployment)
+
+    if final_gen_info.number:
+        log.info(f"Final generation after boot: #{final_gen_info.number}")
+
+    # Check for unexpected rollback during boot phase
+    if final_gen_info.path == deployment.pre_deploy_generation.path:
+        log.error(
+            "System reverted to pre-deployment state after boot - rollback occurred"
+        )
+        msg = "Deployment was rolled back after boot phase"
+        raise ClanError(msg)
+
+    # Final verification
+    deployment_verified = verify_deployment_success(
+        deployment.deployed_generation,
+        final_gen_info,
+        deployment.pre_deploy_generation,
+    )
+
+    if not deployment_verified:
+        msg = "Deployment failed - system generation was not updated as expected"
+        raise ClanError(msg)
+
+
+def _handle_connectivity_failure(
+    deployment: SafeDeploymentContext, error: Exception
+) -> None:
+    """Handle connectivity failures during deployment verification."""
+    log.error(f"Connectivity verification failed: {error}")
+    # Provide clear information about what's happening
+    recovery_msg = f"""
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DEPLOYMENT VERIFICATION FAILED - AUTOMATIC ROLLBACK ACTIVE
+
+Connection lost to: {deployment.target_host.target}
+Rollback in ~{deployment.rollback_timer} minutes to previous generation
+
+Next steps:
+  1. Wait {deployment.rollback_timer + 1} minutes for rollback
+  2. Reconnect: ssh {deployment.target_host.target}
+  3. Check logs: journalctl -u 'clan-rollback-{deployment.timer_id or "*"}'
+
+The deployment was NOT made permanent. Machine will auto-recover.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+"""
+    log.error(recovery_msg)
+
+    # Raise a proper exception to indicate deployment failure
+    error_msg = (
+        f"Deployment verification failed - connection lost to {deployment.target_host.target}. "
+        f"Automatic rollback will occur in ~{deployment.rollback_timer} minutes."
+    )
+    raise ClanError(error_msg) from error
+
+
+def _handle_verification_error(
+    deployment: SafeDeploymentContext, error: Exception
+) -> None:
+    """Handle errors that occur during deployment verification."""
+    # Check if this is a rollback-related error
+    error_msg = str(error).lower()
+    if "rollback" in error_msg or "restored" in error_msg:
+        log.info(
+            "Deployment verification stopped: Rollback has restored system to previous state"
+        )
+        # Don't try to cancel timers if rollback occurred - this will happen on the target automatically
         raise
+
+    # Check if this is a deployment failure (not rollback)
+    if "generation was not updated" in error_msg or "did not advance" in error_msg:
+        log.warning("Deployment verification failed - checking for rollback")
+        # Check if timer fired to determine if it was a rollback
+        if deployment.timer_id and check_timer_status(
+            deployment.target_host_root, deployment.timer_id
+        ):
+            log.info("Rollback timer fired - system restored to previous configuration")
+            rollback_msg = "Deployment rolled back to previous stable configuration"
+            raise ClanError(rollback_msg) from error
+        # Not a rollback, just a failure
+        log.error("Deployment failed without rollback")
+        if deployment.safe_mode_timers:
+            log.info("Cancelling rollback timers...")
+            cancel_rollback_timers(
+                deployment.target_host_root, deployment.safe_mode_timers
+            )
+        raise
+
+    # Other unexpected errors
+    log.error(f"Unexpected error during deployment verification: {error}")
+    if deployment.safe_mode_timers:
+        log.info("Cancelling rollback timers due to unexpected error...")
+        cancel_rollback_timers(deployment.target_host_root, deployment.safe_mode_timers)
+    raise
 
 
 def run_machine_update(
@@ -1193,38 +1100,48 @@ def run_machine_update(
             safe_mode and machine._class_ == "nixos" and isinstance(target_host, Remote)
         )
 
-        # Build deployment command
-        switch_cmd = build_deployment_command(
+        # Create deployment context
+        # Check if we're building on the same host we're deploying to
+        building_on_target = _build_host == _target_host
+
+        deployment_config = DeploymentContext(
             machine=machine,
+            target_host=target_host,
+            target_host_root=target_host_root,
+            build_host=_build_host,
             path=path,
             safe_mode=can_use_safe_mode,
-            target_host=target_host,
-            target_is_build_host=(_build_host == _target_host),
+            target_is_build_host=building_on_target,
         )
+
+        switch_cmd, nix_options = build_deployment_command(deployment_config)
+        deployment_config.nix_options = nix_options
 
         # If we build on the target host, we need to become root for building.
         # We are not using --use-remote-sudo here, so that our sudo ask proxy work: https://git.clan.lol/clan/clan-core/pulls/3642
         # We can't do that yet, when a build host is specified.
-        if _build_host == _target_host:
-            _build_host = target_host_root
+        if building_on_target:
+            deployment_config.build_host = target_host_root
 
         # Initialize safe mode if applicable
-        pre_deploy_generation, safe_mode_timers, timer_id = None, None, None
+        safe_mode_result = None
+        safe_mode_timers = None
+
         if can_use_safe_mode:
-            pre_deploy_generation, safe_mode_timers, timer_id = initialize_safe_mode(
+            safe_mode_result = initialize_safe_mode(
                 machine=machine,
                 target_host=target_host,
                 target_host_root=target_host_root,
                 rollback_timer=rollback_timer,
             )
-
-        # Extract nix_options for execute_deployment
-        nix_options = extract_nix_options_from_command(switch_cmd, machine._class_)
+            safe_mode_timers = (
+                (safe_mode_result.timer_name,) if safe_mode_result.timer_name else None
+            )
 
         # Execute deployment
-        ret, deployed_generation = execute_deployment(
+        deployment_result, deployed_generation = execute_deployment(
             switch_cmd=switch_cmd,
-            build_host=_build_host,
+            build_host=deployment_config.build_host,
             machine=machine,
             nix_options=nix_options,
             safe_mode=can_use_safe_mode,
@@ -1234,16 +1151,17 @@ def run_machine_update(
         )
 
         # Safe mode: Phase 2 - Verify connectivity and make deployment permanent
-        if can_use_safe_mode and ret.returncode == 0:
-            verify_and_finalize_safe_deployment(
+        if can_use_safe_mode and deployment_result.returncode == 0 and safe_mode_result:
+            deployment = SafeDeploymentContext(
                 machine=machine,
                 target_host=target_host,
                 target_host_root=target_host_root,
                 build_host=_build_host,
                 nix_options=nix_options,
                 safe_mode_timers=safe_mode_timers,
-                timer_id=timer_id,
-                pre_deploy_generation=pre_deploy_generation,
+                timer_id=safe_mode_result.timer_id,
+                pre_deploy_generation=safe_mode_result.generation,
                 rollback_timer=rollback_timer,
                 deployed_generation=deployed_generation,
             )
+            verify_and_finalize_safe_deployment(deployment)
