@@ -13,7 +13,7 @@ inventory.instances = {
   state-version = {
     module = {
       name = "state-version";
-      input = "clan";
+      input = "clan-core";
     };
     roles.default.tags.all = { };
   };
