@@ -1,4 +1,5 @@
 import argparse
+import logging
 
 from clan_cli.completions import (
     add_dynamic_completer,
@@ -10,6 +11,8 @@ from clan_lib.machines.list import list_full_machines
 from clan_lib.machines.machines import Machine
 from clan_lib.nix import nix_config
 from clan_lib.vars.generate import run_generators
+
+log = logging.getLogger(__name__)
 
 
 def generate_command(args: argparse.Namespace) -> None:
@@ -37,12 +40,9 @@ def generate_command(args: argparse.Namespace) -> None:
 
     run_generators(
         machines,
-        generators=args.generator
-        if args.generator
-        else "all"
-        if args.regenerate
-        else "minimal",
+        generators=args.generator,
         no_sandbox=args.no_sandbox,
+        regenerate=args.regenerate,
     )
 
 
@@ -50,7 +50,7 @@ def register_generate_parser(parser: argparse.ArgumentParser) -> None:
     machines_parser = parser.add_argument(
         "machines",
         type=str,
-        help="machine to generate facts for. if empty, generate facts for all machines",
+        help="machine to generate vars for. if empty, generate vars for all machines",
         nargs="*",
         default=[],
     )
@@ -68,9 +68,9 @@ def register_generate_parser(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--regenerate",
         "-r",
-        action=argparse.BooleanOptionalAction,
-        help="whether to regenerate facts for the specified machine",
-        default=None,
+        action="store_true",
+        help="whether to regenerate vars for the specified machine",
+        default=False,
     )
 
     parser.add_argument(

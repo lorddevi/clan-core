@@ -97,15 +97,15 @@ strategies (e.g., interactive CLI, GUI, or programmatic).
 @API.register
 def run_generators(
     machines: list[Machine],
-    generators: str | list[str] = "minimal",
+    generators: str | list[str] | None = None,
     prompt_values: dict[str, dict[str, str]] | PromptFunc = lambda g: g.ask_prompts(),
+    regenerate: bool = False,
     no_sandbox: bool = False,
 ) -> None:
     """Run the specified generators for machines.
     Args:
         machines: The machines to run generators for.
         generators: Can be:
-            - str: Single generator name to run (ensuring dependencies are met)
             - list[str]: Specific generator names to run exactly as provided.
                 Dependency generators are not added automatically in this case.
                 The caller must ensure that all dependencies are included.
@@ -119,27 +119,24 @@ def run_generators(
         executing the generator.
     """
     for machine in machines:
-        if generators == "all":
-            generator_objects = get_generators(machine, full_closure=True)
-        elif generators == "minimal":
-            generator_objects = get_generators(machine, full_closure=False)
-        elif isinstance(generators, str) and generators not in ["all", "minimal"]:
-            # Single generator name - compute minimal closure for it
-            generator_objects = get_generators(
-                machine, full_closure=False, generator_name=generators
-            )
-        elif isinstance(generators, list):
+        all_gen_key_names = [g.name for g in get_generators(machine, full_closure=True)]
+        if generators is None:
+            generator_objects = get_generators(machine, full_closure=regenerate)
+        else:
             if len(generators) == 0:
                 return
+            if isinstance(generators, str):
+                generators = [generators]
             # Create GeneratorKeys for this specific machine
-            generator_keys = {
-                GeneratorKey(machine=machine.name, name=name) for name in generators
-            }
-            all_generators = get_generators(machine, full_closure=True)
-            generator_objects = [g for g in all_generators if g.key in generator_keys]
-        else:
-            msg = f"Invalid generators argument: {generators}. Must be 'all', 'minimal', a generator name, or a list of generator names"
-            raise ValueError(msg)
+            generator_keys = []
+            for name in generators:
+                gen_key = GeneratorKey(machine=machine.name, name=name)
+                if name not in all_gen_key_names:
+                    msg = f"Generator {name} not found for machine {machine.name}"
+                    raise ClanError(msg)
+                generator_keys.append(gen_key)
+            some_generators = get_generators(machine, full_closure=regenerate)
+            generator_objects = [g for g in some_generators if g.key in generator_keys]
 
         # If prompt function provided, ask all prompts
         # TODO: make this more lazy and ask for every generator on execution
@@ -150,6 +147,9 @@ def run_generators(
             }
         # execute health check
         _ensure_healthy(machine=machine, generators=generator_objects)
+
+        if len(generator_objects) == 0:
+            machine.info("No generators to run. All generators are up to date.")
 
         # execute generators
         for generator in generator_objects:
