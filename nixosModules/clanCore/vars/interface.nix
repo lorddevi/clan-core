@@ -291,11 +291,13 @@ in
                     owner = mkOption {
                       description = "The user name or id that will own the file.";
                       default = "root";
+                      type = str;
                     };
                     group = mkOption {
                       description = "The group name or id that will own the file.";
                       default = if _class == "darwin" then "wheel" else "root";
                       defaultText = lib.literalExpression ''if _class == "darwin" then "wheel" else "root"'';
+                      type = str;
                     };
                     mode = mkOption {
                       type = strMatching "^[0-7]{4}$";
