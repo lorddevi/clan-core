@@ -66,7 +66,6 @@ nav:
       - Secrets management: guides/secrets.md
       - Target Host: guides/target-host.md
       - Zerotier VPN: guides/mesh-vpn.md
-      - Secure Boot: guides/secure-boot.md
       - Flake-parts: guides/flake-parts.md
       - macOS: guides/macos.md
       - Contributing:
