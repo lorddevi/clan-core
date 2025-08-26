@@ -28,6 +28,9 @@
       {
         imports = [ self.nixosModules.test-install-machine-without-system ];
 
+        # we can generate generate vars in this environment
+        clan.core.settings.state-version.enable = false;
+
         clan.core.vars.generators.test = lib.mkForce { };
 
         disko.devices.disk.main.preCreateHook = lib.mkForce "";

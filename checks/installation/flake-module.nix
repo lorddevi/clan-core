@@ -49,6 +49,9 @@
           self.clanLib.test.minifyModule
         ];
 
+        # we can generate generate vars in this environment
+        clan.core.settings.state-version.enable = false;
+
         networking.hostName = "test-install-machine";
 
         environment.etc."install-successful".text = "ok";

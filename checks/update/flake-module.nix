@@ -31,6 +31,9 @@
 
       environment.etc."install-successful".text = "ok";
 
+      # we can generate generate vars in this environment
+      clan.core.settings.state-version.enable = false;
+
       # Enable SSH and add authorized key for testing
       services.openssh.enable = true;
       services.openssh.settings.PasswordAuthentication = false;
