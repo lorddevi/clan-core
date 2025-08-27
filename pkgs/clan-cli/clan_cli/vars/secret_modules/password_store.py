@@ -119,9 +119,9 @@ class SecretStore(StoreBase):
         return self._run_pass(machine, "show", pass_name).stdout
 
     def exists(self, generator: Generator, name: str) -> bool:
-        machine = self.get_machine(generator)
         pass_name = str(self.entry_dir(generator, name))
         # Check if the file exists with either .age or .gpg extension
+        machine = self.get_machine(generator)
         store_dir = self.store_dir(machine)
         age_file = store_dir / f"{pass_name}.age"
         gpg_file = store_dir / f"{pass_name}.gpg"

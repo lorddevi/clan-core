@@ -1,4 +1,3 @@
-import dataclasses
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
@@ -144,12 +143,7 @@ class StoreBase(ABC):
     ) -> list[Path]:
         changed_files: list[Path] = []
 
-        # if generator was switched from shared to per-machine or vice versa,
-        # remove the old var first
-        if self.exists(
-            gen := dataclasses.replace(generator, share=not generator.share), var.name
-        ):
-            changed_files += self.delete(gen, var.name)
+        # TODO: remove old vars when generator was switched from shared to per-machine or vice versa
 
         if self.exists(generator, var.name):
             if self.is_secret_store:
