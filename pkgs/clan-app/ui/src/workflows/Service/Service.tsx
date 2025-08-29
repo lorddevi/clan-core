@@ -79,7 +79,8 @@ const SelectService = () => {
             .filter(
               ([name, i]) =>
                 i.module.module.name === m.module.name &&
-                (!i.module.module.input || i.module.module.input === m.module.input),
+                (!i.module.module.input ||
+                  i.module.module.input === m.module.input),
             )
             .map(([name, _]) => name),
         })),
