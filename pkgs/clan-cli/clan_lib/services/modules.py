@@ -354,7 +354,8 @@ def list_service_instances(flake: Flake) -> dict[str, InventoryInstanceInfo]:
     for instance_name, instance in instances.items():
         module_key = (
             instance.get("module", {})["name"],
-            instance.get("module", {}).get("input", "clan-core"),
+            instance.get("module", {}).get("input")
+            or "clan-core",  # Replace None (or falsey) with "clan-core"
         )
         module = service_modules.get(module_key)
         if module is None:
