@@ -434,6 +434,7 @@ class Generator:
                         self,
                         file,
                         secret_file.read_bytes(),
+                        machine.name,
                     )
                     secret_changed = True
                 else:
@@ -441,6 +442,7 @@ class Generator:
                         self,
                         file,
                         secret_file.read_bytes(),
+                        machine.name,
                     )
                     public_changed = True
                 files_to_commit.extend(file_paths)
