@@ -133,7 +133,7 @@ class Generator:
                 generators_selector,
             )
             if not generators_data:
-                return []
+                continue
 
             # Get all file metadata in one select
             files_data = flake.select_machine(
