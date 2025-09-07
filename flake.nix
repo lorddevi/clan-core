@@ -61,6 +61,7 @@
     flake-parts.lib.mkFlake { inherit inputs; } (
       { ... }:
       {
+        debug = true;
         _module.args = {
           inherit privateInputs;
         };
