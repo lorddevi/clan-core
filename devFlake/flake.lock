@@ -3,16 +3,16 @@
     "clan-core-for-checks": {
       "flake": false,
       "locked": {
-        "lastModified": 1756166884,
-        "narHash": "sha256-skg4rwpbCjhpLlrv/Pndd43FoEgrJz98WARtGLhCSzo=",
-        "ref": "main",
-        "rev": "f7414d7e6e58709af27b6fe16eb530278e81eaaf",
+        "lastModified": 1758811657,
+        "narHash": "sha256-6eYWdMVlZT9NDRqSwnQsvYvGJ418ZYXbj9trdTP92Rw=",
+        "ref": "push-zywonzrwnouz",
+        "rev": "a8eb0a2d4c5fe6f3ed9163df973080404677243b",
         "shallow": true,
         "type": "git",
         "url": "https://git.clan.lol/clan/clan-core"
       },
       "original": {
-        "ref": "main",
+        "ref": "push-zywonzrwnouz",
         "shallow": true,
         "type": "git",
         "url": "https://git.clan.lol/clan/clan-core"
