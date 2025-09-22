@@ -114,15 +114,18 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 315532800,
-        "narHash": "sha256-1tUpklZsKzMGI3gjo/dWD+hS8cf+5Jji8TF5Cfz7i3I=",
-        "rev": "08b8f92ac6354983f5382124fef6006cade4a1c1",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-25.11pre862603.08b8f92ac635/nixexprs.tar.xz"
+        "lastModified": 1758807020,
+        "narHash": "sha256-rTQbd9qAlcv7yDzYEjFU+wXK5EOfY0McKWLx9/ic0YU=",
+        "owner": "Enzime",
+        "repo": "nixpkgs",
+        "rev": "a4f5d22a9518df260e411430a95c5304c415d811",
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.xz"
+        "owner": "Enzime",
+        "ref": "test-reverting-nixos-anywhere",
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "root": {
