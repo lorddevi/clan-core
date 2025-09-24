@@ -93,25 +93,23 @@ Examples:
         "update-hardware-config",
         help="Generate hardware specifics for a machine",
         description="""
-
-This command will use kexec to boot the target into a minimal NixOS environment to gather the hardware information.
-If you want to manually ssh into the target after this command use `ssh root@<ip> -i ~/.config/clan/nixos-anywhere/keys/id_ed25519`
-
-
-The target must be a Linux based system reachable via SSH.
-
-
+        Generates hardware specifics for a machine. Such as the host platform, available kernel modules, etc.
+        The target must be a Linux based system reachable via SSH
         """,
         epilog=(
             """
-Examples:
+        Examples:
 
-  $ clan machines update-hardware-config [MACHINE] --target-host root@<ip>
-  Will generate the facter.json hardware report for `[TARGET_HOST]` and place the result in facter.json for the given machine `[MACHINE]`.
+        $ clan machines update-hardware-config [MACHINE] --target-host root@<ip>
+        Will generate the facter.json hardware report for `[TARGET_HOST]` and place the result in facter.json for the given machine `[MACHINE]`.
 
-For more detailed information, visit: https://docs.clan.lol/guides/getting-started/configure/#machine-configuration
+        $ clan machines update-hardware-config [MACHINE] --target-host root@<ip> --kexec
+        Will reboot the target machine into a temporary NixOS system to gather hardware information and place the result in hardware-configuration.nix for the given machine `[MACHINE]`.
+        This may disrupt any services running on the machine.
 
-"""
+        For more detailed information, visit: https://docs.clan.lol/guides/getting-started/configure/#machine-configuration
+
+        """
         ),
     )
     register_update_hardware_config(update_hardware_config_parser)

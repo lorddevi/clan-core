@@ -7,7 +7,8 @@ from clan_lib.flake import require_flake
 from clan_lib.machines.hardware import (
     HardwareConfig,
     HardwareGenerateOptions,
-    run_machine_hardware_info,
+    run_machine_hardware_info_kexec,
+    run_machine_hardware_info_update,
 )
 from clan_lib.machines.machines import Machine
 from clan_lib.machines.suggestions import validate_machine_names
@@ -45,18 +46,23 @@ def update_hardware_config_command(args: argparse.Namespace) -> None:
     )
 
     if not args.yes:
-        confirm = (
-            input(
-                f"Update hardware configuration for machine '{machine.name}' at '{target_host.target}'? [y/N]: "
+        if args.kexec:
+            action = (
+                "WARNING: This will reboot the target machine into a temporary NixOS system "
+                "to gather hardware information. This may disrupt any services running on the machine. "
+                f"Update hardware configuration for machine '{machine.name}' at '{target_host.target}'? [y/N]:"
             )
-            .strip()
-            .lower()
-        )
+        else:
+            action = f"Update hardware configuration for machine '{machine.name}' at '{target_host.target}'? [y/N]: "
+        confirm = input(action).strip().lower()
         if confirm not in ("y", "yes"):
             log.info("Aborted.")
             return
 
-    run_machine_hardware_info(opts, target_host)
+    if args.kexec:
+        run_machine_hardware_info_kexec(opts, target_host)
+    else:
+        run_machine_hardware_info_update(opts, target_host)
 
 
 def register_update_hardware_config(parser: argparse.ArgumentParser) -> None:
@@ -76,7 +82,13 @@ def register_update_hardware_config(parser: argparse.ArgumentParser) -> None:
         "-y",
         "--yes",
         action="store_true",
-        help="Automatic yes to prompts; assume 'yes' as answer to all prompts and run non-interactively.",
+        help="do not ask for confirmation.",
+    )
+    parser.add_argument(
+        "--kexec",
+        action="store_true",
+        default=False,
+        help="Use kexec to gather hardware information",
     )
     parser.add_argument(
         "--host-key-check",
