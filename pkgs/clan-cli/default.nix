@@ -246,7 +246,7 @@ pythonRuntime.pkgs.buildPythonApplication {
               pkgs.unzip
               pkgs.libxslt
               pkgs.getconf
-              pkgs.chroot-realpath
+              pkgs.nixos-init
 
               nixosConfigurations."test-vm-persistence-${stdenv.hostPlatform.system}".config.system.clan.vm.create
               nixosConfigurations."test-vm-deployment-${stdenv.hostPlatform.system}".config.system.clan.vm.create
