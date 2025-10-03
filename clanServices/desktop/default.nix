@@ -19,6 +19,7 @@ in
     "Provides a choice of desktop environments (KDE or GNOME).";
 
   roles.default = {
+    description = "A machine with a desktop environment.";
     interface = 
       { lib, ... }: 
       {
