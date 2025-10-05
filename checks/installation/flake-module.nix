@@ -170,7 +170,7 @@
             ++ builtins.map (i: i.outPath) (builtins.attrValues self.inputs);
           };
         in
-        pkgs.lib.mkIf (pkgs.stdenv.isLinux && !pkgs.stdenv.isAarch64) {
+        pkgs.lib.mkIf pkgs.stdenv.isLinux {
           nixos-test-installation = self.clanLib.test.baseTest {
             name = "installation";
             nodes.target = (import ./test-helpers.nix { inherit lib pkgs self; }).target;
