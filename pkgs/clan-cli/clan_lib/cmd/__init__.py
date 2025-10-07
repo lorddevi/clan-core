@@ -126,9 +126,19 @@ def handle_io(
 
         # If Log.STDOUT is set, log the stdout output
         if ret and log in [Log.STDOUT, Log.BOTH]:
-            lines = ret.decode("utf-8", "replace").rstrip("\n").rstrip().split("\n")
+            decoded = ret.decode("utf-8", "replace").rstrip("\n").rstrip()
+            # Handle carriage returns: split by \r and only keep the last segment of each line
+            # This prevents progress indicators that use \r from creating multiple log lines
+            lines = []
+            for line in decoded.split("\n"):
+                if "\r" in line:
+                    # Only keep the last segment after the final \r (what would be visible)
+                    lines.append(line.split("\r")[-1])
+                else:
+                    lines.append(line)
             for line in lines:
-                cmdlog.info(line, extra=stdout_extra)
+                if line:  # Only log non-empty lines
+                    cmdlog.info(line, extra=stdout_extra)
 
         # If stdout file is set, stream the stdout output
         if ret and stdout:
@@ -143,9 +153,19 @@ def handle_io(
 
         # If Log.STDERR is set, log the stderr output
         if ret and log in [Log.STDERR, Log.BOTH]:
-            lines = ret.decode("utf-8", "replace").rstrip("\n").rstrip().split("\n")
+            decoded = ret.decode("utf-8", "replace").rstrip("\n").rstrip()
+            # Handle carriage returns: split by \r and only keep the last segment of each line
+            # This prevents progress indicators that use \r from creating multiple log lines
+            lines = []
+            for line in decoded.split("\n"):
+                if "\r" in line:
+                    # Only keep the last segment after the final \r (what would be visible)
+                    lines.append(line.split("\r")[-1])
+                else:
+                    lines.append(line)
             for line in lines:
-                cmdlog.info(line, extra=stderr_extra)
+                if line:  # Only log non-empty lines
+                    cmdlog.info(line, extra=stderr_extra)
 
         # If stderr file is set, stream the stderr output
         if ret and stderr:
