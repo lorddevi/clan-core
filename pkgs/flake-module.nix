@@ -3,6 +3,7 @@
 {
   imports = [
     ./clan-cli/flake-module.nix
+    ./docs-site/flake-module.nix
     ./clan-vm-manager/flake-module.nix
     ./installer/flake-module.nix
     ./icon-update/flake-module.nix
