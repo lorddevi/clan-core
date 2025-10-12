@@ -14,15 +14,9 @@
         module.name = "@clan/desktop";
         module.input = "self";
 
-        # Assign the default role to both machines, but provide
-        # different settings for each to select the desktop environment.
-        roles.default.machines."kde".settings = {
-          desktopEnvironment = "kde";
-        };
-
-        roles.default.machines."gnome".settings = {
-          desktopEnvironment = "gnome";
-        };
+        # Assign the kde and gnome roles to their respective machines.
+        roles.kde.machines."kde" = { };
+        roles.gnome.machines."gnome" = { };
       };
     };
   };

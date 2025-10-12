@@ -5,7 +5,6 @@
   manifest.description =
     "Provides a choice of desktop environments (KDE or GNOME).";
 
-  roles.default = roles.kde; 
   roles.kde = {
     description = "A machine with the KDE desktop environment.";
     perInstance = 
