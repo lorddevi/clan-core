@@ -115,8 +115,30 @@ let
             in
             "${peerIP} ${peerName}.${domain}"
           ) roles.peer.machines;
+
+          # External peers
+          externalPeerHosts = lib.flatten (
+            lib.mapAttrsToList (
+              ctrlName: _ctrlValue:
+              lib.map (
+                peer:
+                let
+                  peerSuffix = builtins.readFile (
+                    config.clan.core.settings.directory
+                    + "/vars/shared/wireguard-network-${instanceName}-external-peer-${peer}/suffix/value"
+                  );
+                  controllerPrefix = builtins.readFile (
+                    config.clan.core.settings.directory
+                    + "/vars/per-machine/${ctrlName}/wireguard-network-${instanceName}/prefix/value"
+                  );
+                  peerIP = controllerPrefix + ":" + peerSuffix;
+                in
+                "${peerIP} ${peer}.${domain}"
+              ) (roles.controller.machines.${ctrlName}.settings.externalPeers)
+            ) roles.controller.machines
+          );
         in
-        builtins.concatStringsSep "\n" (controllerHosts ++ peerHosts);
+        builtins.concatStringsSep "\n" (controllerHosts ++ peerHosts ++ externalPeerHosts);
     };
 
   # Shared interface options
@@ -281,12 +303,33 @@ in
       {
         imports = [ sharedInterface ];
 
-        options.endpoint = lib.mkOption {
-          type = lib.types.str;
-          example = "vpn.clan.lol";
-          description = ''
-            Endpoint where the controller can be reached
-          '';
+        options = {
+          endpoint = lib.mkOption {
+            type = lib.types.str;
+            example = "vpn.clan.lol";
+            description = ''
+              Endpoint where the controller can be reached
+            '';
+          };
+          externalPeers = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            example = [
+              "moms-phone"
+              "daddies-laptop"
+            ];
+            description = ''
+              List of external peer names that are not part of the clan.
+
+              For ever entry here, a key pair for an external device will be generated.
+              Each external peer must be configured on exactly ONE controller.
+              This key pair can then then be displayed via `clan vars get` and inserted into an external device, like a phone or laptop.
+
+              The names in this list must not collide with machine names in the clan.
+              The machines which are part of the clan will be able to resolve the external peers via their host names, but not vice versa.
+              External peers can still reach machines from within the clan via their IPv6 addresses.
+            '';
+          };
         };
       };
     perInstance =
@@ -323,23 +366,54 @@ in
                   ;
               })
             ];
-            # Network allocation generator for this controller
-            clan.core.vars.generators."wireguard-network-${instanceName}" = {
-              files.prefix.secret = false;
+            # Network prefix allocation generator for this controller
+            clan.core.vars.generators = {
+              "wireguard-network-${instanceName}" = {
+                files.prefix.secret = false;
 
-              runtimeInputs = with pkgs; [
-                python3
-              ];
+                runtimeInputs = with pkgs; [
+                  python3
+                ];
 
-              # Invalidate on network or hostname changes
-              validation.hostname = machine.name;
+                # Invalidate on network or hostname changes
+                validation.hostname = machine.name;
 
-              script = ''
-                ${pkgs.python3}/bin/python3 ${./ipv6_allocator.py} "$out" "${instanceName}" controller "${machine.name}"
-              '';
-            };
+                script = ''
+                  ${pkgs.python3}/bin/python3 ${./ipv6_allocator.py} "$out" "${instanceName}" controller "${machine.name}"
+                '';
+              };
+            }
+            # For external peers, generate: suffix, public key, private key
+            // lib.genAttrs' settings.externalPeers (peer: {
+              name = "wireguard-network-${instanceName}-external-peer-${peer}";
+              value = {
+                files.suffix.secret = false;
+                files.publickey.secret = false;
+                files.privatekey.secret = true;
+                files.privatekey.deploy = false;
 
-            # Enable ip forwarding, so wireguard peers can reach eachother
+                # The external peers keys are not deployed and are globally unique.
+                # Even if an external peer is connected to more than one controller,
+                # its private keys will remain the same.
+                share = true;
+
+                runtimeInputs = with pkgs; [
+                  python3
+                  wireguard-tools
+                ];
+
+                # Invalidate on hostname changes
+                validation.hostname = peer;
+
+                script = ''
+                  ${pkgs.python3}/bin/python3 ${./ipv6_allocator.py} "$out" "${instanceName}" peer "${peer}"
+                  wg genkey > $out/privatekey
+                  wg pubkey < $out/privatekey > $out/publickey
+                '';
+              };
+            });
+
+            # Enable ip forwarding, so wireguard peers can reach each other
             boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
 
             networking.firewall.allowedUDPPorts = [ settings.port ];
@@ -357,19 +431,48 @@ in
                 config.clan.core.vars.generators."wireguard-keys-${instanceName}".files."privatekey".path;
 
               # Connect to all peers and other controllers
-              peers = lib.mapAttrsToList (
-                name: value:
-                if allPeers ? ${name} then
-                  # For peers: they now have our entire /56 subnet
-                  {
+              peers =
+                # Peers configuration
+                (lib.mapAttrsToList (name: _value: {
+                  publicKey = clanLib.vars.getPublicValue {
+                    flake = config.clan.core.settings.directory;
+                    machine = name;
+                    generator = "wireguard-keys-${instanceName}";
+                    file = "publickey";
+                  };
+
+                  # Allow the peer's /96 range in ALL controller subnets
+                  allowedIPs = lib.mapAttrsToList (
+                    ctrlName: _:
+                    let
+                      controllerPrefix = clanLib.vars.getPublicValue {
+                        flake = config.clan.core.settings.directory;
+                        machine = ctrlName;
+                        generator = "wireguard-network-${instanceName}";
+                        file = "prefix";
+                      };
+                      peerSuffix = clanLib.vars.getPublicValue {
+                        flake = config.clan.core.settings.directory;
+                        machine = name;
+                        generator = "wireguard-network-${instanceName}";
+                        file = "suffix";
+                      };
+                    in
+                    "${controllerPrefix}:${peerSuffix}/96"
+                  ) roles.controller.machines;
+
+                  persistentKeepalive = 25;
+                }) allPeers)
+                ++
+                  # External peers configuration
+                  (map (peer: {
                     publicKey = clanLib.vars.getPublicValue {
                       flake = config.clan.core.settings.directory;
-                      machine = name;
-                      generator = "wireguard-keys-${instanceName}";
+                      generator = "wireguard-network-${instanceName}-external-peer-${peer}";
                       file = "publickey";
                     };
 
-                    # Allow the peer's /96 range in ALL controller subnets
+                    # Allow the external peer's /96 range in ALL controller subnets
                     allowedIPs = lib.mapAttrsToList (
                       ctrlName: _:
                       let
@@ -381,19 +484,20 @@ in
                         };
                         peerSuffix = clanLib.vars.getPublicValue {
                           flake = config.clan.core.settings.directory;
-                          machine = name;
-                          generator = "wireguard-network-${instanceName}";
+                          generator = "wireguard-network-${instanceName}-external-peer-${peer}";
+                          share = true;
                           file = "suffix";
                         };
                       in
                       "${controllerPrefix}:${peerSuffix}/96"
                     ) roles.controller.machines;
 
+                    # No endpoint for external peers, they initiate the connection
                     persistentKeepalive = 25;
-                  }
-                else
-                  # For other controllers: use their /56 subnet
-                  {
+                  }) settings.externalPeers)
+                ++
+                  # Other controllers configuration
+                  (lib.mapAttrsToList (name: value: {
                     publicKey = clanLib.vars.getPublicValue {
                       flake = config.clan.core.settings.directory;
                       machine = name;
@@ -414,8 +518,7 @@ in
 
                     endpoint = "${value.settings.endpoint}:${toString value.settings.port}";
                     persistentKeepalive = 25;
-                  }
-              ) (allPeers // allOtherControllers);
+                  }) allOtherControllers);
             };
           };
       };
