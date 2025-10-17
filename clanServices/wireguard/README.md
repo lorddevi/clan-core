@@ -133,6 +133,75 @@ graph TB
 
 ### Advanced Options
 
+#### External Peers
+
+External peers are devices outside of your clan (like phones, laptops, etc.) that can connect to the mesh network through controllers. Each external peer gets its own keypair and can be configured with specific options.
+
+##### IPv6-only external peers
+
+```nix
+{
+  instances = {
+    wireguard = {
+      module.name = "wireguard";
+      module.input = "clan-core";
+      roles.controller.machines.server1.settings = {
+        endpoint = "vpn.example.com";
+        # Define external peers with configuration options
+        externalPeers = {
+          dave = {
+            # No internet access - can only reach clan mesh
+            allowInternetAccess = false;
+          };
+          moms-phone = {
+            # Internet access enabled - IPv6 traffic routed through VPN
+            allowInternetAccess = true;
+          };
+        };
+      };
+      roles.peer.machines.laptop1 = {};
+    };
+  }
+}
+```
+
+##### IPv4 support for external peers
+
+If you need IPv4 internet access for external peers, you can enable IPv4 on the controller and assign IPv4 addresses to external peers:
+
+```nix
+{
+  instances = {
+    wireguard = {
+      module.name = "wireguard";
+      module.input = "clan-core";
+      roles.controller.machines.server1.settings = {
+        endpoint = "vpn.example.com";
+        # Enable IPv4 with controller's address
+        ipv4.enable = true;
+        ipv4.address = "10.42.1.1/24";
+        externalPeers = {
+          dave = {
+            # No internet access - can only reach clan mesh
+            allowInternetAccess = false;
+            ipv4.address = "10.42.1.50/32";
+          };
+          moms-phone = {
+            # Internet access enabled - IPv4 and IPv6 traffic routed through VPN
+            allowInternetAccess = true;
+            ipv4.address = "10.42.1.51/32";
+          };
+        };
+      };
+      roles.peer.machines.laptop1 = {};
+    };
+  }
+}
+```
+
+**Note:** IPv4 addresses for external peers are only used for internet access through the controller, not for mesh communication (which uses IPv6).
+
+External peers can connect to multiple controllers by adding the same peer name to multiple controllers' `externalPeers` configuration.
 
 ### Automatic Hostname Resolution
 

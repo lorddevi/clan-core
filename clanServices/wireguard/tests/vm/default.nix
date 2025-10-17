@@ -69,14 +69,19 @@ in
 
           roles.controller.machines."controller1".settings = {
             endpoint = "192.168.1.1";
-            # add an external peer to controller1 only
-            externalPeers = [ "external1" ];
+            # Enable IPv4 for external peers
+            ipv4.enable = true;
+            ipv4.address = "10.42.1.1/24";
+            # add an external peer to controller1 with IPv4
+            externalPeers.external1 = {
+              ipv4.address = "10.42.1.50/32";
+            };
           };
 
           roles.controller.machines."controller2".settings = {
             endpoint = "192.168.1.2";
             # add the same external peer to controller2 to test multi-controller connection
-            externalPeers = [ "external1" ];
+            externalPeers.external1 = { };
           };
 
           roles.peer.machines = {
@@ -116,10 +121,11 @@ in
       '';
       networking.wireguard.interfaces."wg0" = {
 
-        # Multiple IPs, one in each controller's subnet
+        # Multiple IPs, one in each controller's subnet (IPv6) plus IPv4
         ips = [
           "${controller1Prefix + ":" + external1Suffix}/56"
           "${controller2Prefix + ":" + external1Suffix}/56"
+          "10.42.1.50/32" # IPv4 address for controller1
         ];
 
         privateKeyFile =
@@ -139,8 +145,11 @@ in
               )
             );
 
-            # Allow controller1's /56 subnet
-            allowedIPs = [ "${controller1Prefix}::/56" ];
+            # Allow controller1's /56 subnet (IPv6) and IPv4 subnet
+            allowedIPs = [
+              "${controller1Prefix}::/56"
+              "10.42.1.0/24" # IPv4 subnet for internet access
+            ];
 
             endpoint = "controller1:51820";
 
@@ -195,6 +204,10 @@ in
 
     print("\n--- Testing external1 -> controller2 (direct connection) ---")
     external1.wait_until_succeeds("ping -c1 controller2.wg-test-one >&2")
+
+    # Test IPv4 connectivity
+    print("\n--- Testing external1 -> controller1 (IPv4) ---")
+    external1.wait_until_succeeds("ping -c1 10.42.1.1 >&2")
 
     # Test that all clan machines can reach the external peer
     for m in clan_machines:
