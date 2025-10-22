@@ -18,6 +18,7 @@ from . import (
     templates,
     vms,
 )
+from .ai import cli as ai_cli
 from .arg_actions import AppendOptionAction
 from .clan import show
 from .facts import cli as facts
@@ -516,6 +517,30 @@ For more detailed information, visit: {help_hyperlink("getting-started", "https:
         formatter_class=argparse.RawTextHelpFormatter,
     )
     state.register_parser(parser_state)
+
+    parser_ai = subparsers.add_parser(
+        "ai",
+        help="AI-powered service suggestions",
+        description="Get LLM-powered suggestions for configuring services",
+        epilog=(
+            """
+This subcommand provides an AI-powered interface to suggest and configure services.
+
+Examples:
+
+  $ clan ai "I want to set up a web server"
+  Get AI suggestions for web server setup
+
+  $ clan ai --print-tools
+  List all available service tools and their schemas
+
+  $ clan ai --select nginx --print
+  Show details about the nginx service
+        """
+        ),
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
+    ai_cli.register_parser(parser_ai)
 
     register_common_flags(parser)
 

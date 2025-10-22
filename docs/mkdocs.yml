@@ -131,6 +131,7 @@ nav:
           - reference/cli/flakes.md
           - reference/cli/flash.md
           - reference/cli/machines.md
+          - reference/cli/ai.md
           - reference/cli/select.md
           - reference/cli/secrets.md
           - reference/cli/show.md
