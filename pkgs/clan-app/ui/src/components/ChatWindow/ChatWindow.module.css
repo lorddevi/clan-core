@@ -1,0 +1,86 @@
+.toggleButton {
+  @apply fixed top-8 right-8 z-[1000];
+}
+
+.chatWindow {
+  @apply fixed left-0 right-0 z-[999];
+  @apply flex flex-col;
+  width: 85vw;
+  max-width: 1400px;
+  height: calc(100vh - 6rem);
+  margin: 0 auto;
+
+  background: transparent;
+
+  /* No transforms - avoids GPU rendering blur */
+  top: 5rem;
+  animation: chatSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+
+  /* Only apply slide-out animation when closing and NOT fading out */
+  &.closed:not(.fadingOut) {
+    animation: chatSlideOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  &.open {
+    top: 5rem;
+  }
+
+  /* Fade out takes priority over slide animations */
+  &.fadingOut {
+    animation: chatFadeOut 0.5s ease-out forwards;
+  }
+}
+
+.chatContainer {
+  @apply flex flex-col h-full overflow-hidden;
+}
+
+.backdrop {
+  @apply fixed top-0 left-0 w-screen h-screen z-[998];
+  background: rgba(0, 0, 0, 0.3);
+  animation: backdropFadeIn 0.3s ease-out forwards;
+}
+
+@keyframes chatSlideIn {
+  from {
+    top: calc(-100vh);
+  }
+  to {
+    top: 5rem;
+  }
+}
+
+@keyframes chatSlideOut {
+  from {
+    top: 5rem;
+  }
+  to {
+    top: calc(-100vh);
+  }
+}
+
+@keyframes chatFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+  .chatWindow {
+    width: 95vw;
+    max-width: 95vw;
+  }
+}

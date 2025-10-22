@@ -31,7 +31,8 @@ export interface ButtonProps
     | "InstallProgress"
     | "FlashProgress"
     | "CheckHardware"
-    | "ConfigureService";
+    | "ConfigureService"
+    | "ChatInterface";
 }
 
 export const Button = (props: ButtonProps) => {

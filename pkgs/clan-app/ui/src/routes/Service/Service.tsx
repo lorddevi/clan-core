@@ -1,12 +1,15 @@
 import { RouteSectionProps, useNavigate } from "@solidjs/router";
 import { useClanContext } from "@/src/routes/Clan/Clan";
-import { ServiceWorkflow } from "@/src/workflows/Service/Service";
-import { SubmitServiceHandler } from "@/src/workflows/Service/models";
+import { ServiceWorkflow, TagType } from "@/src/workflows/Service/Service";
+import {
+  SubmitServiceHandler,
+  roleConfigToTags,
+} from "@/src/workflows/Service/models";
 import { buildClanPath } from "@/src/hooks/clan";
 import { useApiClient } from "@/src/hooks/ApiClient";
 import { useQueryClient } from "@tanstack/solid-query";
-import { clanKey } from "@/src/hooks/queries";
-import { onMount } from "solid-js";
+import { clanKey, useMachinesQuery } from "@/src/hooks/queries";
+import { createMemo, onMount } from "solid-js";
 
 export const Service = (props: RouteSectionProps) => {
   const ctx = useClanContext();
@@ -17,8 +20,54 @@ export const Service = (props: RouteSectionProps) => {
 
   const queryClient = useQueryClient();
 
+  const machinesQuery = useMachinesQuery(ctx.clanURI);
+
+  // Get proposed instance from navigation state if it exists
+  const locationState = props.location.state as
+    | {
+        proposedInstance?: {
+          module: { name: string; input?: string | null };
+          roles?: Record<
+            string,
+            {
+              machines?: Record<string, unknown>;
+              tags?: Record<string, unknown>;
+            }
+          >;
+        };
+      }
+    | undefined;
+  const proposedInstance = locationState?.proposedInstance;
+
+  // Convert LLM's role format to ServiceWorkflow's TagType[] format
+  const convertedRoles = createMemo(() => {
+    if (!proposedInstance?.roles || !machinesQuery.data) return undefined;
+
+    const converted: Record<string, TagType[]> = {};
+
+    Object.entries(proposedInstance.roles).forEach(([roleName, roleConfig]) => {
+      const machineNames = Object.keys(roleConfig.machines || {});
+      const tagNames = Object.keys(roleConfig.tags || {});
+
+      converted[roleName] = roleConfigToTags(
+        machineNames,
+        tagNames,
+        machinesQuery.data,
+      );
+    });
+
+    console.log("[Service] Converted roles for ServiceWorkflow:", converted);
+    return converted;
+  });
+
   onMount(() => {
     ctx.setWorldMode("service");
+    if (proposedInstance) {
+      console.log(
+        "[Service] Received proposed instance from LLM:",
+        proposedInstance,
+      );
+    }
   });
 
   const handleClose = () => {
@@ -60,5 +109,17 @@ export const Service = (props: RouteSectionProps) => {
     handleClose();
   };
 
-  return <ServiceWorkflow handleSubmit={handleSubmit} onClose={handleClose} />;
+  return (
+    <ServiceWorkflow
+      handleSubmit={handleSubmit}
+      onClose={handleClose}
+      initialStore={
+        convertedRoles()
+          ? {
+              roles: convertedRoles(),
+            }
+          : undefined
+      }
+    />
+  );
 };
