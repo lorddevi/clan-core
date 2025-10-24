@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from clan_lib.errors import ClanAiError
 from clan_lib.flake.flake import Flake
 from clan_lib.llm.endpoints import (

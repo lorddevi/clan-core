@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import clan_lib.llm.llm_types
 import pytest
+
 from clan_lib.flake.flake import Flake
 from clan_lib.llm.llm_types import ModelConfig
 from clan_lib.llm.orchestrator import get_llm_turn
