@@ -2,6 +2,7 @@ from collections.abc import Callable
 
 import pytest
 from clan_cli.tests.fixtures_flakes import nested_dict
+
 from clan_lib.flake.flake import Flake
 from clan_lib.llm.phases import llm_final_decision_to_inventory_instances
 from clan_lib.llm.schemas import (
