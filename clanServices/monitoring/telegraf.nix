@@ -21,7 +21,12 @@
               agent.interval = "60s";
               inputs = {
 
+                # More input plugins available at:
+                # https://github.com/influxdata/telegraf/tree/master/plugins/inputs
                 diskio = { };
+                disk = { };
+                cpu = { };
+                processes = { };
                 kernel_vmstat = { };
                 system = { };
                 mem = { };

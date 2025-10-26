@@ -12,7 +12,7 @@
         {
           config,
           lib,
-          # pkgs,
+          pkgs,
           ...
         }:
         {
@@ -33,8 +33,12 @@
             # "https://prometheus.${config.clan.core.settings.tld}";
             webExternalUrl = settings.webExternalUrl;
 
-            extraFlags = [ "--storage.tsdb.retention.time=30d" ];
-
+            # Configure console templates and libraries paths
+            extraFlags = [
+              "--storage.tsdb.retention.time=30d"
+              "--web.console.templates=${./prometheus-consoles}"
+              "--web.console.libraries=${./prometheus-consoles}"
+            ];
             scrapeConfigs = [
               {
                 job_name = "telegraf";
