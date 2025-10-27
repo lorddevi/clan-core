@@ -156,14 +156,27 @@ def vm_state_dir(flake_url: str, vm_name: str) -> Path:
 
 
 def machines_dir(flake: "Flake") -> Path:
-    if flake.is_local:
-        return flake.path / "machines"
+    """Get the machines directory, respecting clan.directory configuration.
 
+    For local flakes, returns the machines directory within the configured clan directory.
+    For non-local flakes (in nix store), computes the path using the same relative offset.
+    """
+    from clan_lib.api.directory import get_clan_dir  # noqa: PLC0415
+
+    if flake.is_local:
+        return get_clan_dir(flake) / "machines"
+
+    # For non-local flakes, we need to compute the relative path within the store
     store_path = flake.store_path
     if store_path is None:
         msg = "Invalid flake object. Doesn't have a store path"
         raise ClanError(msg)
-    return Path(store_path) / "machines"
+
+    _, relative_clan_dir = get_clan_directories(flake)
+    base_path = Path(store_path)
+    if relative_clan_dir:
+        base_path = base_path / relative_clan_dir
+    return base_path / "machines"
 
 
 def specific_machine_dir(machine: "MachineSpecProtocol") -> Path:
