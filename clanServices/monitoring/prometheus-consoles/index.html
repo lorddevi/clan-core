@@ -1,8 +1,11 @@
-<!DOCTYPE html>
-<html>
+<!DOCTYPE html> <html>
 <head>
   <meta charset="utf-8">
   <title>Clan status</title>
+  <link rel="icon" type="image/png" href="favicon-48x48.png" sizes="48x48" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
  :root {
@@ -151,47 +154,72 @@ tr:hover {
       </tbody>
     </table>
 
-    <div class="grid">
-      <div class="card">
-        <h2>Top 5 CPU Usage</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Host</th>
-              <th>CPU %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{ range query "topk(5, 100 - cpu_usage_idle{cpu=\"cpu-total\"})" }}
-            <tr>
-              <td>{{ .Labels.host }}</td>
-              <td><span class="metric-value">{{ .Value | printf "%.1f" }}%</span></td>
-            </tr>
-            {{ end }}
-          </tbody>
-        </table>
-      </div>
+    <h2>Services</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Host</th>
+          <th>State</th>
+        </tr>
+      </thead>
+      <tbody>
+		  <!--     <tr> -->
+		  <!--       <td>Vaultwarden</td> -->
+		  <!--       <td>kiwi</td> -->
+		  <!--       <td> -->
+		  <!--           <span class="status-up">UP</span> -->
+		  <!-- </td> -->
+		  <!--     </tr> -->
+      </tbody>
+    </table>
 
-      <div class="card">
-        <h2>Top 5 Memory Usage</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Host</th>
-              <th>Memory %</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{ range query "topk(5, (1 - (mem_available / mem_total)) * 100)" }}
-            <tr>
-              <td>{{ .Labels.host }}</td>
-              <td><span class="metric-value">{{ .Value | printf "%.1f" }}%</span></td>
-            </tr>
-            {{ end }}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <!-- <h2>NixOS Systems</h2> -->
+    <!-- <table> -->
+    <!--   <thead> -->
+    <!--     <tr> -->
+    <!--       <th>Host</th> -->
+    <!--       <th>Booted System</th> -->
+    <!--       <th>Current System</th> -->
+    <!--       <th>Booted Kernel</th> -->
+    <!--       <th>Current Kernel</th> -->
+    <!--     </tr> -->
+    <!--   </thead> -->
+    <!--   <tbody> -->
+    <!--     {{ range query "nixos_systems_present" | sortByLabel "host" }} -->
+    <!--     <tr> -->
+    <!--       <td>{{ .Labels.host }}</td> -->
+    <!--       <td style="font-family: monospace; font-size: 0.85em;">{{ .Labels.booted_system }}</td> -->
+    <!--       <td style="font-family: monospace; font-size: 0.85em;">{{ .Labels.current_system }}</td> -->
+    <!--       <td>{{ .Labels.booted_kernel }}</td> -->
+    <!--       <td>{{ .Labels.current_kernel }}</td> -->
+    <!--     </tr> -->
+    <!--     {{ end }} -->
+    <!--   </tbody> -->
+    <!-- </table> -->
+
+    <h2>Failed Systemd Units</h2>
+    {{ $failedUnits := query "systemd_units_sub_code{sub=\"failed\"}" }}
+    {{ if $failedUnits }}
+    <table>
+      <thead>
+        <tr>
+          <th>Host</th>
+          <th>Unit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range $failedUnits | sortByLabel "host" }}
+        <tr>
+          <td>{{ .Labels.host }}</td>
+          <td style="color: #dc3545;">{{ .Labels.name }}</td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+    {{ else }}
+    <div class="alert-success">No failed systemd units</div>
+    {{ end }}
 
     <h2>Active Alerts</h2>
     {{ with query "ALERTS{alertstate=\"firing\"}" }}
