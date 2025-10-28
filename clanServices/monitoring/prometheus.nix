@@ -39,6 +39,20 @@
               "--web.console.templates=${./prometheus-consoles}"
               "--web.console.libraries=${./prometheus-consoles}"
             ];
+
+            ruleFiles = [
+              (pkgs.writeText "prometheus-rules.yml" (
+                builtins.toJSON {
+                  groups = [
+                    {
+                      name = "alerting-rules";
+                      rules = import ./alert-rules.nix { inherit lib; };
+                    }
+                  ];
+                }
+              ))
+            ];
+
             scrapeConfigs = [
               {
                 job_name = "telegraf";
