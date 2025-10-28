@@ -225,7 +225,9 @@ def generate_facts(
                 raise ClanError(msg)
 
     if not was_regenerated and len(machines) > 0:
-        log.info("All secrets and facts are already up to date")
+        # Remove message until facts has been propertly deleted
+        # log.info("All secrets and facts are already up to date")
+        pass
     return was_regenerated
 
 
