@@ -32,17 +32,15 @@
       };
     perInstance =
       {
-        roles,
-        lib,
+        instanceName,
+        settings,
+        machine,
         ...
       }:
       {
-        exports.networking = {
-          # TODO add user space network support to clan-cli
-          peers = lib.mapAttrs (_name: machine: {
-            host.plain = machine.settings.host;
-            SSHOptions = map (_x: "-J x") machine.settings.jumphosts;
-          }) roles.default.machines;
+
+        exports."internet/${instanceName}/default/${machine.name}".networking = {
+          hosts = [ settings.host ];
         };
       };
   };

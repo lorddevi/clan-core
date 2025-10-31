@@ -1,5 +1,6 @@
 {
   clanLib,
+  directory,
   ...
 }:
 {
@@ -16,21 +17,23 @@
         instanceName,
         roles,
         lib,
+        machine,
         ...
       }:
       {
-        exports.networking = {
-          priority = lib.mkDefault 900;
-          # TODO add user space network support to clan-cli
-          module = "clan_lib.network.zerotier";
-          peers = lib.mapAttrs (name: _machine: {
-            host.var = {
-              machine = name;
+
+        exports."internet/${instanceName}/peer/${machine.name}".networking = {
+          hosts = lib.flatten [
+            (clanLib.vars.getPublicValue {
+              flake = directory;
+              machine = machine.name;
               generator = "zerotier";
               file = "zerotier-ip";
-            };
-          }) roles.peer.machines;
+              # default = throw "kaputt";
+            })
+          ];
         };
+
         nixosModule =
           {
             config,
