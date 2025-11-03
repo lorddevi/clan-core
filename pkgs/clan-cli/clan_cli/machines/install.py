@@ -8,6 +8,7 @@ from typing import get_args
 
 from clan_lib.errors import ClanError
 from clan_lib.flake import require_flake
+from clan_lib.machines.hardware import has_hardware_config
 from clan_lib.machines.install import BuildOn, InstallOptions, run_machine_install
 from clan_lib.machines.machines import Machine
 from clan_lib.network.qr_code import read_qr_image, read_qr_json
@@ -22,6 +23,36 @@ from clan_cli.completions import (
 from clan_cli.machines.hardware import HardwareConfig
 
 log = logging.getLogger(__name__)
+
+
+def should_prompt_for_hardware_config(
+    machine: Machine, args: argparse.Namespace
+) -> bool:
+    """Determine if we should prompt user to generate hardware config.
+
+    Returns True only when:
+    - Not in non-interactive mode (--yes)
+    - No explicit --update-hardware-config given (i.e., still "none")
+    - No hardware config exists for machine
+
+    Args:
+        machine: The machine to check
+        args: Command line arguments
+
+    Returns:
+        True if should prompt, False otherwise
+
+    """
+    # Don't prompt if --yes was given
+    if args.yes:
+        return False
+
+    # Don't prompt if user explicitly set hardware config method
+    if args.update_hardware_config != "none":
+        return False
+
+    # Don't prompt if hardware config already exists
+    return not has_hardware_config(machine)
 
 
 def install_command(args: argparse.Namespace) -> None:
@@ -61,6 +92,29 @@ def install_command(args: argparse.Namespace) -> None:
             if machine._class_ == "darwin":
                 msg = "Installing macOS machines is not yet supported"
                 raise ClanError(msg)
+
+            # Check if we should prompt for hardware config initialization
+            if should_prompt_for_hardware_config(machine, args):
+                while True:
+                    response = (
+                        input(
+                            f"Hardware configuration not found for '{args.machine}'. "
+                            f"Generate it using nixos-facter? [Y/n] "
+                        )
+                        .strip()
+                        .lower()
+                    )
+
+                    if response in ("", "y", "yes"):
+                        args.update_hardware_config = "nixos-facter"
+                        print("Will generate hardware configuration using nixos-facter")
+                        break
+                    if response in ("n", "no"):
+                        print("Skipping hardware configuration generation")
+                        break
+                    print(
+                        f"Invalid input '{response}'. Please enter 'y' for yes or 'n' for no."
+                    )
 
             if not args.yes:
                 while True:
@@ -136,7 +190,7 @@ def register_install_parser(parser: argparse.ArgumentParser) -> None:
         "--update-hardware-config",
         type=str,
         default="none",
-        help="update the hardware configuration",
+        help="Update the hardware configuration (auto-prompted if missing in interactive mode)",
         choices=[x.value for x in HardwareConfig],
     )
     parser.add_argument(
