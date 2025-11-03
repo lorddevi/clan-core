@@ -112,6 +112,16 @@ def _ensure_healthy(
         raise ClanError(msg)
 
 
+def _machine_has_secret_generators(machine: Machine) -> bool:
+    """Check if a machine has any generators that produce secrets.
+
+    Returns True if the machine has at least one generator with secret files,
+    False otherwise.
+    """
+    machine_generators = Generator.get_machine_generators([machine.name], machine.flake)
+    return any(file.secret for gen in machine_generators for file in gen.files)
+
+
 PromptFunc = Callable[[Generator], dict[str, str]]
 """Type for a function that collects prompt values for a generator.
 
@@ -184,6 +194,12 @@ def run_generators(
         # TODO: improve store abstraction to use Protocols and introduce a proper SecretStore interface
         if not isinstance(machine.secret_vars_store, sops.SecretStore):
             continue
+
+        # Skip machines that have no vars generators with secrets
+        # These machines don't need access to shared secrets
+        if not _machine_has_secret_generators(machine):
+            continue
+
         for generator in all_generators:
             if generator.share:
                 for file in generator.files:

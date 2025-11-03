@@ -1531,3 +1531,54 @@ def test_dynamic_invalidation(
         generators_1["dependent_generator"]["files"]["my_value"]["value"]
         != generators_2["dependent_generator"]["files"]["my_value"]["value"]
     )
+
+
+@pytest.mark.with_core
+def test_shared_secret_with_machine_without_generators(
+    monkeypatch: pytest.MonkeyPatch,
+    flake_with_sops: ClanFlake,
+) -> None:
+    """Test that shared secrets work when one machine has no vars generators.
+
+    - Machine1 has a shared secret generator
+    - Machine2 has NO generators at all
+    - Both machines are in the same instance
+    """
+    flake = flake_with_sops
+
+    machine1_config = flake.machines["machine1"] = create_test_machine_config()
+    shared_generator = machine1_config["clan"]["core"]["vars"]["generators"][
+        "shared_generator"
+    ]
+    shared_generator["share"] = True
+    shared_generator["files"]["shared_secret"]["secret"] = True
+    shared_generator["script"] = 'echo "shared_value" > "$out"/shared_secret'
+
+    flake.machines["machine2"] = create_test_machine_config()
+    # Explicitly ensure no generators are defined for machine2
+    # (create_test_machine_config might add some by default)
+    flake.machines["machine2"]["clan"]["core"]["vars"]["generators"] = {}
+
+    flake.refresh()
+    monkeypatch.chdir(flake.path)
+
+    cli.run(["vars", "generate", "--flake", str(flake.path), "machine1"])
+    cli.run(["vars", "generate", "--flake", str(flake.path), "machine2"])
+
+    # Verify that machine1 can access the shared secret
+    flake_obj = Flake(str(flake.path))
+    sops_store = sops.SecretStore(flake_obj)
+    generator_m1 = Generator(
+        "shared_generator",
+        share=True,
+        machines=["machine1"],
+        _flake=flake_obj,
+    )
+
+    assert sops_store.exists(generator_m1, "shared_secret")
+    assert sops_store.machine_has_access(generator_m1, "shared_secret", "machine1")
+
+    # Machine2 should NOT have access to the shared secret (it doesn't need it)
+    assert not sops_store.machine_has_access(generator_m1, "shared_secret", "machine2")
+
+    cli.run(["vars", "generate", "--flake", str(flake.path)])
