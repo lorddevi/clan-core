@@ -38,6 +38,7 @@ import { ListClansModal } from "@/src/modals/ListClansModal/ListClansModal";
 
 import { AddMachine } from "@/src/workflows/AddMachine/AddMachine";
 import { SelectService } from "@/src/workflows/Service/SelectServiceFlyout";
+import Agent from "@/src/components/Agent/Agent";
 
 type WorldMode = "default" | "select" | "service" | "create" | "move";
 
@@ -224,6 +225,8 @@ const ClanSceneController = (props: RouteSectionProps) => {
       >
         <Splash />
       </div>
+
+      <Agent />
 
       <CubeScene
         selectedIds={selectedIds}

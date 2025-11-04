@@ -36,6 +36,18 @@
   src: url(../.fonts/GeistMono-SemiBold.woff2) format("woff2");
 }
 
+@font-face {
+  font-family: "Exposure";
+  font-weight: 400;
+  src: url(../.fonts/ExposureTrial[+20].otf) format("opentype");
+}
+@font-face {
+  font-family: "Exposure";
+  font-weight: 400;
+  src: url(../.fonts/ExposureItalicTrial[+20].otf) format("opentype");
+  font-style: italic;
+}
+
 :root {
   /* Font weight axis */
   --font-weight-normal: 400;
