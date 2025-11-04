@@ -295,12 +295,15 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
           onKeyDown={handleKeyDown}
           rows={1}
         />
+        <button type="button">
+          <Icon icon="Voice" size="16" />
+        </button>
         <button
           type="submit"
           class={styles.inputBarSubmit}
           disabled={!inputValue().trim() || merged.isLoading}
         >
-          <Icon icon="ArrowTop" size="10" inverted />
+          <Icon icon="ArrowTop" size="12" inverted />
         </button>
       </form>
     </div>

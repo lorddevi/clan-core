@@ -52,6 +52,7 @@ import Tag from "@/icons/tag.svg";
 import Trash from "@/icons/trash.svg";
 import Update from "@/icons/update.svg";
 import User from "@/icons/user.svg";
+import Voice from "@/icons/voice.svg";
 import WarningFilled from "@/icons/warning-filled.svg";
 
 import { Dynamic } from "solid-js/web";
@@ -112,6 +113,7 @@ const icons = {
   Trash,
   Update,
   User,
+  Voice,
   WarningFilled,
 };
 
@@ -119,6 +121,7 @@ export type IconVariant = keyof typeof icons;
 
 const viewBoxes: Partial<Record<IconVariant, string>> = {
   ClanIcon: "0 0 72 89",
+  Voice: "0 0 20 20",
 };
 
 type In =
