@@ -1,7 +1,3 @@
-.toggleButton {
-  @apply fixed top-8 right-8 z-[1000];
-}
-
 .chatWindow {
   @apply fixed left-0 right-0 z-[999];
   @apply flex flex-col;

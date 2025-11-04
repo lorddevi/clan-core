@@ -4,9 +4,11 @@ import { activeClanURI } from "@/src/stores/clan";
 import { navigateToClan } from "@/src/hooks/clan";
 import { ChatWindow } from "@/src/components/ChatWindow/ChatWindow";
 
+export const aiChatOpen = createSignal(false);
+
 export const Layout: Component<RouteSectionProps> = (props) => {
   const navigate = useNavigate();
-  const [isChatOpen, setIsChatOpen] = createSignal(false);
+  const [isChatOpen, setIsChatOpen] = aiChatOpen;
 
   // check for an active clan uri and redirect if no clan is active
   createEffect(
@@ -23,15 +25,9 @@ export const Layout: Component<RouteSectionProps> = (props) => {
   return (
     <div class="size-full h-screen">
       {props.children}
+      <ChatWindow welcomeMessage="Clan Assistant" placeholder="" />
       {/* Only render ChatWindow when NOT on a service page */}
-      <Show when={!props.location.pathname.includes("/services/")}>
-        <ChatWindow
-          isOpen={isChatOpen()}
-          onToggle={setIsChatOpen}
-          welcomeMessage="Clan Assistant"
-          placeholder=""
-        />
-      </Show>
+      {/* <Show when={!props.location.pathname.includes("/services/")}></Show> */}
     </div>
   );
 };

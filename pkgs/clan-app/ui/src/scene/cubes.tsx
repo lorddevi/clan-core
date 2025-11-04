@@ -35,6 +35,7 @@ import { useClanContext } from "@/src/routes/Clan/Clan";
 import client from "@api/clan/client";
 import { navigateToClan } from "../hooks/clan";
 import { useNavigate } from "@solidjs/router";
+import { aiChatOpen } from "../routes/Layout";
 
 function intersectMachines(
   event: MouseEvent,
@@ -740,6 +741,7 @@ export function CubeScene(props: {
 
   const machinesQuery = useMachinesQuery(props.clanURI);
 
+  const [_, setAiChatOpen] = aiChatOpen;
   return (
     <>
       <Show when={contextOpen()}>
@@ -799,6 +801,12 @@ export function CubeScene(props: {
             name="Reload"
             description="Reload machines"
             onClick={() => machinesQuery.refetch()}
+          />
+          <ToolbarButton
+            icon="AI"
+            name="Agent"
+            description="Talk to the Clan Agent"
+            onClick={() => setAiChatOpen(true)}
           />
         </Toolbar>
       </div>

@@ -11,6 +11,7 @@ import { activeClanURI } from "@/src/stores/clan";
 import { buildServicePath } from "@/src/hooks/clan";
 import * as api from "@/src/api";
 import styles from "./ChatWindow.module.css";
+import { aiChatOpen } from "@/src/routes/Layout";
 
 export interface ChatWindowProps {
   isOpen?: boolean;
@@ -61,7 +62,7 @@ function saveChatState(
 
 export const ChatWindow = (props: ChatWindowProps) => {
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = createSignal(props.isOpen ?? false);
+  const [isOpen, setIsOpen] = aiChatOpen;
 
   // Load persisted state on mount (using current clan URI)
   const initialState = loadChatState(activeClanURI());
@@ -294,16 +295,6 @@ export const ChatWindow = (props: ChatWindowProps) => {
 
   return (
     <>
-      {/* Toggle Button - Fixed position at top right */}
-      <div class={styles.toggleButton}>
-        <Button
-          hierarchy="secondary"
-          size="default"
-          icon="AI"
-          onClick={handleToggle}
-        />
-      </div>
-
       {/* Sliding Chat Window */}
       <div
         class={styles.chatWindow}
