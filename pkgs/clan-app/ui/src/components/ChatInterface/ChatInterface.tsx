@@ -5,6 +5,7 @@ import {
   Show,
   mergeProps,
   onCleanup,
+  createResource,
 } from "solid-js";
 import cx from "classnames";
 import { Typography } from "@/src/components/Typography/Typography";
@@ -12,6 +13,7 @@ import Icon from "@/src/components/Icon/Icon";
 import { SessionState, ProposedInstance } from "@/src/api/llm";
 import { css } from "@linaria/core";
 import { aiChatOpen } from "@/src/routes/Layout";
+import { renderMarkdownToHtml } from "../Markdown/render";
 
 // Re-export types for convenience
 export type { SessionState, ProposedInstance } from "@/src/api/llm";
@@ -184,17 +186,28 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
           }
         >
           <For each={localMessages()}>
-            {(message) => (
-              <div
-                class={
-                  message.role == "assistant"
-                    ? styles.assistantMessage
-                    : styles.userMessage
-                }
-              >
-                {message.content}
-              </div>
-            )}
+            {(message) => {
+              const [html] = createResource(
+                () => message.content,
+                renderMarkdownToHtml,
+              );
+              return (
+                <div
+                  class={
+                    message.role === "assistant"
+                      ? styles.assistantMessage
+                      : styles.userMessage
+                  }
+                >
+                  <Show
+                    when={html() && message.role === "assistant"}
+                    fallback={message.content}
+                  >
+                    <div innerHTML={html()} class={styles.markdownContent} />
+                  </Show>
+                </div>
+              );
+            }}
           </For>
         </Show>
 
@@ -420,6 +433,130 @@ const styles = {
 
     &:disabled {
       background: #a1b3b5;
+    }
+  `,
+
+  markdownContent: css`
+    /* Remove all default margins first */
+    & > * {
+      margin: 0;
+    }
+
+    /* Add spacing only between adjacent elements */
+    & > * + * {
+      margin-top: 0.5em;
+    }
+
+    /* Paragraphs */
+    & p {
+      margin: 0;
+    }
+
+    /* Lists */
+    & ul,
+    & ol {
+      margin: 0;
+      padding-left: 1.5em;
+      list-style: disc;
+    }
+
+    & li {
+      margin: 0;
+    }
+
+    /* Horizontal rule */
+    & hr {
+      outline: none;
+      border: none;
+      border-top: 1px solid rgba(231, 242, 244, 1);
+      margin: 0 0;
+    }
+
+    /* Headings */
+    & h1,
+    & h2,
+    & h3,
+    & h4,
+    & h5,
+    & h6 {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    /* Add more space before headings (except first) */
+    & > * + h1,
+    & > * + h2,
+    & > * + h3,
+    & > * + h4,
+    & > * + h5,
+    & > * + h6 {
+      margin-top: 1em;
+    }
+
+    & h1 {
+      font-size: 1.5em;
+    }
+    & h2 {
+      font-size: 1.3em;
+    }
+    & h3 {
+      font-size: 1.1em;
+    }
+
+    /* Code blocks */
+    & pre {
+      background: rgba(0, 0, 0, 0.05);
+      padding: 0.75em;
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 0;
+    }
+
+    & code {
+      font-family: "Geist Mono", monospace;
+      font-size: 0.9em;
+    }
+
+    & :not(pre) > code {
+      background: rgba(0, 0, 0, 0.05);
+      padding: 0.2em 0.4em;
+      border-radius: 3px;
+    }
+
+    /* Blockquotes */
+    & blockquote {
+      border-left: 3px solid rgba(0, 0, 0, 0.2);
+      padding-left: 1em;
+      margin: 0;
+      color: rgba(0, 0, 0, 0.7);
+    }
+
+    /* Links */
+    & a {
+      color: #0066cc;
+      text-decoration: none;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* Tables */
+    & table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0;
+    }
+
+    & th,
+    & td {
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      padding: 0.5em;
+      text-align: left;
+    }
+
+    & th {
+      background: rgba(0, 0, 0, 0.05);
+      font-weight: 600;
     }
   `,
 };
