@@ -226,7 +226,7 @@ const ClanSceneController = (props: RouteSectionProps) => {
         <Splash />
       </div>
 
-      <Agent />
+      {/* <Agent /> */}
 
       <CubeScene
         selectedIds={selectedIds}

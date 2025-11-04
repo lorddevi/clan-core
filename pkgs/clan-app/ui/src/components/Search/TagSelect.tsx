@@ -28,7 +28,7 @@ export function TagSelect<T extends { value: unknown }>(
       <div class="flex w-full items-center gap-2 px-1.5 py-0">
         <Typography
           hierarchy="label"
-          weight="medium"
+          weight="normal"
           size="xs"
           inverted
           color="secondary"
@@ -37,7 +37,7 @@ export function TagSelect<T extends { value: unknown }>(
         >
           {props.label}
         </Typography>
-        <Icon icon="Info" color="tertiary" inverted size={11} />
+        <Icon icon="Info" color="tertiary" inverted size={14} />
         <Button
           icon="Settings"
           hierarchy="primary"

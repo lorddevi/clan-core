@@ -6,17 +6,13 @@ import {
   SessionState,
   ProposedInstance,
 } from "@/src/components/ChatInterface/ChatInterface";
-import { Button } from "@/src/components/Button/Button";
 import { activeClanURI } from "@/src/stores/clan";
 import { buildServicePath } from "@/src/hooks/clan";
 import * as api from "@/src/api";
-import styles from "./ChatWindow.module.css";
 import { aiChatOpen } from "@/src/routes/Layout";
+import { css } from "@linaria/core";
 
 export interface ChatWindowProps {
-  isOpen?: boolean;
-  onToggle?: (isOpen: boolean) => void;
-  welcomeMessage?: string;
   placeholder?: string;
 }
 
@@ -87,12 +83,6 @@ export const ChatWindow = (props: ChatWindowProps) => {
     const currentClanUri = activeClanURI();
     saveChatState(currentClanUri, messages(), sessionState());
   });
-
-  const handleToggle = () => {
-    const newState = !isOpen();
-    setIsOpen(newState);
-    props.onToggle?.(newState);
-  };
 
   const handleClearChat = () => {
     const currentClanUri = activeClanURI();
@@ -297,14 +287,15 @@ export const ChatWindow = (props: ChatWindowProps) => {
     <>
       {/* Sliding Chat Window */}
       <div
-        class={styles.chatWindow}
-        classList={{
-          [styles.open]: isOpen(),
-          [styles.closed]: !isOpen(),
-          [styles.fadingOut]: isFadingOut(),
-        }}
+        class={styles.container}
+        // We dont use classList
+        // classList={{
+        //   [styles.open]: isOpen(),
+        //   [styles.closed]: !isOpen(),
+        //   [styles.fadingOut]: isFadingOut(),
+        // }}
       >
-        <div class={styles.chatContainer}>
+        <div class={styles.panel}>
           <ChatInterface
             messages={messages()}
             isLoading={isLoading()}
@@ -314,7 +305,7 @@ export const ChatWindow = (props: ChatWindowProps) => {
             proposedInstances={proposedInstances()}
             onSendMessage={handleSendMessage}
             onClearChat={handleClearChat}
-            welcomeMessage={props.welcomeMessage || "Clan Assistant"}
+            welcomeMessage={"Clan Agent"}
             placeholder={props.placeholder}
             maxHeight="calc(100vh - 5rem)"
             autoFocus={isOpen()}
@@ -322,10 +313,59 @@ export const ChatWindow = (props: ChatWindowProps) => {
         </div>
       </div>
 
-      {/* Backdrop */}
-      <Show when={isOpen()}>
-        <div class={styles.backdrop} onClick={handleToggle} />
-      </Show>
+      <div
+        class={styles.backdrop}
+        onClick={() => {
+          console.log("[ChatWindow] Backdrop clicked, closing chat window");
+          setIsOpen(false);
+        }}
+      />
     </>
   );
+};
+
+const styles = {
+  backdrop: css`
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.3);
+    z-index: 9;
+  `,
+  container: css`
+    z-index: 10;
+    position: fixed;
+    left: 17rem;
+    right: 1rem;
+    top: 1rem;
+    bottom: 1rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+  `,
+  panel: css`
+    pointer-events: auto;
+    width: 577px;
+    margin: 0 auto;
+    background:
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.576),
+        rgba(255, 255, 255, 0.288) 20%
+      ),
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.16),
+        rgba(255, 255, 255, 0.08)
+      );
+    padding: 8px;
+    border-radius: 8px;
+    box-shadow:
+      inset 1px 1px 1px #fff,
+      inset -1px -1px 1px #ffffff60;
+    z-index: 999;
+  `,
 };

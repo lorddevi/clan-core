@@ -8,11 +8,10 @@ import {
 } from "solid-js";
 import cx from "classnames";
 import { Typography } from "@/src/components/Typography/Typography";
-import { Button } from "@/src/components/Button/Button";
-import { TextArea } from "@/src/components/Form/TextArea";
 import Icon from "@/src/components/Icon/Icon";
 import { SessionState, ProposedInstance } from "@/src/api/llm";
-import styles from "./ChatInterface.module.css";
+import { css } from "@linaria/core";
+import { aiChatOpen } from "@/src/routes/Layout";
 
 // Re-export types for convenience
 export type { SessionState, ProposedInstance } from "@/src/api/llm";
@@ -55,7 +54,6 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
       sessionState: {},
       proposedInstances: [],
       placeholder: "Type your message...",
-      welcomeMessage: "Chat Interface Ready",
       maxHeight: "600px",
       autoFocus: false,
     },
@@ -66,14 +64,10 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
   const [localMessages, setLocalMessages] = createSignal<Message[]>(
     merged.messages,
   );
-  const [isFocused, setIsFocused] = createSignal(false);
-  const [cursorOffset, setCursorOffset] = createSignal({ left: 0, top: 0 });
 
   let messagesEndRef: HTMLDivElement | undefined;
   let containerRef: HTMLDivElement | undefined;
-  let textareaRef: HTMLTextAreaElement | undefined;
-  let mirrorElement: HTMLDivElement | null = null;
-  let animationFrameId: number | null = null;
+  let textAreaRef: HTMLTextAreaElement | undefined;
 
   // Sync external messages with local state
   createEffect(() => {
@@ -92,104 +86,14 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
 
   // Auto-focus input when autoFocus is true
   createEffect(() => {
-    if (merged.autoFocus && textareaRef) {
-      textareaRef.focus();
+    if (merged.autoFocus && textAreaRef) {
+      textAreaRef.focus();
     }
   });
 
-  // Create cached mirror element for cursor position calculation
-  const getMirrorElement = () => {
-    if (!mirrorElement) {
-      mirrorElement = document.createElement("div");
-      mirrorElement.style.position = "absolute";
-      mirrorElement.style.visibility = "hidden";
-      mirrorElement.style.whiteSpace = "pre-wrap";
-      mirrorElement.style.wordWrap = "break-word";
-      mirrorElement.style.pointerEvents = "none";
-      document.body.appendChild(mirrorElement);
-    }
-    return mirrorElement;
-  };
+  const handleSend = async (e?: Event) => {
+    e?.preventDefault();
 
-  // Calculate cursor position for block cursor (batched with RAF)
-  const updateCursorPosition = () => {
-    if (!textareaRef || !isFocused()) return;
-
-    // Cancel pending animation frame
-    if (animationFrameId !== null) {
-      cancelAnimationFrame(animationFrameId);
-    }
-
-    // Batch cursor updates with requestAnimationFrame
-    animationFrameId = requestAnimationFrame(() => {
-      if (!textareaRef || !isFocused()) return;
-
-      const pos = textareaRef.selectionStart;
-      if (pos === undefined || pos === null) return;
-
-      try {
-        const mirror = getMirrorElement();
-        const style = window.getComputedStyle(textareaRef);
-
-        // Update mirror styles to match textarea exactly
-        mirror.style.font = style.font;
-        mirror.style.fontSize = style.fontSize;
-        mirror.style.fontFamily = style.fontFamily;
-        mirror.style.fontWeight = style.fontWeight;
-        mirror.style.lineHeight = style.lineHeight;
-        mirror.style.padding = style.padding;
-        mirror.style.border = style.border;
-        mirror.style.boxSizing = style.boxSizing;
-        mirror.style.wordWrap = style.wordWrap;
-        mirror.style.overflowWrap = style.overflowWrap;
-        mirror.style.wordBreak = style.wordBreak;
-        mirror.style.display = "block";
-        mirror.style.width = `${textareaRef.offsetWidth}px`;
-
-        const value = textareaRef.value;
-        const textBeforeCursor = value.substring(0, pos);
-
-        // Clear previous content and add new text
-        mirror.textContent = textBeforeCursor;
-
-        // Add a zero-width marker span at cursor position
-        // Using zero-width prevents it from wrapping to next line
-        const marker = document.createElement("span");
-        marker.style.display = "inline-block";
-        marker.style.width = "0";
-        marker.style.height = "1em";
-        mirror.appendChild(marker);
-
-        // Get marker position
-        const markerRect = marker.getBoundingClientRect();
-        const mirrorRect = mirror.getBoundingClientRect();
-
-        const left = markerRect.left - mirrorRect.left;
-        const top = markerRect.top - mirrorRect.top;
-
-        // Add wrapper's padding-top offset (3px = 0.1875rem)
-        // This accounts for .textareaWrapper's padding-top
-        const WRAPPER_PADDING_TOP = 3;
-
-        setCursorOffset({ left, top: top + WRAPPER_PADDING_TOP });
-      } catch (error) {
-        console.error("Failed to calculate cursor position:", error);
-      }
-    });
-  };
-
-  // Cleanup on unmount
-  onCleanup(() => {
-    if (animationFrameId !== null) {
-      cancelAnimationFrame(animationFrameId);
-    }
-    if (mirrorElement && mirrorElement.parentNode) {
-      mirrorElement.parentNode.removeChild(mirrorElement);
-      mirrorElement = null;
-    }
-  });
-
-  const handleSend = async () => {
     const message = inputValue().trim();
     if (!message || merged.isLoading) return;
 
@@ -215,111 +119,80 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
+      // Reset textarea height
+      adjustTextareaHeight();
     }
+    // Shift + Enter for newline
+    // Matches most llm chat interfaces
   };
 
-  const handleFocus = () => {
-    setIsFocused(true);
-    updateCursorPosition();
+  const adjustTextareaHeight = () => {
+    if (!textAreaRef) return;
+
+    // Reset height to auto to get the correct scrollHeight
+    textAreaRef.style.height = "auto";
+
+    // Calculate new height (min 26px, max ~130px for 3 rows)
+    const newHeight = Math.min(Math.max(textAreaRef.scrollHeight, 26), 75);
+    textAreaRef.style.height = `${newHeight}px`;
   };
 
-  const handleBlur = () => {
-    setIsFocused(false);
+  const handleInput = (ev: InputEvent) => {
+    setInputValue((ev.target as HTMLTextAreaElement).value);
+    adjustTextareaHeight();
   };
 
-  const formatTimestamp = (timestamp?: number) => {
-    if (!timestamp) return "";
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
-
+  const [_, setAiChatOpen] = aiChatOpen;
   return (
-    <div class={styles.chatInterface}>
+    <div class={styles.panelInner}>
       {/* Header */}
-      <div class={styles.header}>
-        <div class={styles.headerContent}>
-          <Icon icon="AI" size="1.25rem" />
-          <Typography hierarchy="label" family="mono" weight="bold">
-            {merged.welcomeMessage}
-          </Typography>
-        </div>
-        <div class={styles.headerActions}>
+      <div class={styles.titleBar}>
+        <div class={styles.title}>Clan Agent</div>
+
+        <div class={styles.controls}>
           <Show when={merged.onClearChat && localMessages().length > 0}>
-            <Button
-              hierarchy="secondary"
-              size="xs"
-              icon="Trash"
-              ghost
+            <button
+              class={styles.control}
               onClick={merged.onClearChat}
               aria-label="Clear chat"
-              in="ChatInterface"
-            />
+            >
+              <Icon icon="Trash" size={12} />
+            </button>
           </Show>
-          <div class={styles.statusIndicator}>
-            <span
-              class={cx(styles.statusDot, {
-                [styles.active]: !merged.isLoading,
-                [styles.loading]: merged.isLoading,
-              })}
-            />
-          </div>
+          <button class={styles.control}>
+            <Icon icon="Minimize" size={12} />
+          </button>
+          <button class={styles.control} onClick={() => setAiChatOpen(false)}>
+            <Icon icon="Close" size={12} />
+          </button>
         </div>
       </div>
 
       {/* Messages Container */}
       <div
         ref={containerRef}
-        class={styles.messagesContainer}
+        class={styles.messages}
         style={{ "max-height": merged.maxHeight }}
       >
         <Show
           when={localMessages().length > 0}
           fallback={
-            <div class={styles.emptyState}>
-              <Typography hierarchy="body" family="mono" color="tertiary">
-                {"> What should your machines do?"}
-              </Typography>
-            </div>
+            <>
+              Hey W,
+              <br /> is there anything I can help you with?
+            </>
           }
         >
           <For each={localMessages()}>
             {(message) => (
               <div
-                class={cx(styles.message, {
-                  [styles.userMessage]: message.role === "user",
-                  [styles.assistantMessage]: message.role === "assistant",
-                })}
+                class={
+                  message.role == "assistant"
+                    ? styles.assistantMessage
+                    : styles.userMessage
+                }
               >
-                <div class={styles.messageHeader}>
-                  <Typography
-                    hierarchy="label"
-                    size="xs"
-                    family="mono"
-                    weight="bold"
-                    color={message.role === "user" ? "primary" : "secondary"}
-                  >
-                    {message.role === "user"
-                      ? "> USER"
-                      : message.status
-                        ? `$ ASSISTANT (${message.status})`
-                        : "$ ASSISTANT"}
-                  </Typography>
-                  <Show when={message.timestamp}>
-                    <Typography
-                      hierarchy="label"
-                      size="xs"
-                      family="mono"
-                      color="quaternary"
-                    >
-                      {formatTimestamp(message.timestamp)}
-                    </Typography>
-                  </Show>
-                </div>
-                <div class={styles.messageContent}>
-                  <Typography hierarchy="body" size="s" family="mono">
-                    {message.content}
-                  </Typography>
-                </div>
+                {message.content}
               </div>
             )}
           </For>
@@ -327,18 +200,7 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
 
         {/* Loading indicator */}
         <Show when={merged.isLoading}>
-          <div class={cx(styles.message, styles.assistantMessage)}>
-            <div class={styles.messageHeader}>
-              <Typography
-                hierarchy="label"
-                size="xs"
-                family="mono"
-                weight="bold"
-                color="secondary"
-              >
-                $ ASSISTANT
-              </Typography>
-            </div>
+          <div class={cx(styles.assistantMessage)}>
             <div class={styles.messageContent}>
               <div class={styles.loadingIndicator}>
                 <Typography hierarchy="body" size="s" family="mono">
@@ -407,64 +269,157 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
       </div>
 
       {/* Input Area */}
-      <div class={styles.inputArea}>
-        <div class={styles.inputWrapper}>
-          <div class={styles.inputPrompt}>
-            <Typography hierarchy="label" size="s" family="mono" weight="bold">
-              {">"}
-            </Typography>
-          </div>
-          <div class={styles.textareaWrapper}>
-            <TextArea
-              ref={(el: HTMLElement) => {
-                // TextArea wraps the textarea in a TextField div, so we query for it
-                textareaRef = el.querySelector("textarea") || undefined;
-              }}
-              value={inputValue()}
-              onChange={(value) => {
-                if (typeof value === "string") {
-                  setInputValue(value);
-                }
-              }}
-              input={{
-                placeholder: merged.placeholder,
-                onKeyDown: handleKeyDown,
-                onKeyUp: updateCursorPosition,
-                onClick: updateCursorPosition,
-                onInput: updateCursorPosition,
-                onFocus: handleFocus,
-                onBlur: handleBlur,
-              }}
-              autoResize
-              minRows={1}
-              maxRows={5}
-              ghost
-              size="s"
-            />
-            {/* Block cursor */}
-            <Show when={isFocused()}>
-              <div
-                class={styles.blockCursor}
-                style={{
-                  left: `${cursorOffset().left}px`,
-                  top: `${cursorOffset().top}px`,
-                }}
-              />
-            </Show>
-          </div>
-          <div class={styles.sendButtonWrapper}>
-            <span class={styles.keyHint}>Enter ↵</span>
-            <Button
-              hierarchy="primary"
-              size="xs"
-              icon="ArrowRight"
-              onClick={handleSend}
-              disabled={!inputValue().trim() || merged.isLoading}
-              in="ChatInterface"
-            />
-          </div>
-        </div>
-      </div>
+      <form class={styles.inputBar} on:submit={handleSend}>
+        {/* <div class={styles.textareaContainer}> */}
+        <textarea
+          ref={(el) => {
+            textAreaRef = el;
+          }}
+          class={styles.inputBarInput}
+          value={inputValue()}
+          onInput={handleInput}
+          placeholder={merged.placeholder}
+          onKeyDown={handleKeyDown}
+          rows={1}
+        />
+        <button
+          type="submit"
+          class={styles.inputBarSubmit}
+          disabled={!inputValue().trim() || merged.isLoading}
+        >
+          <Icon icon="ArrowTop" size="10" inverted />
+        </button>
+      </form>
     </div>
   );
+};
+
+const styles = {
+  panelInner: css`
+    background: #fff;
+    height: 400px;
+    border-radius: 8px;
+    border: 1px solid #fff;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  `,
+  titleBar: css`
+    background: rgba(255, 255, 255, 0.85);
+    z-index: 10;
+    backdrop-filter: blur(1.5px);
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-left: 12px;
+    padding-right: 6px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    overflow: hidden;
+    border-bottom: 1px solid #e7f2f4;
+    border-image: linear-gradient(
+        to right,
+        #ffffff00,
+        #e7f2f4 15%,
+        #e7f2f4 85%,
+        #ffffff00
+      )
+      0 0 1 0;
+  `,
+  title: css`
+    font-family: "Geist Mono", monospace;
+    font-size: 12px;
+    font-weight: 500;
+  `,
+  controls: css`
+    display: flex;
+    gap: 8px;
+    background: #fff;
+    border-radius: 999em;
+    padding: 4px 6px;
+    box-shadow: 0 7px 29px rgba(100, 100, 111, 0.3);
+  `,
+  control: css`
+    padding: 4px 3px;
+  `,
+  messages: css`
+    padding: 45px 10px 0 10px;
+    overflow: auto;
+    flex: 1;
+    font-size: 1rem;
+    font-family: "Geist", serif;
+    display: flex;
+    gap: 10px;
+    flex-direction: column;
+  `,
+  assistantMessage: css`
+    white-space: pre-wrap;
+    word-wrap: break-word;
+
+    padding: 12px 16px;
+    max-width: 90%;
+  `,
+  userMessage: css`
+    white-space: pre-wrap;
+    word-wrap: break-word;
+
+    padding-left: 16px;
+    align-self: flex-end;
+    max-width: 80%;
+    background: #e7f2f4;
+    margin-right: 6px;
+    border-radius: 10px;
+    padding: 8px 16px;
+  `,
+
+  inputBar: css`
+    border-radius: 20px;
+    border: 1px solid rgba(175, 198, 202, 0.33);
+    box-shadow: 0 2px 8px 0 rgba(99, 99, 99, 0.08);
+    margin: 10px 10px 18px;
+    display: flex;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    padding-left: 18px;
+    padding-right: 7px;
+    overflow: hidden;
+    align-items: center;
+    gap: 10px;
+  `,
+
+  inputBarInput: css`
+    flex: 1;
+    outline: 0;
+    font-size: 1rem;
+    font-family: "Geist", serif;
+    min-height: 26px;
+    max-height: 75px;
+    overflow-y: auto;
+    resize: none;
+    background: transparent;
+  `,
+
+  inputBarSubmit: css`
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 30px;
+    width: 18px;
+    height: 18px;
+    color: #fff;
+    background: linear-gradient(
+      180deg,
+      var(--clr-bg-inv-1, #4b6767) 0%,
+      var(--clr-bg-inv-4, #203637) 100%
+    );
+
+    &:disabled {
+      background: #a1b3b5;
+    }
+  `,
 };

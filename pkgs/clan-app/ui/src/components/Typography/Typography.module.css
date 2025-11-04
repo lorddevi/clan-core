@@ -41,29 +41,28 @@
   }
 
   &.label {
+    font-size: 1rem;
+    line-height: normal;
+    letter-spacing: normal;
+
     &.family-mono {
       font-family: "Geist Mono", monospace;
-
-      font-size: 1rem;
+    }
+    &.size-s {
+      font-size: 0.875rem;
       line-height: normal;
       letter-spacing: normal;
+    }
 
-      &.size-s {
-        font-size: 0.875rem;
-        line-height: normal;
-        letter-spacing: normal;
-      }
-
-      &.size-xs {
-        font-size: 0.8125rem;
-        line-height: normal;
-        letter-spacing: normal;
-      }
-      &.size-xxs {
-        font-size: 0.75rem;
-        line-height: 1;
-        /* letter-spacing: 0.008125rem; */
-      }
+    &.size-xs {
+      font-size: 0.8125rem;
+      line-height: normal;
+      letter-spacing: normal;
+    }
+    &.size-xxs {
+      font-size: 0.75rem;
+      line-height: 1;
+      /* letter-spacing: 0.008125rem; */
     }
   }
 

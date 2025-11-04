@@ -52,6 +52,7 @@
   @apply flex flex-col;
   @apply py-3 px-1.5 bg-inv-4 rounded-md mb-4;
 
+  min-height: 2rem;
   max-height: calc(100% - 24px);
   overflow-y: auto;
   scrollbar-width: none;

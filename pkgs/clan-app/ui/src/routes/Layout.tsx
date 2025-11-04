@@ -22,10 +22,17 @@ export const Layout: Component<RouteSectionProps> = (props) => {
     }),
   );
 
+  createEffect(
+    on(isChatOpen, (open) => {
+      console.debug("AI Chat Open state changed:", open);
+    }),
+  );
   return (
     <div class="size-full h-screen">
       {props.children}
-      <ChatWindow welcomeMessage="Clan Assistant" placeholder="" />
+      <Show when={isChatOpen()}>
+        <ChatWindow placeholder="" />
+      </Show>
       {/* Only render ChatWindow when NOT on a service page */}
       {/* <Show when={!props.location.pathname.includes("/services/")}></Show> */}
     </div>
