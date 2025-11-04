@@ -160,7 +160,7 @@ const styles = {
     overflow: auto;
     flex: 1;
     font-size: 14px;
-    font-family: "Exposure", serif;
+    font-family: "Geist", serif;
     display: flex;
     flex-direction: column;
   `,
@@ -193,7 +193,7 @@ const styles = {
     outline: 0;
     padding: 0;
     font-size: 14px;
-    font-family: "Exposure", serif;
+    font-family: "Geist", serif;
     height: 26px;
   `,
   inputBarSubmit: css`
