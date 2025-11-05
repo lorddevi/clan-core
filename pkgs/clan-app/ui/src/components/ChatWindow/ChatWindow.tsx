@@ -1,4 +1,4 @@
-import { createSignal, createEffect, Show, onCleanup, untrack } from "solid-js";
+import { createSignal, createEffect, onCleanup, untrack } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import {
   ChatInterface,

@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
-import clan_lib.llm.llm_types
 import pytest
 
+import clan_lib.llm.llm_types
 from clan_lib.flake.flake import Flake
 from clan_lib.llm.llm_types import ModelConfig
 from clan_lib.llm.orchestrator import get_llm_turn

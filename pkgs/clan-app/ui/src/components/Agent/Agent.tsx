@@ -1,7 +1,6 @@
 import { css } from "@linaria/core";
 import Icon from "../Icon/Icon";
 import { createSignal, For } from "solid-js";
-import * as api from "@/src/api";
 
 interface Message {
   role: "user" | "assistant";

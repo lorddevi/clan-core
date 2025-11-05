@@ -11,6 +11,7 @@ import { SidebarProps } from "./Sidebar";
 import { Button } from "../Button/Button";
 import { useClanContext } from "@/src/routes/Clan/Clan";
 import { Instance } from "@/src/workflows/Service/models";
+import { replayDemoSetup, resetDemoClan } from "@/src/api/demo";
 
 interface MachineProps {
   clanURI: string;
@@ -254,11 +255,23 @@ export const SidebarBody = (props: SidebarProps) => {
   const sectionLabels = (props.staticSections || []).map(
     (section) => section.title,
   );
+  const ctx = useClanContext();
 
   // controls which sections are open by default
   // we want them all to be open by default
   const defaultAccordionValues = ["machines", "services", ...sectionLabels];
 
+  const handleReset = async () => {
+    await resetDemoClan({ clanUri: ctx.clanURI });
+    await ctx.machinesQuery.refetch();
+    await ctx.serviceInstancesQuery.refetch();
+  };
+  const handleDemo = async () => {
+    await replayDemoSetup({ clanUri: ctx.clanURI });
+
+    await ctx.machinesQuery.refetch();
+    await ctx.serviceInstancesQuery.refetch();
+  };
   return (
     <div class={styles.sidebarBody}>
       <Accordion
@@ -315,6 +328,29 @@ export const SidebarBody = (props: SidebarProps) => {
             </Accordion.Item>
           )}
         </For>
+
+        <div class="mt-auto flex w-full justify-center">
+          <Button
+            hierarchy="primary"
+            ghost
+            size="xs"
+            icon="Attention"
+            on:click={handleDemo}
+          >
+            Replay demo
+          </Button>
+        </div>
+        <div class="flex w-full justify-center">
+          <Button
+            hierarchy="primary"
+            ghost
+            size="xs"
+            icon="Reload"
+            on:click={handleReset}
+          >
+            Reset W's Clan
+          </Button>
+        </div>
       </Accordion>
     </div>
   );

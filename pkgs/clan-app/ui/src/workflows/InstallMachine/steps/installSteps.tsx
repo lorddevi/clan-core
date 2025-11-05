@@ -18,7 +18,7 @@ import {
 } from "../InstallMachine";
 import { TextInput } from "@/src/components/Form/TextInput";
 import { Alert, AlertProps } from "@/src/components/Alert/Alert";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { Divider } from "@/src/components/Divider/Divider";
 import { Orienter } from "@/src/components/Form/Orienter";
 import { Button } from "@/src/components/Button/Button";
@@ -739,6 +739,10 @@ const InstallSummary = () => {
     const abortController = new AbortController();
     set("install", "progress", abortController);
 
+    set("install", (s) => ({
+      ...s,
+      prepareStep: "install",
+    }));
     try {
       await api.clan.installMachine({
         clan: clanUri,
@@ -760,10 +764,6 @@ const InstallSummary = () => {
       }
       // TODO: show other errors
     }
-    set("install", (s) => ({
-      ...s,
-      prepareStep: "install",
-    }));
 
     stepSignal.setActiveStep("install:done");
   };
