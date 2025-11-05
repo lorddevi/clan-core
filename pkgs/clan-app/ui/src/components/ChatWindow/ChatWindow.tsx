@@ -286,15 +286,7 @@ export const ChatWindow = (props: ChatWindowProps) => {
   return (
     <>
       {/* Sliding Chat Window */}
-      <div
-        class={styles.container}
-        // We dont use classList
-        // classList={{
-        //   [styles.open]: isOpen(),
-        //   [styles.closed]: !isOpen(),
-        //   [styles.fadingOut]: isFadingOut(),
-        // }}
-      >
+      <div class={styles.container}>
         <div class={styles.panel}>
           <ChatInterface
             messages={messages()}
