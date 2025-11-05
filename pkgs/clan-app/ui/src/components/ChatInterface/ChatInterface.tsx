@@ -4,16 +4,15 @@ import {
   For,
   Show,
   mergeProps,
-  onCleanup,
   createResource,
 } from "solid-js";
 import cx from "classnames";
-import { Typography } from "@/src/components/Typography/Typography";
 import Icon from "@/src/components/Icon/Icon";
 import { SessionState, ProposedInstance } from "@/src/api/llm";
 import { css } from "@linaria/core";
 import { aiChatOpen } from "@/src/routes/Layout";
 import { renderMarkdownToHtml } from "../Markdown/render";
+import { Alert } from "../Alert/Alert";
 
 // Re-export types for convenience
 export type { SessionState, ProposedInstance } from "@/src/api/llm";
@@ -176,15 +175,12 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
         class={styles.messages}
         style={{ "max-height": merged.maxHeight }}
       >
-        <Show
-          when={localMessages().length > 0}
-          fallback={
-            <>
-              Hey W,
-              <br /> is there anything I can help you with?
-            </>
-          }
-        >
+        <div class={styles.assistantMessage}>
+          Hey W 👋,
+          <br />
+          is there anything I can help you with?
+        </div>
+        <Show when={localMessages().length > 0} fallback={null}>
           <For each={localMessages()}>
             {(message) => {
               const [html] = createResource(
@@ -214,40 +210,26 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
         {/* Loading indicator */}
         <Show when={merged.isLoading}>
           <div class={cx(styles.assistantMessage)}>
-            <div class={styles.messageContent}>
-              <div class={styles.loadingIndicator}>
-                <Typography hierarchy="body" size="s" family="mono">
-                  {merged.loadingMessage}
-                </Typography>
-                <span class={styles.loadingDots}>
-                  <span>.</span>
-                  <span>.</span>
-                  <span>.</span>
-                </span>
-              </div>
+            <div class={styles.loadingIndicator}>
+              {merged.loadingMessage}
+              <span class={styles.loadingDots}>
+                <span>.</span>
+                <span>.</span>
+                <span>.</span>
+              </span>
             </div>
           </div>
         </Show>
 
         {/* Error display */}
         <Show when={merged.error}>
-          <div class={styles.errorContainer}>
-            <div class={styles.errorBox}>
-              <Icon icon="Attention" size="1rem" />
-              <div class={styles.errorContent}>
-                <Typography
-                  hierarchy="label"
-                  size="xs"
-                  family="mono"
-                  weight="bold"
-                >
-                  ERROR
-                </Typography>
-                <Typography hierarchy="body" size="s" family="mono">
-                  {merged.error}
-                </Typography>
-              </div>
-            </div>
+          <div class={styles.assistantMessage}>
+            <Alert
+              icon="Attention"
+              type="error"
+              title="Error"
+              description={merged.error || "An unknown error occurred."}
+            />
           </div>
         </Show>
 
@@ -256,22 +238,13 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
           when={merged.proposedInstances && merged.proposedInstances.length > 0}
         >
           <div class={styles.proposedInstances}>
-            <Typography
-              hierarchy="label"
-              size="xs"
-              family="mono"
-              weight="bold"
-              color="secondary"
-            >
-              Proposed Services:
-            </Typography>
+            <span>Proposed Services</span>
             <For each={merged.proposedInstances}>
               {(instance) => (
-                <div class={styles.instanceChip}>
-                  <Typography hierarchy="label" size="xs" family="mono">
-                    {instance.module.name}
-                  </Typography>
-                </div>
+                <span class={styles.instanceChip}>
+                  <Icon icon="Code" />
+                  {instance.module.name}
+                </span>
               )}
             </For>
           </div>
@@ -311,6 +284,60 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
 };
 
 const styles = {
+  instanceChip: css`
+    display: flex;
+    flex-direction: row;
+    width: fit-content;
+    padding: 4px 12px;
+    gap: 4px;
+    align-items: center;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+  `,
+  proposedInstances: css`
+    display: flex;
+    gap: 8px;
+    flex-direction: column;
+    margin-top: 12px;
+    margin-bottom: 12px;
+    padding: 12px;
+    box-shadow: 0 7px 29px rgba(100, 100, 111, 0.1);
+    border-radius: 1px;
+  `,
+  loadingIndicator: css`
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "Geist Mono", serif;
+    font-size: 14px;
+  `,
+
+  loadingDots: css`
+    span {
+      animation: loadingDot 1.4s infinite;
+    }
+    span:nth-child(1) {
+      animation-delay: 0s;
+    }
+    span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes loadingDot {
+      0%,
+      60%,
+      100% {
+        opacity: 0.3;
+      }
+      30% {
+        opacity: 1;
+      }
+    }
+  `,
+
   panelInner: css`
     background: #fff;
     height: 400px;

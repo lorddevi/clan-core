@@ -335,7 +335,7 @@ const styles = {
     z-index: 9;
   `,
   container: css`
-    z-index: 10;
+    z-index: 20;
     position: fixed;
     left: 17rem;
     right: 1rem;
