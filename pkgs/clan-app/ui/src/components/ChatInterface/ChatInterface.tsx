@@ -3,12 +3,12 @@ import {
   createEffect,
   For,
   Show,
-  mergeProps,
   createResource,
+  on,
 } from "solid-js";
 import cx from "classnames";
 import Icon from "@/src/components/Icon/Icon";
-import { SessionState, ProposedInstance } from "@/src/api/llm";
+import { ProposedInstance } from "@/src/api/llm";
 import { css } from "@linaria/core";
 import { aiChatOpen } from "@/src/routes/Layout";
 import { renderMarkdownToHtml } from "../Markdown/render";
@@ -21,73 +21,56 @@ export type { SessionState, ProposedInstance } from "@/src/api/llm";
  * UI message format for chat interface
  */
 export interface Message {
-  role: "user" | "assistant";
+  role: "system" | "user" | "assistant";
   content: string;
   timestamp?: number;
+  mock?: boolean;
   status?: string; // Status from progress events (e.g., "analyzing", "fetching", "selecting", "reviewing")
 }
 
 export interface ChatInterfaceProps {
-  messages?: Message[];
-  onSendMessage?: (
-    message: string,
-    sessionState?: SessionState,
-  ) => void | Promise<void>;
-  onClearChat?: () => void;
+  messages: Message[];
+  onSendMessage: (message: Message) => void | Promise<void>;
+  onClearChat: () => void;
   isLoading?: boolean;
-  loadingMessage?: string;
+  loadingMessage: string;
   error?: string | null;
-  sessionState?: SessionState;
   proposedInstances?: ProposedInstance[];
-  placeholder?: string;
-  welcomeMessage?: string;
+  placeholder: string;
+  welcomeMessage: string;
   maxHeight?: string;
   autoFocus?: boolean;
 }
 
 export const ChatInterface = (props: ChatInterfaceProps) => {
-  const merged = mergeProps(
-    {
-      messages: [],
-      isLoading: false,
-      loadingMessage: "Processing",
-      error: null,
-      sessionState: {},
-      proposedInstances: [],
-      placeholder: "Type your message...",
-      maxHeight: "600px",
-      autoFocus: false,
-    },
-    props,
-  );
-
   const [inputValue, setInputValue] = createSignal("");
-  const [localMessages, setLocalMessages] = createSignal<Message[]>(
-    merged.messages,
-  );
 
   let messagesEndRef: HTMLDivElement | undefined;
-  let containerRef: HTMLDivElement | undefined;
   let textAreaRef: HTMLTextAreaElement | undefined;
 
-  // Sync external messages with local state
-  createEffect(() => {
-    setLocalMessages(merged.messages);
-  });
-
   // Auto-scroll to bottom when messages change
-  createEffect(() => {
-    if (messagesEndRef && containerRef) {
-      const messages = localMessages();
-      if (messages.length > 0) {
-        messagesEndRef.scrollIntoView({ behavior: "smooth" });
-      }
-    }
-  });
+  createEffect(
+    on(
+      () => props.messages,
+      (messages) => {
+        console.log("[ChatInterface] Request scrolling to bottom");
+        if (messagesEndRef) {
+          if (messages.length > 0) {
+            console.log("[ChatInterface] Scrolled to bottom for new message");
+            messagesEndRef.scrollIntoView({
+              behavior: "smooth",
+              block: "end",
+              inline: "nearest",
+            });
+          }
+        }
+      },
+    ),
+  );
 
-  // Auto-focus input when autoFocus is true
+  // Auto-focus input on mount when autoFocus is true
   createEffect(() => {
-    if (merged.autoFocus && textAreaRef) {
+    if (props.autoFocus && textAreaRef) {
       textAreaRef.focus();
     }
   });
@@ -96,22 +79,15 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
     e?.preventDefault();
 
     const message = inputValue().trim();
-    if (!message || merged.isLoading) return;
-
-    // Optimistically add user message
-    const userMessage: Message = {
-      role: "user",
-      content: message,
-      timestamp: Date.now(),
-    };
+    if (!message || props.isLoading) return;
 
     // Optimistically update local UI state
-    setLocalMessages([...localMessages(), userMessage]);
+    // ([...localMessages(), userMessage]);
     setInputValue("");
 
     // Call the callback if provided (parent manages its own state)
-    if (merged.onSendMessage) {
-      await merged.onSendMessage(message, merged.sessionState);
+    if (props.onSendMessage) {
+      await props.onSendMessage({ content: message, role: "user" });
     }
   };
 
@@ -151,10 +127,10 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
         <div class={styles.title}>Clan Agent</div>
 
         <div class={styles.controls}>
-          <Show when={merged.onClearChat && localMessages().length > 0}>
+          <Show when={props.messages.length > 0}>
             <button
               class={styles.control}
-              onClick={merged.onClearChat}
+              onClick={props.onClearChat}
               aria-label="Clear chat"
             >
               <Icon icon="Trash" size={12} />
@@ -170,18 +146,14 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
       </div>
 
       {/* Messages Container */}
-      <div
-        ref={containerRef}
-        class={styles.messages}
-        style={{ "max-height": merged.maxHeight }}
-      >
+      <div class={styles.messages} style={{ "max-height": props.maxHeight }}>
         <div class={styles.assistantMessage}>
           Hey W 👋,
           <br />
           is there anything I can help you with?
         </div>
-        <Show when={localMessages().length > 0} fallback={null}>
-          <For each={localMessages()}>
+        <Show when={props.messages.length > 0} fallback={null}>
+          <For each={props.messages}>
             {(message) => {
               const [html] = createResource(
                 () => message.content,
@@ -208,10 +180,10 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
         </Show>
 
         {/* Loading indicator */}
-        <Show when={merged.isLoading}>
+        <Show when={props.isLoading}>
           <div class={cx(styles.assistantMessage)}>
             <div class={styles.loadingIndicator}>
-              {merged.loadingMessage}
+              {props.loadingMessage}
               <span class={styles.loadingDots}>
                 <span>.</span>
                 <span>.</span>
@@ -222,24 +194,24 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
         </Show>
 
         {/* Error display */}
-        <Show when={merged.error}>
+        <Show when={props.error}>
           <div class={styles.assistantMessage}>
             <Alert
               icon="Attention"
               type="error"
               title="Error"
-              description={merged.error || "An unknown error occurred."}
+              description={props.error || "An unknown error occurred."}
             />
           </div>
         </Show>
 
         {/* Proposed instances display */}
         <Show
-          when={merged.proposedInstances && merged.proposedInstances.length > 0}
+          when={props.proposedInstances && props.proposedInstances.length > 0}
         >
           <div class={styles.proposedInstances}>
             <span>Proposed Services</span>
-            <For each={merged.proposedInstances}>
+            <For each={props.proposedInstances}>
               {(instance) => (
                 <span class={styles.instanceChip}>
                   <Icon icon="Code" />
@@ -264,17 +236,17 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
           class={styles.inputBarInput}
           value={inputValue()}
           onInput={handleInput}
-          placeholder={merged.placeholder}
+          placeholder={props.placeholder}
           onKeyDown={handleKeyDown}
           rows={1}
         />
-        <button type="button">
+        <button type="button" class={styles.inputBarAction}>
           <Icon icon="Voice" size="16" />
         </button>
         <button
           type="submit"
-          class={styles.inputBarSubmit}
-          disabled={!inputValue().trim() || merged.isLoading}
+          class={cx(styles.inputBarSubmit, styles.inputBarAction)}
+          disabled={!inputValue().trim() || props.isLoading}
         >
           <Icon icon="ArrowTop" size="12" inverted />
         </button>
@@ -284,6 +256,11 @@ export const ChatInterface = (props: ChatInterfaceProps) => {
 };
 
 const styles = {
+  inputBarAction: css`
+    margin-top: auto;
+    margin-bottom: 5px;
+  `,
+
   instanceChip: css`
     display: flex;
     flex-direction: row;

@@ -22,19 +22,12 @@ export const Layout: Component<RouteSectionProps> = (props) => {
     }),
   );
 
-  createEffect(
-    on(isChatOpen, (open) => {
-      console.debug("AI Chat Open state changed:", open);
-    }),
-  );
   return (
     <div class="size-full h-screen">
       {props.children}
       <Show when={isChatOpen()}>
-        <ChatWindow placeholder="" />
+        <ChatWindow />
       </Show>
-      {/* Only render ChatWindow when NOT on a service page */}
-      {/* <Show when={!props.location.pathname.includes("/services/")}></Show> */}
     </div>
   );
 };
