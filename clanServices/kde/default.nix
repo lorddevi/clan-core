@@ -18,6 +18,7 @@
             services = {
               displayManager.sddm.enable = true;
               displayManager.sddm.wayland.enable = true;
+              displayManager.defaultSession = "plasma";
               displayManager.autoLogin = {
                 enable = true;
                 user = config.clan.core.settings.machine.name;
