@@ -11,7 +11,8 @@ import { SidebarProps } from "./Sidebar";
 import { Button } from "../Button/Button";
 import { useClanContext } from "@/src/routes/Clan/Clan";
 import { Instance } from "@/src/workflows/Service/models";
-import { replayDemoSetup, resetDemoClan } from "@/src/api/demo";
+import { resetDemoClan } from "@/src/api/demo";
+import { produce } from "solid-js/store";
 
 interface MachineProps {
   clanURI: string;
@@ -265,6 +266,15 @@ export const SidebarBody = (props: SidebarProps) => {
     await resetDemoClan({ clanUri: ctx.clanURI });
     await ctx.machinesQuery.refetch();
     await ctx.serviceInstancesQuery.refetch();
+    // Clear mocked machine state (mstate)
+    ctx.setmStore(
+      produce((s) => {
+        for (const key of Object.keys(s)) {
+          Reflect.deleteProperty(s, key);
+        }
+        return s;
+      }),
+    );
   };
   return (
     <div class={styles.sidebarBody}>
