@@ -8,12 +8,23 @@
 
   roles.default = {
     description = "KDE/Plasma (wayland): Full-featured desktop environment with modern Qt-based interface";
-    perInstance.nixosModule = {
-      services = {
-        displayManager.sddm.enable = true;
-        displayManager.sddm.wayland.enable = true;
-        desktopManager.plasma6.enable = true;
+
+    perInstance =
+      { ... }:
+      {
+        nixosModule =
+          { config, ... }:
+          {
+            services = {
+              displayManager.sddm.enable = true;
+              displayManager.sddm.wayland.enable = true;
+              displayManager.autoLogin = {
+                enable = true;
+                user = config.clan.core.settings.machine.name;
+              };
+              desktopManager.plasma6.enable = true;
+            };
+          };
       };
-    };
   };
 }
