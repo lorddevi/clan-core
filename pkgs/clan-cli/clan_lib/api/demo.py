@@ -38,7 +38,8 @@ def set_clan_demo(flake: Flake) -> None:
                             "Unknown",
                             {
                                 "allowedKeys": {
-                                    "wendell": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHuBIhNEnpDa9aTteV+RpxvUUrfE7rEYDnQzsNGW7VTJ root@Wendell"
+                                    "wendell": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHuBIhNEnpDa9aTteV+RpxvUUrfE7rEYDnQzsNGW7VTJ root@Wendell",
+                                    "hsjobeki": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGLuev3+8kF+pd1YnCRR7Kw9i9DswOMvGhvdQq6dEIJF johannes@hsjobeki"
                                 }
                             },
                         ),
