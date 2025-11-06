@@ -20,6 +20,8 @@ import * as api from "@/src/api";
 import { useClanURI } from "@/src/hooks/clan";
 import { AlertProps } from "@/src/components/Alert/Alert";
 import usbLogo from "@/logos/usb-stick-min.png?url";
+import { useClanContext } from "@/src/routes/Clan/Clan";
+import { produce } from "solid-js/store";
 
 // TODO: Deduplicate
 interface UpdateStepperProps {
@@ -34,6 +36,7 @@ const UpdateStepper = (props: UpdateStepperProps) => {
 
   const clanURI = useClanURI();
 
+  const ctx = useClanContext();
   const handleUpdate = async () => {
     console.log("Starting update for", store.install.machineName);
 
@@ -57,6 +60,11 @@ const UpdateStepper = (props: UpdateStepperProps) => {
         password: store.install.password,
         signal: abortController.signal,
       });
+      ctx.setmStore(
+        produce((s) => {
+          Reflect.deleteProperty(s, store.install.machineName);
+        }),
+      );
     } catch (err) {
       if (abortController.signal.aborted) {
         return;

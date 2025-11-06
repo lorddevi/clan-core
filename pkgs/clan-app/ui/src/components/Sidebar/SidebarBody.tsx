@@ -18,12 +18,18 @@ interface MachineProps {
   name: string;
   serviceCount: number;
 }
-
 const MachineRoute = (props: MachineProps) => {
   const statusQuery = useMachineStateQuery(props.clanURI, props.machineID);
 
-  const status = () =>
-    statusQuery.isSuccess ? statusQuery.data.status : undefined;
+  const cxt = useClanContext();
+
+  const status = () => {
+    const mockState = cxt.mstate[props.machineID];
+    if (mockState) {
+      return mockState.state;
+    }
+    return statusQuery.isSuccess ? statusQuery.data.status : undefined;
+  };
 
   return (
     <A href={buildMachinePath(props.clanURI, props.machineID)}>

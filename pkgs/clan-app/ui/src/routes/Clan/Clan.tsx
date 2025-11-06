@@ -28,7 +28,7 @@ import {
   useServiceInstancesQuery,
 } from "@/src/hooks/queries";
 import { clanURIs, setStore, store } from "@/src/stores/clan";
-import { produce } from "solid-js/store";
+import { createStore, produce } from "solid-js/store";
 import { Splash } from "@/src/scene/splash";
 import cx from "classnames";
 import styles from "./Clan.module.css";
@@ -38,9 +38,16 @@ import { ListClansModal } from "@/src/modals/ListClansModal/ListClansModal";
 
 import { AddMachine } from "@/src/workflows/AddMachine/AddMachine";
 import { SelectService } from "@/src/workflows/Service/SelectServiceFlyout";
-import Agent from "@/src/components/Agent/Agent";
+import { makePersisted } from "@solid-primitives/storage";
 
 type WorldMode = "default" | "select" | "service" | "create" | "move";
+
+type MachineState = Record<
+  string,
+  {
+    state: "out_of_sync";
+  }
+>;
 
 function createClanContext(
   clanURI: string,
@@ -52,6 +59,11 @@ function createClanContext(
   const [worldMode, setWorldMode] = createSignal<WorldMode>("select");
   const [showAddMachine, setShowAddMachine] = createSignal(false);
 
+  const [mstate, setmStore] = makePersisted(createStore<MachineState>({}), {
+    name: `${clanURI}-mock-state`,
+    storage: localStorage,
+  });
+
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -59,6 +71,10 @@ function createClanContext(
   const allQueries = [machinesQuery, ...allClansQueries, serviceInstancesQuery];
 
   return {
+    // Remove these
+    mstate,
+    setmStore,
+    // Mocking
     clanURI,
     machinesQuery,
     activeClanQuery,

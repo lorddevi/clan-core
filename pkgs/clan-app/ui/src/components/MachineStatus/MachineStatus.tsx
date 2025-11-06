@@ -1,7 +1,7 @@
 import styles from "./MachineStatus.module.css";
 import { Badge } from "@kobalte/core/badge";
 import cx from "classnames";
-import { Match, Show, Switch } from "solid-js";
+import { Match, Switch } from "solid-js";
 import Icon from "../Icon/Icon";
 import { Typography } from "@/src/components/Typography/Typography";
 import { MachineStatus as MachineStatusModel } from "@/src/hooks/queries";
@@ -46,12 +46,14 @@ export const MachineStatus = (props: MachineStatusProps) => {
               {statusText()}
             </Typography>
           )}
-          <Show
-            when={props.status != "not_installed"}
-            fallback={<Icon icon="Offline" inverted={true} />}
-          >
-            <div class={styles.indicator} />
-          </Show>
+          <Switch fallback={<Icon icon="Offline" inverted={true} />}>
+            <Match when={props.status == "out_of_sync"}>
+              <Icon icon="WarningFilled" class="text-yellow-400"></Icon>
+            </Match>
+            <Match when={props.status != "not_installed"}>
+              <div class={styles.indicator} />
+            </Match>
+          </Switch>
         </Badge>
       </Match>
     </Switch>

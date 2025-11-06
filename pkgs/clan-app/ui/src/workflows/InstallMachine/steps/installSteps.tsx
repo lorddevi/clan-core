@@ -38,6 +38,8 @@ import { ProcessMessage, useNotifyOrigin } from "@/src/hooks/notify";
 import { Loader } from "@/src/components/Loader/Loader";
 import { Button as KButton } from "@kobalte/core/button";
 import usbLogo from "@/logos/usb-stick-min.png?url";
+import { produce } from "solid-js/store";
+import { useClanContext } from "@/src/routes/Clan/Clan";
 
 const InstallHeader = (props: { machineName: string }) => {
   return (
@@ -666,6 +668,8 @@ const InstallSummary = () => {
   const client = useApiClient();
 
   const clanUri = useClanURI();
+
+  const ctx = useClanContext();
   const handleInstall = async () => {
     // Here you would typically trigger the installation process
     console.log("Installation started");
@@ -744,6 +748,11 @@ const InstallSummary = () => {
         password: store.install.password,
         signal: abortController.signal,
       });
+      ctx.setmStore(
+        produce((s) => {
+          Reflect.deleteProperty(s, store.install.machineName);
+        }),
+      );
     } catch (err) {
       console.error("Error during installation:", err);
       if (abortController.signal.aborted) {

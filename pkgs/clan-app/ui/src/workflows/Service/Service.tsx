@@ -46,6 +46,8 @@ import {
 } from "./models";
 import { TagSelect } from "@/src/components/Search/TagSelect";
 import { Tag } from "@/src/components/Tag/Tag";
+import { useClanContext } from "@/src/routes/Clan/Clan";
+import { CubeTexture } from "three";
 
 const useOptions = (tagsQuery: TagsQuery, machinesQuery: MachinesQuery) =>
   createMemo<TagType[]>(() => {
@@ -161,6 +163,8 @@ const ConfigureService = () => {
 
   const options = useOptions(tagsQuery, machinesQuery);
 
+  const ctx = useClanContext();
+
   const handleSubmit = (values: RolesForm) => {
     const roles: Record<string, RoleType> = Object.fromEntries(
       Object.entries(store.roles).map(([key, value]) => [
@@ -189,6 +193,18 @@ const ConfigureService = () => {
       },
       store.action,
     );
+
+    ctx.setmStore(() => {
+      // Collect all machinees that are part of roles
+      // and set them to out_of_sync
+      const updated = { ...ctx.mstate };
+      Object.values(roles).forEach((role) => {
+        Object.keys(role.machines).forEach((machine) => {
+          updated[machine] = { state: "out_of_sync" };
+        });
+      });
+      return updated;
+    });
   };
 
   return (
