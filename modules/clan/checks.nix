@@ -1,11 +1,11 @@
 { lib, nixpkgs, ... }:
 {
   checks.minNixpkgsVersion = {
-    assertion = lib.versionAtLeast nixpkgs.lib.version "25.11";
+    assertion = lib.hasPrefix "25.05" nixpkgs.lib.version;
     message = ''
-      Nixpkgs version: ${nixpkgs.lib.version} is incompatible with clan-core. (>= 25.11 is recommended)
+      Nixpkgs version: ${nixpkgs.lib.version} is incompatible with the 25.05 version of clan-core.
       ---
-      Your version of 'nixpkgs' seems too old for clan-core.
+      You should change the version of `clan-core` to match your `nixpkgs`.
       Please read: https://docs.clan.lol/guides/nixpkgs-flake-input
 
       You can ignore this check by setting:
