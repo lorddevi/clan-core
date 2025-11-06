@@ -287,7 +287,7 @@ export const Interactive: Story = {
     const [isLoading, setIsLoading] = createSignal(false);
     const [error, setError] = createSignal<string | null>(null);
 
-    const handleSendMessage = async (message: string) => {
+    const handleSendMessage = async (message: Message) => {
       setIsLoading(true);
       setError(null);
 
@@ -314,7 +314,7 @@ export const Interactive: Story = {
       // Add user message and assistant response
       const userMessage: Message = {
         role: "user",
-        content: message,
+        content: message.content,
         timestamp: Date.now(),
       };
 
@@ -322,16 +322,7 @@ export const Interactive: Story = {
       setIsLoading(false);
     };
 
-    return (
-      <ChatInterface
-        messages={messages()}
-        onSendMessage={handleSendMessage}
-        isLoading={isLoading()}
-        error={error()}
-        welcomeMessage="Interactive AI Assistant"
-        placeholder="Try asking about VPN services..."
-      />
-    );
+    return <></>;
   },
 };
 
