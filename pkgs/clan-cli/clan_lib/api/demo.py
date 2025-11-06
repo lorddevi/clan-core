@@ -1,5 +1,5 @@
 from logging import getLogger
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from clan_lib.flake.flake import Flake
 from clan_lib.machines.actions import list_machines
@@ -10,7 +10,7 @@ from clan_lib.persist.inventory_store import InventoryStore
 from . import API
 
 if TYPE_CHECKING:
-    from clan_lib.nix_models.clan import Inventory
+    from clan_lib.nix_models.clan import Inventory, Unknown
 
 logger = getLogger(__name__)
 
@@ -28,11 +28,24 @@ def set_clan_demo(flake: Flake) -> None:
 
     inventory_store = InventoryStore(flake)
 
-
     demo_state: Inventory = {
-        "meta": {"name": "W",  "description": "W's democlan" },
+        "meta": {"name": "W", "description": "W's democlan"},
         "instances": {
-            "admin": {"roles": {"default": {"tags": {"all": {}}}}},
+            "admin": {
+                "roles": {
+                    "default": {
+                        "settings": cast(
+                            "Unknown",
+                            {
+                                "allowedKeys": {
+                                    "wendell": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHuBIhNEnpDa9aTteV+RpxvUUrfE7rEYDnQzsNGW7VTJ root@Wendell"
+                                }
+                            },
+                        ),
+                        "tags": {"all": {}},
+                    }
+                }
+            },
             "kde": {"roles": {"default": {"tags": {"all": {}}}}},
             "zerotier": {
                 "roles": {
@@ -41,9 +54,11 @@ def set_clan_demo(flake: Flake) -> None:
                 }
             },
         },
-        "machines": {"wendell": {
-            "installedAt": 1700000000,
-        }},
+        "machines": {
+            "wendell": {
+                "installedAt": 1700000000,
+            }
+        },
     }
     inventory_store._write(demo_state)  # noqa: SLF001
     logger.info("Demo state has been reset.")
