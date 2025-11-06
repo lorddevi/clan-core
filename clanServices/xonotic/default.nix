@@ -6,8 +6,7 @@
     name = "clan-core/xonotic";
     description = "Free fast-paced first-person shooter with client-server multiplayer";
     categories = [
-      "Gaming"
-      "Network"
+      "Game"
     ];
     readme = builtins.readFile ./README.md;
   };
