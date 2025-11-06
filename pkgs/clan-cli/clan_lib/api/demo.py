@@ -36,7 +36,7 @@ def set_clan_demo(flake: Flake) -> None:
             "kde": {"roles": {"default": {"tags": {"all": {}}}}},
             "zerotier": {
                 "roles": {
-                    "controller": {"machines": {"all": {}}},
+                    "controller": {"machines": {"wendell": {}}},
                     "peer": {"tags": {"all": {}}},
                 }
             },
