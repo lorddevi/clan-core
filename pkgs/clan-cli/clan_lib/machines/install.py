@@ -230,15 +230,20 @@ def run_machine_install(opts: InstallOptions, target_host: Remote) -> None:
         def run_phase(phase: str) -> None:
             notification = install_steps.get(phase, Step.NIXOS_ANYWHERE)
             notify_install_step(notification)
-            run(
-                [*cmd, "--phases", phase],
-                RunOpts(
-                    log=Log.BOTH,
-                    prefix=machine.name,
-                    needs_user_terminal=True,
-                    env=environ,
-                ),
-            )
+            try:
+                run(
+                    [*cmd, "--phases", phase],
+                    RunOpts(
+                        log=Log.BOTH,
+                        prefix=machine.name,
+                        needs_user_terminal=True,
+                        env=environ,
+                    ),
+                )
+            except Exception as e:
+                print("Exception", e)
+                raise e
+
 
         if opts.phases:
             phases = [phase.strip() for phase in opts.phases.split(",")]

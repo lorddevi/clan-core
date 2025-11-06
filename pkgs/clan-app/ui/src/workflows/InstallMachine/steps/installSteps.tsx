@@ -745,6 +745,7 @@ const InstallSummary = () => {
         signal: abortController.signal,
       });
     } catch (err) {
+      console.error("Error during installation:", err);
       if (abortController.signal.aborted) {
         return;
       }

@@ -50,6 +50,12 @@ async function call<Method extends Methods>(
 
   if (res.body.status == "error") {
     const err = res.body.errors[0];
+    console.error(
+      "API Error on method:",
+      method,
+      { requestBody: body },
+      { responseBody: res.body },
+    );
     throw new Error(`${err.message}: ${err.description}`);
   }
 
