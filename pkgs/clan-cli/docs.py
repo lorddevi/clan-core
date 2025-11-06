@@ -290,9 +290,7 @@ def collect_commands() -> list[Category]:
         # 3. sort by title alphabetically
         return (c.title.split(" ")[0], c.title, weight)
 
-    result = sorted(result, key=weight_cmd_groups)
-
-    return result
+    return sorted(result, key=weight_cmd_groups)
 
 
 def build_command_reference() -> None:

@@ -28,11 +28,13 @@ class InventoryInstanceRoleMachine(TypedDict):
 
 
 
+InventoryInstanceRoleExtramodulesType = list[dict[str, Any] | str]
 InventoryInstanceRoleMachinesType = dict[str, InventoryInstanceRoleMachine]
 InventoryInstanceRoleSettingsType = Unknown
 InventoryInstanceRoleTagsType = dict[str, Any] | list[str]
 
 class InventoryInstanceRole(TypedDict):
+    extraModules: NotRequired[InventoryInstanceRoleExtramodulesType]
     machines: NotRequired[InventoryInstanceRoleMachinesType]
     settings: NotRequired[InventoryInstanceRoleSettingsType]
     tags: NotRequired[InventoryInstanceRoleTagsType]
@@ -79,13 +81,11 @@ class InventoryMachine(TypedDict):
 InventoryMetaNameType = str
 InventoryMetaDescriptionType = str | None
 InventoryMetaIconType = str | None
-InventoryMetaTldType = str
 
 class InventoryMeta(TypedDict):
     name: str
     description: NotRequired[InventoryMetaDescriptionType]
     icon: NotRequired[InventoryMetaIconType]
-    tld: NotRequired[InventoryMetaTldType]
 
 
 
