@@ -115,7 +115,7 @@ def check_machine_ssh_reachable(
     try:
         res = run(cmd, options=RunOpts(timeout=opts.timeout, check=False))
 
-        if "succeeded" in res.stderr:
+        if res.returncode == 0:
             return
 
         msg = "Connection failed: SSH server not reachable"
