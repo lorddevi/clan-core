@@ -12,6 +12,7 @@
   exports,
   config,
   lib,
+  clanLib,
   ...
 }:
 {
@@ -22,7 +23,8 @@
 
   # Generate a root CA for each instances of the ssl module.
   exports = lib.mapAttrs' (instanceName: _: {
-    "ssl/${instanceName}///".vars.generators.ssl-root-ca =
+    key = "${config.manifest.name}/${instanceName}//";
+    value.generators.ssl-root-ca =
       { config, ... }:
       {
 
@@ -54,24 +56,25 @@
       {
         instanceName,
         machine,
+        mkExports,
         ...
       }:
       {
         # Generate a host CA, which depends on (is signed by) the root CA
-        exports = {
-          "ssl/${instanceName}/default/${machine.name}/".vars.generators.ssl-host-ca =
+        exports = mkExports {
+          generators.ssl-host-ca =
             { config, ... }:
             {
 
               dependencies = {
-                ssl-root-ca = exports."ssl/${instanceName}///".vars.generators.ssl-root-ca;
+                ssl-root-ca = exports."${config.manifest.name}/${instanceName}///".generators.ssl-root-ca;
               };
 
               files.key = { };
               files.cert.secret = false;
 
               runtimeInputs = [
-                config.pkgs.pkgs.openssl
+                config.pkgs.openssl
               ];
 
               script = ''
@@ -103,7 +106,7 @@
           {
             # We trust the (public) root CA certificate on all machines with this role
             security.pki.certificateFiles = [
-              exports."ssl/${instanceName}///".vars.generators.ssl-root-ca.files.cert.path
+              exports."ssl/${instanceName}//".generators.ssl-root-ca.files.cert.path
             ];
           };
       };
