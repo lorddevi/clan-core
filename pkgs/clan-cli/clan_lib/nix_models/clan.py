@@ -78,12 +78,14 @@ class InventoryMachine(TypedDict):
 
 InventoryMetaNameType = str
 InventoryMetaDescriptionType = str | None
+InventoryMetaDomainType = str
 InventoryMetaIconType = str | None
 InventoryMetaTldType = str
 
 class InventoryMeta(TypedDict):
     name: str
     description: NotRequired[InventoryMetaDescriptionType]
+    domain: NotRequired[InventoryMetaDomainType]
     icon: NotRequired[InventoryMetaIconType]
     tld: NotRequired[InventoryMetaTldType]
 
