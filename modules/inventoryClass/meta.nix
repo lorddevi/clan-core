@@ -1,7 +1,7 @@
 # This file is imported into:
 # - clan.meta
 # - clan.inventory.meta
-{ lib, ... }:
+{ config, lib, ... }:
 let
   types = lib.types;
 
@@ -43,6 +43,36 @@ let
         clan with:
 
         <hostname>.<tld>
+      '';
+      apply = lib.warn ''
+        ###############################################################################
+        #                                                                             #
+        # `meta.tld` has been deprecated in favor of `meta.domain`.                   #
+        # `meta.tld` will be removed in the next release.                             #
+        #                                                                             #
+        ###############################################################################
+      '';
+    };
+    domain = lib.mkOption {
+      type = types.strMatching "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9]))";
+      default = config.tld;
+      example = "clan.lol";
+      description = ''
+        Domain for the clan.
+
+        It will be used to wire clan-internal services and resolve the address
+        for each machine of the clan using `<hostname>.<meta.domain>`
+
+        This can either be:
+
+        - A top level domain (TLD). Set this to a valid, but not already
+          existing TLD if you're using a mesh network between your machines.
+          This will route requests between your machines over the mesh network.
+
+        - A regular domain. Set this to a valid domain you own if you want
+          to route requests between your machines over the public internet.
+          You will have to manually setup your public DNS of that domain to
+          route `<hostname>.<meta.domain>` to each of your machines.
       '';
     };
   };
