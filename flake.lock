@@ -114,19 +114,15 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1762969242,
-        "narHash": "sha256-cG9pPcvTFIoTlQRWwssNRR6uDsbJsMuPw3JcWaD5xiI=",
-        "ref": "refs/heads/master",
-        "rev": "8915bc84e354cdcc549f61f79d645c05769ba953",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/nixos/nixpkgs"
+        "lastModified": 315532800,
+        "narHash": "sha256-5CwQ80ucRHiqVbMEEbTFnjz70/axSJ0aliyzSaFSkmY=",
+        "rev": "f6b44b2401525650256b977063dbcf830f762369",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-25.11pre891648.f6b44b240152/nixexprs.tar.xz"
       },
       "original": {
-        "rev": "8915bc84e354cdcc549f61f79d645c05769ba953",
-        "shallow": true,
-        "type": "git",
-        "url": "https://github.com/nixos/nixpkgs"
+        "type": "tarball",
+        "url": "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.xz"
       }
     },
     "root": {

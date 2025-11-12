@@ -20,6 +20,7 @@ let
         pkgs.nixos-facter
       ];
       # Disable cache.nixos.org to speed up tests
+      nix.package = pkgs.nixVersions.nix_2_30;
       nix.settings.substituters = [ ];
       nix.settings.trusted-public-keys = [ ];
       virtualisation.emptyDiskImages = [ 512 ];
