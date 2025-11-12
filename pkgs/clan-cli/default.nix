@@ -230,6 +230,8 @@ pythonRuntime.pkgs.buildPythonApplication {
               pkgs.xkcdpass
               pkgs.pass
               zerotierone
+              # needed by vars generate tests
+              (pkgs.callPackage ../../pkgs/zerotierone { includeController = true; })
               minifakeroot
               nix-select
               ../../nixosModules/clanCore/zerotier/generate.py
