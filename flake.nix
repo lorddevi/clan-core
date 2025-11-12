@@ -2,7 +2,9 @@
   description = "clan.lol base operating system";
 
   inputs = {
-    nixpkgs.url = "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.xz";
+    # nixpkgs.url = "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.xz";
+    # nixpkgs.url = "git+https://github.com/nixos/nixpkgs?rev=879ff6c96d45c1275003c4a64deafe09caf416f2&shallow=true";
+    nixpkgs.url = "git+https://github.com/nixos/nixpkgs?rev=d7f52a7a640bc54c7bb414cca603835bf8dd4b10&shallow=true";
 
     nix-darwin.url = "github:nix-darwin/nix-darwin";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
