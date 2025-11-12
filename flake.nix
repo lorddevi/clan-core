@@ -3,7 +3,7 @@
 
   inputs = {
     # nixpkgs.url = "https://nixos.org/channels/nixpkgs-unstable/nixexprs.tar.xz";
-    nixpkgs.url = "git+https://github.com/nixos/nixpkgs?rev=ea66e578f7e7c040624bcb71e643fcf77e71840f&shallow=1";
+    nixpkgs.url = "git+https://github.com/nixos/nixpkgs?rev=8915bc84e354cdcc549f61f79d645c05769ba953&shallow=1";
     # nixpkgs.url = "git+https://github.com/nixos/nixpkgs?rev=d7f52a7a640bc54c7bb414cca603835bf8dd4b10&shallow=1";
 
     nix-darwin.url = "github:nix-darwin/nix-darwin";
