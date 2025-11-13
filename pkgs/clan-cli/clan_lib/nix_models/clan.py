@@ -49,10 +49,12 @@ class InventoryInstance(TypedDict):
 
 
 InventoryMachineDeployBuildhostType = str | None
+InventoryMachineDeployForwardagentType = bool | None
 InventoryMachineDeployTargethostType = str | None
 
 class InventoryMachineDeploy(TypedDict):
     buildHost: NotRequired[InventoryMachineDeployBuildhostType]
+    forwardAgent: NotRequired[InventoryMachineDeployForwardagentType]
     targetHost: NotRequired[InventoryMachineDeployTargethostType]
 
 
