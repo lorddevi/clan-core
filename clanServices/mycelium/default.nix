@@ -30,8 +30,25 @@
       };
 
     perInstance =
-      { settings, ... }:
       {
+        settings,
+        roles,
+        lib,
+        ...
+      }:
+      {
+        exports.networking = {
+          priority = lib.mkDefault 600;
+          # TODO add user space network support to clan-cli
+          module = "clan_lib.network.mycelium";
+          peers = lib.mapAttrs (name: _machine: {
+            host.var = {
+              machine = name;
+              generator = "mycelium";
+              file = "ip";
+            };
+          }) roles.peer.machines;
+        };
         nixosModule =
           {
             config,
