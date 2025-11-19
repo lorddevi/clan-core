@@ -23,7 +23,8 @@ def upload(
     # Check the depth of the remote destination path to prevent accidental deletion
     # of important directories like /home/user when uploading a directory,
     # as the process involves `rm -rf` on the destination.
-    if local_src.is_dir():
+    # Note: We check is_symlink() first because is_dir() follows symlinks
+    if not local_src.is_symlink() and local_src.is_dir():
         # Calculate the depth (number of components after the root '/')
         # / -> depth 0
         # /a -> depth 1
@@ -59,8 +60,25 @@ def upload(
         # As first uploading the tarball and then changing the permissions can lead an attacker to
         # do a race condition attack
         with tarfile.open(str(tar_path), "w:gz") as tar:
-            if local_src.is_dir():
+            # Check is_symlink() first because is_dir() follows symlinks
+            if local_src.is_symlink():
+                # Handle symlink upload (even if it points to a directory)
+                tarinfo = tar.gettarinfo(local_src, arcname=remote_dest.name)
+                # For symlinks, just add the tarinfo without file content
+                # The symlink target is already captured in tarinfo.linkname
+                tarinfo.uname = file_user
+                tarinfo.gname = file_group
+                tar.addfile(tarinfo)
+            elif local_src.is_dir():
                 # Handle directory upload
+                # First, add the root directory itself
+                root_tarinfo = tar.gettarinfo(local_src, arcname=".")
+                root_tarinfo.mode = dir_mode
+                root_tarinfo.uname = file_user
+                root_tarinfo.gname = file_group
+                tar.addfile(root_tarinfo)
+
+                # Then walk and add all subdirectories and files
                 for root, dirs, files in local_src.walk():
                     for mdir in dirs:
                         dir_path = Path(root) / mdir
@@ -78,13 +96,22 @@ def upload(
                             file_path,
                             arcname=str(file_path.relative_to(str(local_src))),
                         )
-                        tarinfo.mode = file_mode
-                        tarinfo.uname = file_user
-                        tarinfo.gname = file_group
-                        with file_path.open("rb") as f:
-                            tar.addfile(tarinfo, f)
+                        # Preserve symlinks as-is, don't follow them
+                        if file_path.is_symlink():
+                            # For symlinks, just add the tarinfo without file content
+                            # The symlink target is already captured in tarinfo.linkname
+                            tarinfo.uname = file_user
+                            tarinfo.gname = file_group
+                            tar.addfile(tarinfo)
+                        else:
+                            # For regular files, set permissions and add content
+                            tarinfo.mode = file_mode
+                            tarinfo.uname = file_user
+                            tarinfo.gname = file_group
+                            with file_path.open("rb") as f:
+                                tar.addfile(tarinfo, f)
             else:
-                # Handle single file upload
+                # Handle single file upload (not a symlink, not a directory)
                 tarinfo = tar.gettarinfo(local_src, arcname=remote_dest.name)
                 tarinfo.mode = file_mode
                 tarinfo.uname = file_user
@@ -93,10 +120,12 @@ def upload(
                     tar.addfile(tarinfo, f)
 
         cmd = None
-        if local_src.is_dir():
-            cmd = 'install -d -m "$1" "$0" && find "$0" -mindepth 1 -delete && tar -C "$0" -xzf -'
-        elif local_src.is_file():
+        # Check is_symlink() first because is_dir() and is_file() follow symlinks
+        if local_src.is_symlink() or local_src.is_file():
+            # For symlinks and files, extract to parent directory
             cmd = 'rm -f "$0" && tar -C "$(dirname "$0")" -xzf -'
+        elif local_src.is_dir():
+            cmd = 'install -d -m "$1" "$0" && find "$0" -mindepth 1 -delete && tar -C "$0" -xzf -'
         else:
             msg = f"Unsupported source type: {local_src}"
             raise ClanError(msg)
