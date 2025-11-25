@@ -115,9 +115,6 @@ in
         })
         # Dependencies
         {
-          # exportsModule = clanConfig.exportsModule;
-        }
-        {
           # TODO: Rename to "allServices"
           # All services
           mappedServices = lib.mapAttrs (_module_ident: instances: {

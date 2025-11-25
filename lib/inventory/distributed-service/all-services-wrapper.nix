@@ -18,10 +18,6 @@ in
 {
   # TODO: merge these options into clan options
   options = {
-    # exportsModule = mkOption {
-    #   type = types.deferredModule;
-    #   readOnly = true;
-    # };
     mappedServices = mkOption {
       visible = false;
       type = attrsWith {
@@ -54,10 +50,9 @@ in
       default = { };
     };
     exports = mkOption {
-      type = types.lazyAttrsOf types.deferredModule;
+      type = types.lazyAttrsOf (types.submoduleWith { modules = [ ]; });
 
       # collect exports from all services
-      # zipAttrs is needed until we use the record type.
       default = lib.zipAttrsWith (_name: values: { imports = values; }) (
         lib.mapAttrsToList (
           _service_id: service:
