@@ -48,9 +48,12 @@ nav:
   - Getting Started:
       - Overview: index.md
       - getting-started/creating-your-first-clan.md
+      - getting-started/creating-your-first-clan-new.md
       - getting-started/add-machines.md
+      - getting-started/add-machines-new.md
       - getting-started/add-users.md
       - getting-started/add-services.md
+      - getting-started/add-services-new.md
       - Deploy to Physical Machine:
           - getting-started/deploy-to-physical-machine/flash-installer.md
           - getting-started/deploy-to-physical-machine/install-machine.md
