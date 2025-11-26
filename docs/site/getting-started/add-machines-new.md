@@ -23,8 +23,7 @@ Navigate to your clan folder and run the following command to create a machine f
 
 `clan machines create jon-machine`
 
-A dedicated folder will be created at `machines/jon-machine`
-The command also updates `inventory.json`, feel free to have a look!
+A dedicated folder will be created at `machines/jon-machine`.
 You can see the complete [list](../guides/inventory/autoincludes.md) of auto-loaded files in our extended documentation.
 
 
@@ -37,7 +36,7 @@ This example demonstrates a setup with two machines and a few extra settings:
 {
     inventory.machines = {
         jon-machine = {
-            deploy.targetHost = "root@jon-machine";
+            deploy.targ	etHost = "root@192.168.0.2";
             # Define tags here (optional)
             tags = [ ]; 
         };
@@ -59,7 +58,7 @@ This example demonstrates a setup with two machines and a few extra settings:
 ```
 inventory.machines: Tags can be used to automatically assign services to a machine later on (don't worry, we don't need to set this now). Additional machines - like sara-machine in this example - will all be listed here if created via `clan machines create <name>`
 
-machines: It is adviced to add your *ssh key* here - That will ensure you can always login to your machine via `ssh root@ip` in case something goes wrong.
+machines: It is adviced to add the *ssh key* of your setup device's root user here - That will ensure you can always login to your new machine via `ssh root@ip` from your setup device in case something goes wrong.
 
 !!! Developer "Developer Note"
     The option: `inventory.machines.<name>` is used to define metadata about the machine.

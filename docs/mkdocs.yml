@@ -52,6 +52,7 @@ nav:
       - getting-started/add-machines.md
       - getting-started/add-machines-new.md
       - getting-started/add-users.md
+      - getting-started/add-users-new.md
       - getting-started/add-services.md
       - getting-started/add-services-new.md
       - Deploy to Physical Machine:
