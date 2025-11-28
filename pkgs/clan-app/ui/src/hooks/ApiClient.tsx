@@ -1,14 +1,20 @@
 import { createContext, JSX, useContext } from "solid-js";
-import { ApiCall, OperationArgs, OperationNames } from "./api";
+import { API } from "@/api/API";
 
-interface ApiClient {
-  fetch: Fetcher;
+type Methods = keyof API;
+type Body<Method extends Methods> = API[Method]["arguments"];
+type Response<Method extends Methods> = API[Method]["return"];
+
+export interface ApiClient {
+  get<Method extends Methods>(
+    url: Method,
+    opts: { signal?: AbortSignal },
+  ): Promise<Response<Method>>;
+  post<Method extends Methods>(
+    url: Method,
+    opts: { signal?: AbortSignal; body: Body<Method> },
+  ): Promise<Response<Method>>;
 }
-
-export type Fetcher = <K extends OperationNames>(
-  method: K,
-  args: OperationArgs<K>,
-) => ApiCall<K>;
 
 const ApiClientContext = createContext<ApiClient>();
 

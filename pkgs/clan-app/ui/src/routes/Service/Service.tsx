@@ -28,26 +28,28 @@ export const Service = (props: RouteSectionProps) => {
   };
 
   const handleSubmit: SubmitServiceHandler = async (instance, action) => {
-    let call;
+    let result;
     if (action === "update") {
-      call = client.fetch("set_service_instance", {
-        flake: {
-          identifier: ctx.clanURI,
+      result = await client.post("set_service_instance", {
+        body: {
+          flake: {
+            identifier: ctx.clanURI,
+          },
+          instance_ref: instance.name,
+          roles: instance.roles,
         },
-        instance_ref: instance.name,
-        roles: instance.roles,
       });
     } else {
-      call = client.fetch("create_service_instance", {
-        flake: {
-          identifier: ctx.clanURI,
+      result = await client.post("create_service_instance", {
+        body: {
+          flake: {
+            identifier: ctx.clanURI,
+          },
+          module_ref: instance.module,
+          roles: instance.roles,
         },
-        module_ref: instance.module,
-        roles: instance.roles,
       });
     }
-
-    const result = await call.result;
 
     if (result.status === "error") {
       console.error("Error creating service instance", result.errors);

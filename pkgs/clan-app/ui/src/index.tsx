@@ -8,7 +8,7 @@ import { Router } from "@solidjs/router";
 import { Layout } from "@/src/routes/Layout";
 import { SolidQueryDevtools } from "@tanstack/solid-query-devtools";
 import { ApiClientProvider } from "./hooks/ApiClient";
-import { callApi } from "./hooks/api";
+import client from "@api/clan/client";
 import { DefaultQueryClient } from "@/src/hooks/queries";
 import { Toaster } from "solid-toast";
 
@@ -25,7 +25,7 @@ if (import.meta.env.DEV) {
 
 render(
   () => (
-    <ApiClientProvider client={{ fetch: callApi }}>
+    <ApiClientProvider client={client}>
       {/* Temporary solution */}
       <Toaster toastOptions={{}} />
       <QueryClientProvider client={DefaultQueryClient}>

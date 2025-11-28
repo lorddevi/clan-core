@@ -5,7 +5,7 @@ import { Show } from "solid-js";
 import { SectionGeneral } from "./SectionGeneral";
 import { Machine as MachineModel, useMachineQuery } from "@/src/hooks/queries";
 import { SectionTags } from "@/src/routes/Machine/SectionTags";
-import { callApi } from "@/src/hooks/api";
+import client from "@api/clan/client";
 import { SidebarSectionInstall } from "@/src/components/Sidebar/SidebarSectionInstall";
 
 import styles from "./Machine.module.css";
@@ -31,20 +31,21 @@ export const Machine = (props: RouteSectionProps) => {
     // for that reason we pass in this common submit handler to each machine sub section
     const onSubmit = async (values: Partial<MachineModel>) => {
       console.log("saving tags", values);
-      const call = callApi("set_machine", {
-        machine: {
-          name: machineName,
-          flake: {
-            identifier: clanURI,
+      const result = await client.post("set_machine", {
+        body: {
+          machine: {
+            name: machineName,
+            flake: {
+              identifier: clanURI,
+            },
           },
-        },
-        update: {
-          ...machineQuery.data?.machine,
-          ...values,
+          update: {
+            ...machineQuery.data?.machine,
+            ...values,
+          },
         },
       });
 
-      const result = await call.result;
       if (result.status === "error") {
         throw new Error(result.errors[0].message);
       }

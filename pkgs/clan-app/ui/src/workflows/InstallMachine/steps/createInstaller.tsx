@@ -112,15 +112,15 @@ const ConfigureImage = () => {
 
   const client = useApiClient();
   const onSelectFile = async () => {
-    const req = client.fetch("get_system_file", {
-      file_request: {
-        mode: "get_system_file",
-        title: "Select a folder for you new Clan",
-        initial_folder: "~/.ssh",
+    const resp = await client.post("get_system_file", {
+      body: {
+        file_request: {
+          mode: "get_system_file",
+          title: "Select a folder for you new Clan",
+          initial_folder: "~/.ssh",
+        },
       },
     });
-
-    const resp = await req.result;
 
     if (resp.status === "error") {
       // just throw the first error, I can't imagine why there would be multiple
@@ -199,19 +199,27 @@ const ChooseDisk = () => {
       ...s,
       device: values.disk,
     }));
-    const call = client.fetch("run_machine_flash", {
-      system_config: {
-        ssh_keys_path: [store.flash.ssh_file],
-      },
-      disks: [
-        {
-          name: "main",
-          device: values.disk,
+
+    const abortController = new AbortController();
+    const resultPromise = client.post("run_machine_flash", {
+      signal: abortController.signal,
+      body: {
+        system_config: {
+          ssh_keys_path: [store.flash.ssh_file],
         },
-      ],
+        disks: [
+          {
+            name: "main",
+            device: values.disk,
+          },
+        ],
+      },
     });
 
-    set("flash", "progress", call);
+    set("flash", "progress", {
+      result: resultPromise,
+      cancel: () => abortController.abort(),
+    });
 
     console.log("Flashing", store.flash);
 

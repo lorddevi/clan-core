@@ -4,7 +4,7 @@ import {
   useQuery,
   UseQueryResult,
 } from "@tanstack/solid-query";
-import { SuccessData } from "../hooks/api";
+import { SuccessData } from "./api";
 import { encodeBase64 } from "@/src/hooks/clan";
 import { useApiClient } from "./ApiClient";
 import { experimental_createQueryPersister } from "@tanstack/solid-query-persist-client";
@@ -52,12 +52,13 @@ export const useMachinesQuery = (clanURI: string) => {
   return useQuery<ListMachines>(() => ({
     queryKey: [...clanKey(clanURI), "machines"],
     queryFn: async () => {
-      const api = client.fetch("list_machines", {
-        flake: {
-          identifier: clanURI,
+      const result = await client.post("list_machines", {
+        body: {
+          flake: {
+            identifier: clanURI,
+          },
         },
       });
-      const result = await api.result;
       if (result.status === "error") {
         console.error("Error fetching machines:", result.errors);
         return {};
@@ -78,39 +79,42 @@ export const useMachineQuery = (clanURI: string, machineName: string) => {
   return useQuery<MachineDetail>(() => ({
     queryKey: [machineKey(clanURI, machineName)],
     queryFn: async () => {
-      const [tagsCall, machineCall, schemaCall] = [
-        client.fetch("list_tags", {
-          flake: {
-            identifier: clanURI,
+      const [tags, machine, writeSchema] = await Promise.all([
+        client.post("list_tags", {
+          body: {
+            flake: {
+              identifier: clanURI,
+            },
           },
         }),
-        client.fetch("get_machine", {
-          name: machineName,
-          flake: {
-            identifier: clanURI,
-          },
-        }),
-        client.fetch("get_machine_fields_schema", {
-          machine: {
+        client.post("get_machine", {
+          body: {
             name: machineName,
             flake: {
               identifier: clanURI,
             },
           },
         }),
-      ];
+        client.post("get_machine_fields_schema", {
+          body: {
+            machine: {
+              name: machineName,
+              flake: {
+                identifier: clanURI,
+              },
+            },
+          },
+        }),
+      ]);
 
-      const tags = await tagsCall.result;
       if (tags.status === "error") {
         throw new Error("Error fetching tags: " + tags.errors[0].message);
       }
 
-      const machine = await machineCall.result;
       if (machine.status === "error") {
         throw new Error("Error fetching machine: " + machine.errors[0].message);
       }
 
-      const writeSchema = await schemaCall.result;
       if (writeSchema.status === "error") {
         throw new Error(
           "Error fetching machine fields schema: " +
@@ -133,13 +137,14 @@ export const useTags = (clanURI: string) => {
   return useQuery(() => ({
     queryKey: [...clanKey(clanURI), "tags"],
     queryFn: async () => {
-      const apiCall = client.fetch("list_tags", {
-        flake: {
-          identifier: clanURI,
+      const result = await client.post("list_tags", {
+        body: {
+          flake: {
+            identifier: clanURI,
+          },
         },
       });
 
-      const result = await apiCall.result;
       if (result.status === "error") {
         throw new Error("Error fetching tags: " + result.errors[0].message);
       }
@@ -153,16 +158,17 @@ export const useMachineStateQuery = (clanURI: string, machineName: string) => {
   return useQuery<MachineState>(() => ({
     queryKey: [...machineKey(clanURI, machineName), "state"],
     queryFn: async () => {
-      const apiCall = client.fetch("get_machine_state", {
-        machine: {
-          name: machineName,
-          flake: {
-            identifier: clanURI,
+      const result = await client.post("get_machine_state", {
+        body: {
+          machine: {
+            name: machineName,
+            flake: {
+              identifier: clanURI,
+            },
           },
         },
       });
 
-      const result = await apiCall.result;
       if (result.status === "error") {
         throw new Error(
           "Error fetching machine status: " + result.errors[0].message,
@@ -180,13 +186,14 @@ const useServiceModulesQuery = (clanURI: string) => {
   return useQuery<ListServiceModules>(() => ({
     queryKey: [...clanKey(clanURI), "service_modules"],
     queryFn: async () => {
-      const call = client.fetch("list_service_modules", {
-        flake: {
-          identifier: clanURI,
+      const result = await client.post("list_service_modules", {
+        body: {
+          flake: {
+            identifier: clanURI,
+          },
         },
       });
 
-      const result = await call.result;
       if (result.status === "error") {
         throw new Error(
           "Error fetching service modules: " + result.errors[0].message,
@@ -204,13 +211,14 @@ export const useServiceInstancesQuery = (clanURI: string) => {
   return useQuery<ListServiceInstances>(() => ({
     queryKey: [...clanKey(clanURI), "service_instances"],
     queryFn: async () => {
-      const call = client.fetch("list_service_instances", {
-        flake: {
-          identifier: clanURI,
+      const result = await client.post("list_service_instances", {
+        body: {
+          flake: {
+            identifier: clanURI,
+          },
         },
       });
 
-      const result = await call.result;
       if (result.status === "error") {
         throw new Error(
           "Error fetching service instances: " + result.errors[0].message,
@@ -227,16 +235,17 @@ const useMachineDetailsQuery = (clanURI: string, machineName: string) => {
   return useQuery<MachineDetails>(() => ({
     queryKey: [machineKey(clanURI, machineName), "details"],
     queryFn: async () => {
-      const call = client.fetch("get_machine_details", {
-        machine: {
-          name: machineName,
-          flake: {
-            identifier: clanURI,
+      const result = await client.post("get_machine_details", {
+        body: {
+          machine: {
+            name: machineName,
+            flake: {
+              identifier: clanURI,
+            },
           },
         },
       });
 
-      const result = await call.result;
       if (result.status === "error") {
         throw new Error(
           "Error fetching machine details: " + result.errors[0].message,
@@ -264,24 +273,22 @@ export const useClanDetailsQuery = (clanURI: string) => {
         },
       };
 
-      const [detailsCall, schemaCall] = [
-        client.fetch("get_clan_details", args),
-        client.fetch("get_clan_details_schema", {
-          flake: {
-            identifier: clanURI,
+      const [details, schema] = await Promise.all([
+        client.post("get_clan_details", { body: args }),
+        client.post("get_clan_details_schema", {
+          body: {
+            flake: {
+              identifier: clanURI,
+            },
           },
         }),
-      ];
-
-      const details = await detailsCall.result;
+      ]);
 
       if (details.status === "error") {
         throw new Error(
           "Error fetching clan details: " + details.errors[0].message,
         );
       }
-
-      const schema = await schemaCall.result;
 
       if (schema.status === "error") {
         throw new Error(
@@ -334,24 +341,22 @@ export const useClanListQuery = (
             },
           };
 
-          const [detailsCall, schemaCall] = [
-            client.fetch("get_clan_details", args),
-            client.fetch("get_clan_details_schema", {
-              flake: {
-                identifier: clanURI,
+          const [details, schema] = await Promise.all([
+            client.post("get_clan_details", { body: args }),
+            client.post("get_clan_details_schema", {
+              body: {
+                flake: {
+                  identifier: clanURI,
+                },
               },
             }),
-          ];
-
-          const details = await detailsCall.result;
+          ]);
 
           if (details.status === "error") {
             throw new Error(
               "Error fetching clan details: " + details.errors[0].message,
             );
           }
-
-          const schema = await schemaCall.result;
 
           if (schema.status === "error") {
             throw new Error(
@@ -378,8 +383,9 @@ const useMachineFlashOptions = (): MachineFlashOptionsQuery => {
   return useQuery<MachineFlashOptions>(() => ({
     queryKey: ["flash_options"],
     queryFn: async () => {
-      const call = client.fetch("get_machine_flash_options", {});
-      const result = await call.result;
+      const result = await client.post("get_machine_flash_options", {
+        body: {},
+      });
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -400,8 +406,9 @@ export const useSystemStorageOptions = (): SystemStorageOptionsQuery => {
   return useQuery<SystemStorageOptions>(() => ({
     queryKey: ["system", "storage_devices"],
     queryFn: async () => {
-      const call = client.fetch("list_system_storage_devices", {});
-      const result = await call.result;
+      const result = await client.post("list_system_storage_devices", {
+        body: {},
+      });
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -431,15 +438,16 @@ export const useMachineHardwareSummary = (
       "hardware_summary",
     ],
     queryFn: async () => {
-      const call = client.fetch("get_machine_hardware_summary", {
-        machine: {
-          flake: {
-            identifier: clanUri,
+      const result = await client.post("get_machine_hardware_summary", {
+        body: {
+          machine: {
+            flake: {
+              identifier: clanUri,
+            },
+            name: machineName,
           },
-          name: machineName,
         },
       });
-      const result = await call.result;
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -469,15 +477,16 @@ export const useMachineDiskSchemas = (
       "disk_schemas",
     ],
     queryFn: async () => {
-      const call = client.fetch("get_machine_disk_schemas", {
-        machine: {
-          flake: {
-            identifier: clanUri,
+      const result = await client.post("get_machine_disk_schemas", {
+        body: {
+          machine: {
+            flake: {
+              identifier: clanUri,
+            },
+            name: machineName,
           },
-          name: machineName,
         },
       });
-      const result = await call.result;
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -507,20 +516,21 @@ export const useMachineGenerators = (
       "generators",
     ],
     queryFn: async () => {
-      const call = client.fetch("get_generators", {
-        machines: [
-          {
-            name: machineName,
-            flake: {
-              identifier: clanUri,
+      const result = await client.post("get_generators", {
+        body: {
+          machines: [
+            {
+              name: machineName,
+              flake: {
+                identifier: clanUri,
+              },
             },
-          },
-        ],
-        full_closure: true, // TODO: Make this configurable
-        // TODO: Make this configurable
-        include_previous_values: true,
+          ],
+          full_closure: true, // TODO: Make this configurable
+          // TODO: Make this configurable
+          include_previous_values: true,
+        },
       });
-      const result = await call.result;
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -540,12 +550,13 @@ export const useServiceModules = (clanUri: string) => {
   return useQuery(() => ({
     queryKey: [...clanKey(clanUri), "service_modules"],
     queryFn: async () => {
-      const call = client.fetch("list_service_modules", {
-        flake: {
-          identifier: clanUri,
+      const result = await client.post("list_service_modules", {
+        body: {
+          flake: {
+            identifier: clanUri,
+          },
         },
       });
-      const result = await call.result;
 
       if (result.status === "error") {
         // todo should we create some specific error types?
@@ -567,12 +578,13 @@ export const useServiceInstances = (clanUri: string) => {
   return useQuery(() => ({
     queryKey: [...clanKey(clanUri), "service_instances"],
     queryFn: async () => {
-      const call = client.fetch("list_service_instances", {
-        flake: {
-          identifier: clanUri,
+      const result = await client.post("list_service_instances", {
+        body: {
+          flake: {
+            identifier: clanUri,
+          },
         },
       });
-      const result = await call.result;
 
       if (result.status === "error") {
         // todo should we create some specific error types?

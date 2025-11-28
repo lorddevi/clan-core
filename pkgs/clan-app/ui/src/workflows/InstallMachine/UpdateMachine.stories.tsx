@@ -5,9 +5,8 @@ import {
   RouteDefinition,
 } from "@solidjs/router";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { ApiClientProvider, Fetcher } from "@/src/hooks/ApiClient";
+import { ApiClient, ApiClientProvider } from "@/src/hooks/ApiClient";
 import {
-  ApiCall,
   OperationNames,
   OperationResponse,
   SuccessQuery,
@@ -18,10 +17,16 @@ type ResultDataMap = {
   [K in OperationNames]: SuccessQuery<K>["data"];
 };
 
-const mockFetcher: Fetcher = <K extends OperationNames>(
-  name: K,
-  _args: unknown,
-): ApiCall<K> => {
+const mockClient: ApiClient = {
+  get: async <K extends OperationNames>(name: K) => {
+    return mockResponse(name);
+  },
+  post: async <K extends OperationNames>(name: K) => {
+    return mockResponse(name);
+  },
+};
+
+function mockResponse<K extends OperationNames>(name: K): OperationResponse<K> {
   // TODO: Make this configurable for every story
   const resultData: Partial<ResultDataMap> = {
     get_generators: [
@@ -106,29 +111,20 @@ const mockFetcher: Fetcher = <K extends OperationNames>(
     run_machine_update: null,
   };
 
-  return {
-    uuid: "mock",
-    cancel: () => Promise.resolve(),
-    result: new Promise((resolve) => {
-      setTimeout(() => {
-        const status = name === "run_machine_update" ? "error" : "success";
+  const status = name === "run_machine_update" ? "error" : "success";
 
-        resolve({
-          op_key: "1",
-          status: status,
-          errors: [
-            {
-              message: "Mock error message",
-              description:
-                "This is a more detailed description of the mock error.",
-            },
-          ],
-          data: resultData[name],
-        } as OperationResponse<K>);
-      }, 1500);
-    }),
-  };
-};
+  return {
+    op_key: "1",
+    status: status,
+    errors: [
+      {
+        message: "Mock error message",
+        description: "This is a more detailed description of the mock error.",
+      },
+    ],
+    data: resultData[name],
+  } as OperationResponse<K>;
+}
 
 const meta: Meta<typeof UpdateModal> = {
   title: "workflows/update",
@@ -151,7 +147,7 @@ const meta: Meta<typeof UpdateModal> = {
       const queryClient = new QueryClient();
 
       return (
-        <ApiClientProvider client={{ fetch: mockFetcher }}>
+        <ApiClientProvider client={mockClient}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter
               root={(props) => {

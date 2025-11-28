@@ -111,15 +111,16 @@ export const ConfigureAddress = (props: {
     const password = getValue(formStore, "password") || undefined;
 
     setLoading(true);
-    const call = client.fetch("check_machine_ssh_login", {
-      remote: {
-        address,
-        ...(port && { port }),
-        password: password,
-        host_key_check: "none"
+    const result = await client.post("check_machine_ssh_login", {
+      body: {
+        remote: {
+          address,
+          ...(port && { port }),
+          password: password,
+          host_key_check: "none",
+        },
       },
     });
-    const result = await call.result;
     setLoading(false);
 
     console.log("SSH login check result:", result);
@@ -258,23 +259,24 @@ const CheckHardware = () => {
 
     try {
       // TODO: Debounce
-      const call = client.fetch("run_machine_hardware_info_init", {
-        target_host: {
-          address: store.install.targetHost,
-          port,
-          password: store.install.password,
-          host_key_check: "none"
-        },
-        opts: {
-          machine: {
-            flake: {
-              identifier: clanUri,
+      await client.post("run_machine_hardware_info_init", {
+        body: {
+          target_host: {
+            address: store.install.targetHost,
+            port,
+            password: store.install.password,
+            host_key_check: "none",
+          },
+          opts: {
+            machine: {
+              flake: {
+                identifier: clanUri,
+              },
+              name: store.install.machineName,
             },
-            name: store.install.machineName,
           },
         },
       });
-      await call.result;
       await hardwareQuery.refetch();
     } finally {
       setUpdatingHardwareReport(false);
@@ -674,25 +676,25 @@ const InstallSummary = () => {
     }
     stepSignal.setActiveStep("install:progress");
 
-    const setDisk = client.fetch("set_machine_disk_schema", {
-      machine: {
-        flake: {
-          identifier: clanUri,
-        },
-        name: store.install.machineName,
-      },
-      schema_name: "single-disk",
-      placeholders: {
-        mainDisk: store.install.mainDisk,
-      },
-      force: true,
-    });
-
     set("install", (s) => ({
       ...s,
       prepareStep: "disk",
     }));
-    const diskResult = await setDisk.result; // Wait for the disk schema to be set
+    const diskResult = await client.post("set_machine_disk_schema", {
+      body: {
+        machine: {
+          flake: {
+            identifier: clanUri,
+          },
+          name: store.install.machineName,
+        },
+        schema_name: "single-disk",
+        placeholders: {
+          mainDisk: store.install.mainDisk,
+        },
+        force: true,
+      },
+    });
     if (diskResult.status === "error") {
       console.error("Error setting disk schema:", diskResult.errors);
       return;
@@ -703,24 +705,24 @@ const InstallSummary = () => {
     //       a sane closure over a list of provided generators.
     const generators = Object.keys(store.install.promptValues || {});
 
-    const runGenerators = client.fetch("run_generators", {
-      generators: generators.length > 0 ? generators : undefined,
-      prompt_values: store.install.promptValues,
-      machines: [
-        {
-          name: store.install.machineName,
-          flake: {
-            identifier: clanUri,
-          },
-        },
-      ],
-    });
-
     set("install", (s) => ({
       ...s,
       prepareStep: "generators",
     }));
-    await runGenerators.result; // Wait for the generators to run
+    await client.post("run_generators", {
+      body: {
+        generators: generators.length > 0 ? generators : undefined,
+        prompt_values: store.install.promptValues,
+        machines: [
+          {
+            name: store.install.machineName,
+            flake: {
+              identifier: clanUri,
+            },
+          },
+        ],
+      },
+    });
 
     const port = store.install.port
       ? parseInt(store.install.port, 10)

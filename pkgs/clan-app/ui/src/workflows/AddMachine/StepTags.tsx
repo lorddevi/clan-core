@@ -50,18 +50,18 @@ export const StepTags = (props: { onDone: () => void }) => {
 
     console.log("machine", machine);
 
-    const call = apiClient.fetch("create_machine", {
-      opts: {
-        clan_dir: {
-          identifier: clanURI,
-        },
-        machine,
-      },
-    });
-
     stepSignal.next();
 
-    const result = await call.result;
+    const result = await apiClient.post("create_machine", {
+      body: {
+        opts: {
+          clan_dir: {
+            identifier: clanURI,
+          },
+          machine,
+        },
+      },
+    });
 
     if (result.status == "error") {
       // setError(result.errors[0].message);

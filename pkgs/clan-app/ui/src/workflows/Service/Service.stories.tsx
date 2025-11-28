@@ -6,9 +6,8 @@ import {
   RouteDefinition,
 } from "@solidjs/router";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { ApiClientProvider, Fetcher } from "@/src/hooks/ApiClient";
+import { ApiClient, ApiClientProvider } from "@/src/hooks/ApiClient";
 import {
-  ApiCall,
   OperationNames,
   OperationResponse,
   SuccessQuery,
@@ -18,10 +17,16 @@ type ResultDataMap = {
   [K in OperationNames]: SuccessQuery<K>["data"];
 };
 
-const mockFetcher: Fetcher = <K extends OperationNames>(
-  name: K,
-  _args: unknown,
-): ApiCall<K> => {
+const mockClient: ApiClient = {
+  get: async <K extends OperationNames>(name: K) => {
+    return mockResponse(name);
+  },
+  post: async <K extends OperationNames>(name: K) => {
+    return mockResponse(name);
+  },
+};
+
+function mockResponse<K extends OperationNames>(name: K): OperationResponse<K> {
   // TODO: Make this configurable for every story
   const resultData: Partial<ResultDataMap> = {
     list_service_modules: {
@@ -108,19 +113,11 @@ const mockFetcher: Fetcher = <K extends OperationNames>(
   };
 
   return {
-    uuid: "mock",
-    cancel: () => Promise.resolve(),
-    result: new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          op_key: "1",
-          status: "success",
-          data: resultData[name],
-        } as OperationResponse<K>);
-      }, 1500);
-    }),
-  };
-};
+    op_key: "1",
+    status: "success",
+    data: resultData[name],
+  } as OperationResponse<K>;
+}
 
 const meta: Meta<typeof ServiceWorkflow> = {
   title: "workflows/service",
@@ -143,7 +140,7 @@ const meta: Meta<typeof ServiceWorkflow> = {
       const queryClient = new QueryClient();
 
       return (
-        <ApiClientProvider client={{ fetch: mockFetcher }}>
+        <ApiClientProvider client={mockClient}>
           <QueryClientProvider client={queryClient}>
             <MemoryRouter
               root={(props) => {

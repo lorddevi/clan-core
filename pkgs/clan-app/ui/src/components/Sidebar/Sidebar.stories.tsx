@@ -5,12 +5,8 @@ import { Suspense } from "solid-js";
 import { addClanURI, resetStore } from "@/src/stores/clan";
 import { SolidQueryDevtools } from "@tanstack/solid-query-devtools";
 import { encodeBase64 } from "@/src/hooks/clan";
-import {
-  ApiCall,
-  OperationArgs,
-  OperationNames,
-  OperationResponse,
-} from "@/src/hooks/api";
+import { OperationNames } from "@/src/hooks/api";
+import { ApiClient } from "@/src/hooks/ApiClient";
 
 const defaultClanURI = "/home/brian/clans/my-clan";
 
@@ -141,17 +137,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const mockFetcher = <K extends OperationNames>(
-  method: K,
-  args: OperationArgs<K>,
-) =>
-  ({
-    uuid: "mock",
-    result: Promise.reject<OperationResponse<K>>("not implemented"),
-    cancel: async () => {
-      throw new Error("not implemented");
-    },
-  }) satisfies ApiCall<K>;
+const mockClient: ApiClient = {
+  get: async <K extends OperationNames>() => {
+    throw new Error("not implemented");
+  },
+  post: async <K extends OperationNames>() => {
+    throw new Error("not implemented");
+  },
+};
 
 // export const Default: Story = {
 //   args: {},

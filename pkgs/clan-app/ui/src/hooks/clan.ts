@@ -1,4 +1,4 @@
-import { callApi } from "@/src/hooks/api";
+import client from "@api/clan/client";
 import { addClanURI, setActiveClanURI } from "@/src/stores/clan";
 import { Params, Navigator, useParams, useSearchParams } from "@solidjs/router";
 
@@ -6,8 +6,8 @@ export const encodeBase64 = (value: string) => window.btoa(value);
 const decodeBase64 = (value: string) => window.atob(value);
 
 export const selectClanFolder = async () => {
-  const req = callApi("get_clan_folder", {});
-  const res = await req.result;
+  console.log("Selecting existing clan folder");
+  const res = await client.post("get_clan_folder", { body: {} });
 
   if (res.status === "error") {
     throw new Error(res.errors[0].message);

@@ -10,7 +10,7 @@ import { Dynamic } from "solid-js/web";
 import { initialSteps } from "./steps/Initial";
 import { createInstallerSteps } from "./steps/createInstaller";
 import { installSteps } from "./steps/installSteps";
-import { ApiCall } from "@/src/hooks/api";
+import { OperationResponse } from "@/src/hooks/api";
 
 import cx from "classnames";
 
@@ -44,11 +44,16 @@ const steps = [
 ] as const;
 
 export type InstallSteps = typeof steps;
+interface FlashProgress {
+  result: Promise<OperationResponse<"run_machine_flash">>;
+  cancel: () => void;
+}
+
 export interface InstallStoreType {
   flash: {
     ssh_file: string;
     device: string;
-    progress: ApiCall<"run_machine_flash">;
+    progress: FlashProgress;
   };
   install: {
     targetHost?: string;

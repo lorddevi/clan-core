@@ -17,7 +17,7 @@ import { Fieldset } from "@/src/components/Form/Fieldset";
 import { Divider } from "@/src/components/Divider/Divider";
 import { Typography } from "@/src/components/Typography/Typography";
 import { Button } from "@/src/components/Button/Button";
-import { callApi } from "@/src/hooks/api";
+import client from "@api/clan/client";
 import { Alert } from "@/src/components/Alert/Alert";
 import { removeClanURI } from "@/src/stores/clan";
 
@@ -56,21 +56,21 @@ export const ClanSettingsModal = (props: ClanSettingsModalProps) => {
     // we only save stuff when the form is dirty
     setSaving(true);
 
-    const call = callApi("set_clan_details", {
-      options: {
-        flake: {
-          identifier: props.model.uri,
-        },
-        meta: {
-          // todo we don't support icon field yet, so we mixin the original fields to stop the API from complaining
-          // about deleting a field
-          ...props.model.details,
-          ...values,
+    const result = await client.post("set_clan_details", {
+      body: {
+        options: {
+          flake: {
+            identifier: props.model.uri,
+          },
+          meta: {
+            // todo we don't support icon field yet, so we mixin the original fields to stop the API from complaining
+            // about deleting a field
+            ...props.model.details,
+            ...values,
+          },
         },
       },
     });
-
-    const result = await call.result;
 
     setSaving(false);
 
