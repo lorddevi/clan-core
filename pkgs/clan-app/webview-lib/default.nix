@@ -24,8 +24,8 @@ clangStdenv.mkDerivation {
     domain = "git.clan.lol";
     owner = "clan";
     repo = "webview";
-    rev = "d83c3ebffb76f25b3a9e37d59237c5d8e94060a2";
-    hash = "sha256-YAfH1KCw4r2WPvBQho2ypAVH+/c/a05SsEDUYKGadFI=";
+    rev = "dbdb3a0e2cf5bd6b9483c04f4c1442e243a34e28";
+    hash = "sha256-suYCFJbkrqRnVLqspX2D7jul5VG+k28hfUEBfXsGPMw=";
   };
 
   outputs = [
