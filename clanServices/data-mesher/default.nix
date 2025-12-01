@@ -51,28 +51,17 @@ let
       };
     };
 
+  # For admin and signer machines:
+  # <hostname>.<config.clan.core.settings.domain>:<settings.port>
   mkBootstrapNodes =
     {
       config,
-      lib,
       roles,
       settings,
     }:
-    lib.mkDefault (
-      builtins.foldl' (
-        urls: name:
-        let
-          ip = clanLib.vars.getPublicValue {
-            flake = config.clan.core.settings.directory;
-            machine = name;
-            generator = "zerotier";
-            file = "zerotier-ip";
-            default = null;
-          };
-        in
-        if ip != null then urls ++ [ "[${ip}]:${builtins.toString settings.network.port}" ] else urls
-      ) [ ] (builtins.attrNames ((roles.admin.machines or { }) // (roles.signer.machines or { })))
-    );
+    map (
+      name: "${name}.${config.clan.core.settings.domain}:${builtins.toString settings.network.port}"
+    ) (builtins.attrNames ((roles.admin.machines or { }) // (roles.signer.machines or { })));
 
   mkDmService = dmSettings: config: {
     enable = true;
@@ -151,7 +140,6 @@ in
               bootstrapNodes = mkBootstrapNodes {
                 inherit
                   config
-                  lib
                   roles
                   settings
                   ;
@@ -200,7 +188,6 @@ in
     perInstance =
       {
         extendSettings,
-        lib,
         roles,
         ...
       }:
@@ -212,7 +199,6 @@ in
               bootstrapNodes = mkBootstrapNodes {
                 inherit
                   config
-                  lib
                   roles
                   settings
                   ;
@@ -232,7 +218,6 @@ in
     perInstance =
       {
         extendSettings,
-        lib,
         roles,
         ...
       }:
@@ -244,7 +229,6 @@ in
               bootstrapNodes = mkBootstrapNodes {
                 inherit
                   config
-                  lib
                   roles
                   settings
                   ;
