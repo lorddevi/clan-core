@@ -1,4 +1,4 @@
-{ ... }:
+{ clanLib, ... }:
 {
   _class = "clan.service";
   manifest.name = "clan-core/syncthing";
@@ -142,28 +142,19 @@
           let
             allPeerMachines = lib.attrNames roles.peer.machines;
 
-            readMachineVar =
-              machine: varPath: default:
-              let
-                fullPath = "${config.clan.core.settings.directory}/vars/per-machine/${machine}/${varPath}";
-              in
-              if builtins.pathExists fullPath then
-                lib.removeSuffix "\n" (builtins.readFile fullPath)
-              else
-                default;
-
             peerDevices = lib.listToAttrs (
-              lib.forEach allPeerMachines (machine: {
-                name = machine;
+              lib.forEach allPeerMachines (name: {
+                inherit name;
                 value = {
-                  name = machine;
-                  id = readMachineVar machine "syncthing/id/value" "";
-                  addresses = [
-                    "dynamic"
-                  ]
-                  ++
-                    lib.optional (readMachineVar machine "zerotier/zerotier-ip/value" null != null)
-                      "tcp://[${readMachineVar machine "zerotier/zerotier-ip/value" ""}]:22000";
+                  inherit name;
+                  id = clanLib.vars.getPublicValue {
+                    inherit config;
+                    machine = name;
+                    service = "syncthing";
+                    generator = "syncthing";
+                    name = "id";
+                  };
+                  addresses = [ "dynamic" ] ++ "tcp://[${name}.${config.clan.core.settings.domain}]:22000";
                 };
               })
             );
